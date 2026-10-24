@@ -1,7 +1,7 @@
-"""构建 Nuitka standalone 发行目录。
+"""构建 Nuitka onefile 桌面程序。
 
 用法：python packaging/nuitka/build.py [--skip-web]
-产物：build/nuitka/se-manager.dist/
+产物：build/nuitka/se-manager.exe（单文件，内含前端产物与迁移脚本）
 """
 
 from __future__ import annotations
@@ -20,7 +20,11 @@ WEB_DIST = REPO_ROOT / "apps" / "web" / "dist"
 MIGRATIONS = REPO_ROOT / "apps" / "api" / "migrations"
 LAUNCHER = Path(__file__).with_name("launcher.py")
 EXE_NAME = "se-manager.exe" if sys.platform == "win32" else "se-manager"
-DIST_DIR_NAME = "se-manager.dist"
+LEGACY_DIST_DIR = OUTPUT_DIR / "se-manager.dist"
+
+# pywebview 由 Nuitka 内置插件（始终启用）负责，包含 WebView2 加载器等数据文件；
+# pythonnet 与 clr_loader 是动态加载的 .NET 桥，需显式纳入。
+DOTNET_PACKAGES = ("pythonnet", "clr_loader")
 
 
 def run(command: list[str]) -> None:
@@ -50,11 +54,11 @@ def build_web(skip: bool) -> None:
 
 
 def nuitka_command() -> list[str]:
-    return [
+    command = [
         sys.executable,
         "-m",
         "nuitka",
-        "--standalone",
+        "--onefile",
         "--assume-yes-for-downloads",
         "--remove-output",
         f"--output-dir={OUTPUT_DIR}",
@@ -63,45 +67,59 @@ def nuitka_command() -> list[str]:
         f"--include-data-dir={MIGRATIONS}=migrations",
         "--include-package=se_manager",
         "--include-package=uvicorn",
-        str(LAUNCHER),
     ]
+    command += [f"--include-package={name}" for name in DOTNET_PACKAGES]
+    if sys.platform == "win32":
+        command.append("--windows-console-mode=disable")
+    command.append(str(LAUNCHER))
+    return command
 
 
-def find_dist_dir() -> Path:
-    candidates = sorted(OUTPUT_DIR.glob("*.dist"))
-    if not candidates:
-        raise SystemExit(f"未找到 Nuitka 产物目录: {OUTPUT_DIR}")
-    return candidates[0]
+def cleanup_legacy() -> None:
+    """清掉旧版 standalone 目录与上次中断留下的中间产物。"""
+    stale = [LEGACY_DIST_DIR]
+    stale += [
+        OUTPUT_DIR / f"{LAUNCHER.stem}{suffix}" for suffix in (".build", ".dist", ".onefile-build")
+    ]
+    for path in stale:
+        if path.is_dir():
+            shutil.rmtree(path)
 
 
-def normalize_dist_dir(dist: Path) -> Path:
-    """Nuitka 按主模块名生成 *.dist，这里统一成 se-manager.dist。"""
-    target = OUTPUT_DIR / DIST_DIR_NAME
-    if dist == target:
-        return target
-    if target.exists():
-        shutil.rmtree(target)
-    dist.rename(target)
-    return target
+def ensure_exe_replaceable() -> None:
+    """运行中的旧 exe 会锁住文件，提前给出可操作的提示。"""
+    exe = OUTPUT_DIR / EXE_NAME
+    if not exe.exists():
+        return
+    try:
+        exe.unlink()
+    except PermissionError:
+        raise SystemExit(
+            f"旧产物被占用，无法覆盖: {exe}\n"
+            "请先关闭正在运行的 se-manager 窗口"
+            "（或执行 taskkill /IM se-manager.exe /T /F）后重新构建。"
+        ) from None
 
 
 def main(argv: list[str]) -> int:
-    parser = argparse.ArgumentParser(description="构建 Nuitka standalone 发行目录")
+    parser = argparse.ArgumentParser(description="构建 Nuitka onefile 桌面程序")
     parser.add_argument("--skip-web", action="store_true", help="复用已有 apps/web/dist")
     args = parser.parse_args(argv)
 
     ensure_nuitka()
     build_web(args.skip_web)
+    cleanup_legacy()
+    ensure_exe_replaceable()
     run(nuitka_command())
 
-    dist = normalize_dist_dir(find_dist_dir())
-    exe = dist / EXE_NAME
+    exe = OUTPUT_DIR / EXE_NAME
     if not exe.is_file():
         raise SystemExit(f"未找到可执行文件: {exe}")
 
+    size_mb = exe.stat().st_size / (1024 * 1024)
     print()
-    print("产物目录:", dist)
-    print("启动命令:", exe)
+    print(f"产物: {exe}（{size_mb:.1f} MB）")
+    print("运行: 双击该文件；命令行加 --serve 可只启动服务用于调试")
     return 0
 
 

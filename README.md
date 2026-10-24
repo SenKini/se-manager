@@ -1,7 +1,7 @@
 # se-manager
 
-本地单机资源管理器：Python 后端（FastAPI + SQLite）+ Vue 3 前端，最终用 Nuitka 打成免安装的 standalone 目录，
-启动后在浏览器访问 `127.0.0.1:8765`，数据只落本机。
+本地单机资源管理器：Python 后端（FastAPI + SQLite）+ Vue 3 前端，最终用 Nuitka 打成**单个 exe**，
+双击即打开原生桌面窗口（pywebview + 系统 WebView2），数据只落本机。
 
 当前仓库是**工程骨架**，只含基础设施（应用工厂、配置、迁移、健康检查、前端壳、门禁与打包脚本），
 不含业务示例代码。
@@ -12,7 +12,7 @@
 | --- | --- |
 | 后端 | Python 3.12 / 3.13、FastAPI、Pydantic v2、uvicorn、SQLite（标准库 sqlite3） |
 | 前端 | Vue 3、TypeScript、Vite、Pinia、Vue Router、Vitest |
-| 打包 | Nuitka `--standalone`（单目录发行，内嵌 Python 解释器与前端静态文件） |
+| 打包 | Nuitka `--onefile` + pywebview（WebView2 渲染窗口，无需浏览器） |
 | 工程 | pnpm workspace、ruff、mypy、pytest、import-linter、ESLint、Prettier |
 
 ## 目录结构
@@ -53,14 +53,21 @@ docs/                      ADR、工程健康基线、需求文档.md 与 design
 ```bash
 pnpm install             # 安装前端依赖（workspace 根执行）
 pnpm run setup:backend   # 创建 .venv 并安装后端依赖 + 本包（可重复执行）
-pnpm dev                 # 同时起后端 :8765 与前端 :5173（/api 已代理到后端）
+pnpm dev                 # 开发态：后端 :8765 + 前端 :5173（浏览器里调试，/api 已代理）
 ```
 
 国内网络安装依赖慢时，可先给 pip 配镜像：
 `pip config set global.index-url https://pypi.tuna.tsinghua.edu.cn/simple`（再用 `--trusted-host` 视网络情况）。
 
-生产形态由后端直接托管前端产物：`pnpm build:web` 后启动后端，访问 `http://127.0.0.1:8765`
-（history 路由 404 会回退到 `index.html`）。
+开发态在浏览器里调；要看桌面窗口形态（免打包）：
+
+```bash
+pnpm build:web                                  # 后端要托管的前端产物
+.venv/Scripts/python -m se_manager.desktop      # 打开桌面窗口
+.venv/Scripts/python -m se_manager.desktop --serve   # 只起服务（默认 :8765）用浏览器排查
+```
+
+打包后双击 `se-manager.exe` 即可，不需要手动访问任何地址。
 
 ## 常用命令
 
@@ -70,7 +77,8 @@ pnpm dev                 # 同时起后端 :8765 与前端 :5173（/api 已代�
 | `pnpm dev` | 开发双进程（后端 reload + Vite HMR） |
 | `pnpm build:web` | 构建前端到 `apps/web/dist` |
 | `pnpm run new:feature -- <name>` | 按模板生成同名前后端 feature 骨架（`--only api\|web`） |
-| `pnpm run package` | 构建前端 + Nuitka standalone，产物在 `build/nuitka/*.dist/` |
+| `pnpm run package` | 构建前端 + Nuitka onefile，产物为 `build/nuitka/se-manager.exe` |
+| `python -m se_manager.desktop` | 免打包预览桌面窗口（需先 `pnpm build:web`） |
 
 单跑某一项：
 
@@ -101,8 +109,8 @@ pnpm --dir apps/web run typecheck
 
 | 变量 | 默认值 | 说明 |
 | --- | --- | --- |
-| `SE_MANAGER_HOST` | `127.0.0.1` | 仅监听本机回环 |
-| `SE_MANAGER_PORT` | `8765` | 端口 |
+| `SE_MANAGER_HOST` | `127.0.0.1` | 监听地址（默认只监听本机回环） |
+| `SE_MANAGER_PORT` | `8765` | `--serve` 与开发服务的端口；窗口模式自动挑空闲端口 |
 | `SE_MANAGER_LOG_LEVEL` | `INFO` | 日志级别 |
 | `SE_MANAGER_DATA_DIR` | 系统用户数据目录下的 `se-manager` | 数据库所在目录 |
 | `SE_MANAGER_WEB_DIST` | 打包目录或仓库内 `apps/web/dist` | 前端静态文件 |
@@ -127,8 +135,11 @@ pnpm --dir apps/web run typecheck
 pnpm run package
 ```
 
-产物 `build/nuitka/se-manager.dist/`，双击其中的 `se-manager.exe` 即启动本地服务；数据库不写在安装目录，
-而是用户数据目录。打包细节与排查见 [`packaging/nuitka/README.md`](packaging/nuitka/README.md)。
+产物是单个 `build/nuitka/se-manager.exe`：双击后解包到临时目录、挑空闲端口起本地服务，并打开原生窗口；
+数据库与日志都写用户数据目录（`%LOCALAPPDATA%\se-manager`），不写安装目录。命令行加 `--serve` 可只起服务便于排查。
+注意：exe 所在目录与系统临时目录必须是**纯英文路径**（.NET Framework 加载 WebView 运行时的限制），
+放在含中文的目录下会弹窗报错、窗口起不来。
+打包细节与已知限制见 [`packaging/nuitka/README.md`](packaging/nuitka/README.md)。
 
 ## 相关文档
 

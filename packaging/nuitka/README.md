@@ -1,33 +1,51 @@
-# Nuitka 打包
+# Nuitka 打包（单文件 exe）
 
-把后端与前端产物打成一个免安装目录，双击 `se-manager.exe` 后访问 <http://127.0.0.1:8765>。
+把后端、前端产物与迁移脚本打成一个 `se-manager.exe`；双击打开原生窗口
+（pywebview + 系统 WebView2），不需要浏览器，也不需要用户安装 Python/Node。
 
 ## 前置条件
 
-- 已安装后端依赖：`pnpm run setup:backend`
-- 已安装 Nuitka（打包专用 extra，只发 sdist，安装较慢）：`.venv/Scripts/python -m pip install -e "apps/api[packaging]"`
-- 已安装前端依赖：`pnpm install`
-- Windows 首次构建会下载 C 编译器（`--assume-yes-for-downloads`）
+- 后端依赖：`pnpm run setup:backend`
+- 打包依赖（Nuitka + pywebview；Nuitka 只发 sdist，安装较慢）：
+  `.venv/Scripts/python -m pip install -e "apps/api[packaging]"`
+- 前端依赖：`pnpm install`
+- Windows 10/11 自带 WebView2 运行时（Win7/8 需另装 Evergreen Runtime）
+- MSVC（Visual Studio Build Tools 的“使用 C++ 的桌面开发”）；首次构建 Nuitka 会按需下载工具
 
 ## 构建
 
 ```bash
-pnpm run package
+pnpm run package                                # 先 build:web，再 onefile
+python packaging/nuitka/build.py --skip-web     # 复用已有 apps/web/dist
 ```
 
-等价于 `python packaging/nuitka/build.py`。只想复用已有 `apps/web/dist` 时加 `--skip-web`。
+实测：首次全量约 20 分钟（Python 层 + C 编译），缓存命中后 5–8 分钟。缓存目录
+`build/nuitka-cache/`（脚本设置 `NUITKA_CACHE_DIR`），删除 `build/` 即重置。
 
-本机实测：首次全量约 15 分钟，缓存命中后重建约 3–5 分钟（编译 Python 层与 C 代码）；Nuitka 的缓存默认放在
-`build/nuitka-cache/`（脚本设置 `NUITKA_CACHE_DIR`），清理 `build/` 即可重置。
-
-## 产物布局
+## 产物
 
 ```text
-build/nuitka/se-manager.dist/
-├── se-manager.exe
-├── web/            # 由 apps/web/dist 复制
-├── migrations/     # SQLite 迁移脚本
-└── ...             # Python 运行时与依赖
+build/nuitka/
+├── se-manager.exe      # 单文件发行包（Python 运行时 + web/ + migrations/ + WebView2 桥接 DLL）
+└── launcher.build/     # 编译中间目录，可删
 ```
 
-数据库不写入安装目录：默认位于系统用户数据目录（`platformdirs` 解析），可用 `SE_MANAGER_DATA_DIR` 覆盖。
+构建前会自动删除旧版 `se-manager.dist/` 与上次中断留下的中间目录。若上一次运行的程序还没退出，
+exe 会被占用，脚本会提示先关闭窗口（或 `taskkill /IM se-manager.exe /T /F`）。
+
+## 运行行为
+
+- 双击 exe：解包到 `%TEMP%`（数秒）→ 挑空闲端口起本地服务 → 打开 1280×820 窗口；
+- 数据：`%LOCALAPPDATA%\se-manager\se-manager.db`（`SE_MANAGER_DATA_DIR` 可覆盖）；
+- 日志：`%LOCALAPPDATA%\se-manager\logs\se-manager.log`；启动失败会弹窗提示；
+- 排查：`se-manager.exe --serve` 只起服务（默认 8765，`SE_MANAGER_PORT` 可改），用浏览器访问。
+
+## 已知限制
+
+- 仅 Windows（pywebview 的 WinForms 后端 + WebView2）；
+- onefile 首次启动有解包开销，杀毒软件可能对自解压行为敏感；
+- **路径必须纯 ASCII**：.NET Framework 从含中文/日文等字符的路径加载程序集会失败
+  （报 `System.NotSupportedException: 尝试从一个网络位置加载程序集` 或 `0x80131515`），
+  所以 exe 所在目录与 `%TEMP%`（onefile 解包目录）都不应含非 ASCII 字符，否则窗口起不来
+  （日志与弹窗里会有提示）。只起服务的 `--serve` 模式不受影响；
+- 打包依赖里的 pywebview 只对 win32 生效，Linux/macOS 只跑门禁、不出包。

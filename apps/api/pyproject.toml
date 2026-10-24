@@ -16,6 +16,10 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
+# 桌面窗口：pywebview 通过 WebView2（Windows 自带 Edge 运行时）渲染前端。
+desktop = [
+    "pywebview>=5.3; sys_platform == 'win32'",
+]
 dev = [
     "ruff>=0.8",
     "mypy>=1.13",
@@ -26,10 +30,11 @@ dev = [
 # 打包专用：nuitka 只通过 sdist 分发、安装较慢，因此与开发依赖分开。
 packaging = [
     "nuitka>=2.6",
+    "pywebview>=5.3; sys_platform == 'win32'",
 ]
 
 [project.scripts]
-se-manager = "se_manager.__main__:main"
+se-manager = "se_manager.desktop:main"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/se_manager"]

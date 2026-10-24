@@ -1,6 +1,7 @@
 # AGENTS.md
 
-本地单机资源管理器（Python + Vue 3 + Nuitka）。前端与后端在同一个 pnpm workspace 里，所有命令都从仓库根执行。
+本地单机资源管理器（Python + Vue 3 + Nuitka），发行形态是**单个 exe 的桌面应用**（pywebview + WebView2 窗口），
+不是浏览器网站。前端与后端在同一个 pnpm workspace 里，所有命令都从仓库根执行。
 
 ## 命令
 
@@ -13,12 +14,22 @@
 | 只跑后端测试 | `.venv/Scripts/python -m pytest`（Windows） |
 | 只跑前端测试 | `pnpm --dir apps/web run test` |
 | 构建前端 | `pnpm build:web` |
-| 安装打包依赖（Nuitka） | `.venv/Scripts/python -m pip install -e "apps/api[packaging]"` |
-| 打包 standalone | `pnpm run package` |
+| 安装打包依赖（Nuitka + pywebview） | `.venv/Scripts/python -m pip install -e "apps/api[packaging]"` |
+| 打包单文件 exe | `pnpm run package`（产物 `build/nuitka/se-manager.exe`） |
+| 免打包预览桌面窗口 | `pnpm build:web` 后 `.venv/Scripts/python -m se_manager.desktop` |
 | 新建 feature 骨架 | `pnpm run new:feature -- <name>` |
 
 门禁包含：ruff format --check、ruff check、mypy（strict）、import-linter、单文件/单函数体积预算、
 pytest（`filterwarnings=error`）、前端 typecheck、ESLint、Prettier、Vitest。禁止用“跳过检查”的方式让门禁变绿。
+
+## 运行形态
+
+- 入口是 `se_manager.desktop`（`python -m se_manager` 同）：后台线程起 uvicorn → 轮询 `/api/health` → 打开窗口；
+  关窗即停服务，端口自动挑选；`--serve` 只起服务（默认 :8765）用于排查；
+- pywebview / WebView2 只在 Windows 生效，GUI 依赖必须在函数内懒加载，保证 CI 与测试不需要它；
+- 打包是 Nuitka `--onefile`，前端产物由 `web/`、迁移脚本由 `migrations/` 随包带上；
+- 不要在代码里打开外部浏览器或写死监听端口；
+- 发行/解包路径必须纯 ASCII（.NET Framework 限制，中文路径会让窗口起不来，`--serve` 不受影响）。
 
 ## 目录边界（import-linter 强制）
 
@@ -59,6 +70,6 @@ pytest（`filterwarnings=error`）、前端 typecheck、ESLint、Prettier、Vite
 
 ## 文档
 
-- 架构决策：`docs/adr/`（monorepo 分片、SQLite 迁移、Nuitka 打包）
+- 架构决策：`docs/adr/`（monorepo 分片、SQLite 迁移、Nuitka 打包、桌面外壳与单文件发行）
 - 工程健康基线：`docs/health/baseline.md`
 - 需求与设计稿：`docs/需求文档.md`、`docs/design/`

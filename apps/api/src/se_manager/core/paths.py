@@ -1,7 +1,7 @@
 """运行路径解析。
 
-开发态从仓库布局推导；Nuitka 编译态（standalone）以可执行文件所在目录为根，
-前端产物与迁移脚本由打包脚本复制到该目录。
+开发态从仓库布局推导；Nuitka 编译态（onefile 解包目录或 standalone 目录）以
+编译模块自身的位置推导根目录，前端产物与迁移脚本由打包脚本放在该目录下。
 """
 
 from __future__ import annotations
@@ -21,10 +21,15 @@ def is_frozen() -> bool:
 
 
 def bundle_root() -> Path:
-    """编译态返回可执行文件目录；开发态返回仓库根目录。"""
-    if is_frozen():
-        return Path(sys.argv[0]).resolve().parent
-    return Path(__file__).resolve().parents[5]
+    """编译态返回打包根目录；开发态返回仓库根目录。"""
+    if not is_frozen():
+        return Path(__file__).resolve().parents[5]
+    compiled_root = Path(__file__).resolve().parents[2]
+    # 编译模块位于 <解包目录>/se_manager/core/paths.pyd，数据目录在解包根下。
+    if (compiled_root / "web").is_dir() or (compiled_root / "migrations").is_dir():
+        return compiled_root
+    # 兜底：standalone 形态下数据目录也可与可执行文件同级。
+    return Path(sys.executable).resolve().parent
 
 
 def default_web_dist() -> Path:

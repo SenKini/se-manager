@@ -31,9 +31,15 @@ class SpaStaticFiles(StaticFiles):
             raise
 
 
-def create_app(settings: Settings | None = None) -> FastAPI:
+def create_app(settings: Settings | None = None, *, setup_logging: bool = True) -> FastAPI:
+    """构建应用。
+
+    setup_logging=False 表示调用方（桌面入口）已经配好日志，不要重置处理器，
+    否则冻结态的落盘 FileHandler 会被覆盖掉。
+    """
     resolved = settings or Settings()
-    configure_logging(resolved.log_level)
+    if setup_logging:
+        configure_logging(resolved.log_level)
 
     database = Database(resolved.database_path, resolved.migrations_dir)
     database.initialize()

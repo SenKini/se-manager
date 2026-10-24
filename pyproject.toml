@@ -43,6 +43,11 @@ files = ["apps/api/src", "scripts"]
 mypy_path = "apps/api/src"
 exclude = "^(\\.venv|\\.tmp|\\.pysite|\\.pnpm-store|dist|build|node_modules)/"
 
+[[tool.mypy.overrides]]
+# 桌面依赖只在 Windows 安装；CI 上缺包时允许空壳导入。
+module = ["webview", "webview.*"]
+ignore_missing_imports = true
+
 [tool.pytest.ini_options]
 testpaths = ["apps/api/tests"]
 addopts = "-ra --strict-markers --strict-config"

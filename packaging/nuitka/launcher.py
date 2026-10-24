@@ -1,6 +1,6 @@
 """Nuitka 打包入口。"""
 
-from se_manager.__main__ import main
+from se_manager.desktop import main
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())
