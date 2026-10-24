@@ -13,7 +13,7 @@
 
 1. 用 Nuitka `--standalone` 打出单目录发行包，包含 Python 运行时、后端依赖、`web/` 前端产物与 `migrations/`。
 2. 进程启动后监听 `127.0.0.1:8765`，浏览器访问；不注册系统服务，不写注册表。
-3. 编译态路径以可执行文件所在目录为根（`core/paths.py: is_frozen()`）；用户数据仍写入系统用户数据目录。
+3. 编译态路径以可执行文件所在目录为根（`core/paths.py: is_frozen()`）；~~用户数据仍写入系统用户数据目录~~ → 已改为随 exe 同目录，见 ADR 0004。
 4. 打包脚本 `packaging/nuitka/build.py` 先构建前端，再调用 Nuitka，并校验可执行文件存在。
 
 ## 后果

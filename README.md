@@ -112,11 +112,12 @@ pnpm --dir apps/web run typecheck
 | `SE_MANAGER_HOST` | `127.0.0.1` | 监听地址（默认只监听本机回环） |
 | `SE_MANAGER_PORT` | `8765` | `--serve` 与开发服务的端口；窗口模式自动挑空闲端口 |
 | `SE_MANAGER_LOG_LEVEL` | `INFO` | 日志级别 |
-| `SE_MANAGER_DATA_DIR` | 系统用户数据目录下的 `se-manager` | 数据库所在目录 |
+| `SE_MANAGER_DATA_DIR` | 打包后为 exe 所在目录；开发时为系统用户数据目录 | 数据库、日志所在目录 |
 | `SE_MANAGER_WEB_DIST` | 打包目录或仓库内 `apps/web/dist` | 前端静态文件 |
 | `SE_MANAGER_MIGRATIONS_DIR` | 打包目录或仓库内 `apps/api/migrations` | 迁移 SQL 目录 |
 
-数据库文件为 `<DATA_DIR>/se-manager.db`，首次启动自动建库并执行迁移；连接统一开启
+数据库文件为 `<DATA_DIR>/se-manager.db`（打包后与 exe 同目录，便携形态，所以 exe 要放在可写目录），
+首次启动自动建库并执行迁移；连接统一开启
 `PRAGMA foreign_keys=ON` 与 WAL。
 
 ## 迁移
@@ -136,7 +137,7 @@ pnpm run package
 ```
 
 产物是单个 `build/nuitka/se-manager.exe`：双击后解包到临时目录、挑空闲端口起本地服务，并打开原生窗口；
-数据库与日志都写用户数据目录（`%LOCALAPPDATA%\se-manager`），不写安装目录。命令行加 `--serve` 可只起服务便于排查。
+数据库与日志都写在 exe 同目录（便携形态），因此 exe 要放在可写目录。命令行加 `--serve` 可只起服务便于排查。
 注意：exe 所在目录与系统临时目录必须是**纯英文路径**（.NET Framework 加载 WebView 运行时的限制），
 放在含中文的目录下会弹窗报错、窗口起不来。
 打包细节与已知限制见 [`packaging/nuitka/README.md`](packaging/nuitka/README.md)。
@@ -145,5 +146,6 @@ pnpm run package
 
 - 架构决策：[docs/adr/](docs/adr/)
 - 体量基线（看趋势）：[docs/health/baseline.md](docs/health/baseline.md)
+- 开发计划（分块执行）：[docs/plan/](docs/plan/)（先看 `progress.md`）
 - 需求与交互稿：[`docs/需求文档.md`](docs/需求文档.md)、[`docs/design/`](docs/design/)
 - 给 AI/协作者的硬约束：[`AGENTS.md`](AGENTS.md)

@@ -36,8 +36,8 @@ exe 会被占用，脚本会提示先关闭窗口（或 `taskkill /IM se-manager
 ## 运行行为
 
 - 双击 exe：解包到 `%TEMP%`（数秒）→ 挑空闲端口起本地服务 → 打开 1280×820 窗口；
-- 数据：`%LOCALAPPDATA%\se-manager\se-manager.db`（`SE_MANAGER_DATA_DIR` 可覆盖）；
-- 日志：`%LOCALAPPDATA%\se-manager\logs\se-manager.log`；启动失败会弹窗提示；
+- 数据：与 exe 同目录的 `se-manager.db`（便携形态，`SE_MANAGER_DATA_DIR` 可覆盖），exe 不可放在只读目录；
+- 日志：exe 同目录 `logs\se-manager.log`；启动失败会弹窗提示；
 - 排查：`se-manager.exe --serve` 只起服务（默认 8765，`SE_MANAGER_PORT` 可改），用浏览器访问。
 
 ## 已知限制

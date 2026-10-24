@@ -20,7 +20,9 @@
    `migrations/` 与 .NET 桥接 DLL，并关闭控制台窗口（`--windows-console-mode=disable`）。
 4. 入口 `se_manager.desktop`：自动挑空闲端口 → 后台线程起 uvicorn → 轮询 `/api/health` → 打开窗口；
    关窗后停服务。`--serve` 只起服务（默认 :8765）便于排查。
-5. 冻结态日志写 `<数据目录>/logs/se-manager.log`；启动失败用 `MessageBoxW` 兜底（没有控制台）。
+5. 冻结态数据目录就是 exe 所在目录（便携形态）：数据库 `<exe 目录>/se-manager.db`、日志
+   `<exe 目录>/logs/se-manager.log`；开发态仍用 `platformdirs` 的用户目录。启动失败用 `MessageBoxW` 兜底
+   （没有控制台）。
 6. 编译态路径根改为 `Path(__file__).resolve().parents[2]`：onefile 会把包解到临时目录，
    而 `sys.argv[0]` 指向 exe 所在目录，取不到 `web/` 与 `migrations/`。
 
@@ -33,5 +35,7 @@
 - 发行 exe 所在目录与 `%TEMP%`（onefile 解包目录）必须是纯 ASCII 路径：.NET Framework 对含非 ASCII
   字符的路径 `Assembly.LoadFrom` 会判为“网络位置”并拒绝加载（`0x80131515`），表现为窗口启动失败。
   `desktop.explain_error()` 已把这条提示附到错误弹窗与日志里；`--serve` 模式不受影响。
+- 数据与 exe 同目录意味着 exe 不能放在只读位置（`Program Files`、只读盘）；换机器/换目录等于换数据库，
+  备份就是把 exe 目录连同 `se-manager.db` 一起拷走。
 - 实测（2026-10-25）：窗口在 ASCII 依赖路径下打开成功（EnumWindows 见标题 `se-manager`、1280×820）；
   onefile 产物在含中文路径下的解包、HTTP、SQLite 迁移与 SPA 回退同样验证通过。

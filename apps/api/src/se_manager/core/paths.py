@@ -44,6 +44,13 @@ def default_migrations_dir() -> Path:
     )
 
 
+def executable_dir() -> Path:
+    """可执行文件所在目录（onefile 下即 exe 自身所在目录，不是解包临时目录）。"""
+    return Path(sys.executable).resolve().parent
+
+
 def default_data_dir() -> Path:
-    """用户数据目录（不写进安装目录）。"""
+    """数据目录：编译态与 exe 同目录（便携形态），开发态用系统用户数据目录。"""
+    if is_frozen():
+        return executable_dir()
     return Path(platformdirs.user_data_dir(APP_NAME, APP_AUTHOR))

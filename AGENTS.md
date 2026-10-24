@@ -28,6 +28,8 @@ pytest（`filterwarnings=error`）、前端 typecheck、ESLint、Prettier、Vite
   关窗即停服务，端口自动挑选；`--serve` 只起服务（默认 :8765）用于排查；
 - pywebview / WebView2 只在 Windows 生效，GUI 依赖必须在函数内懒加载，保证 CI 与测试不需要它；
 - 打包是 Nuitka `--onefile`，前端产物由 `web/`、迁移脚本由 `migrations/` 随包带上；
+- 数据目录随 exe 走（便携形态）：冻结态 `default_data_dir()` 返回 exe 所在目录，数据库与 `logs/` 都落在那里；
+  `platformdirs` 用户目录只在开发态使用，别把冻结态的路径改回去；
 - 不要在代码里打开外部浏览器或写死监听端口；
 - 发行/解包路径必须纯 ASCII（.NET Framework 限制，中文路径会让窗口起不来，`--serve` 不受影响）。
 
@@ -71,5 +73,6 @@ pytest（`filterwarnings=error`）、前端 typecheck、ESLint、Prettier、Vite
 ## 文档
 
 - 架构决策：`docs/adr/`（monorepo 分片、SQLite 迁移、Nuitka 打包、桌面外壳与单文件发行）
+- 开发计划（里程碑/切片/任务）：`docs/plan/`，开工先看 `progress.md` 与 `tasks/<当前里程碑>.md`
 - 工程健康基线：`docs/health/baseline.md`
 - 需求与设计稿：`docs/需求文档.md`、`docs/design/`

@@ -13,7 +13,8 @@
 1. 使用 Python 标准库 `sqlite3`，连接时强制 `PRAGMA foreign_keys=ON`，日志模式 `WAL`。
 2. 迁移是 `apps/api/migrations/NNNN_*.sql` 的编号脚本，按文件名排序执行，记录在 `schema_migration` 表；已执行版本不重复执行。
 3. 脚本本身必须幂等（`CREATE TABLE IF NOT EXISTS`、`INSERT OR IGNORE`），时间统一存 `YYYY-MM-DD HH:MM:SS` 文本。
-4. 数据库文件默认放在用户数据目录（`platformdirs.user_data_dir`），可用 `SE_MANAGER_DATA_DIR` 覆盖；不写入安装目录。
+4. 数据库文件开发态放在用户数据目录（`platformdirs.user_data_dir`），打包后改为与 exe 同目录（便携形态，见 ADR 0004）；
+   两态都可用 `SE_MANAGER_DATA_DIR` 覆盖。
 
 ## 后果
 
