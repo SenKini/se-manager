@@ -38,7 +38,7 @@ apps/
     templates/feature/     新 feature 的前端模板
 packaging/nuitka/          打包入口（launcher.py / build.py）
 scripts/                   门禁、体积预算、脚手架、退化看板
-docs/                      ADR 与工程健康基线
+docs/                      ADR、工程健康基线、需求文档.md 与 design/ 交互稿
 ```
 
 ## 环境要求
@@ -134,5 +134,5 @@ pnpm run package
 
 - 架构决策：[docs/adr/](docs/adr/)
 - 体量基线（看趋势）：[docs/health/baseline.md](docs/health/baseline.md)
-- 需求与交互稿：[`需求文档.md`](需求文档.md)、[`design/`](design/)
+- 需求与交互稿：[`docs/需求文档.md`](docs/需求文档.md)、[`docs/design/`](docs/design/)
 - 给 AI/协作者的硬约束：[`AGENTS.md`](AGENTS.md)

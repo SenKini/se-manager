@@ -46,7 +46,7 @@ pytest（`filterwarnings=error`）、前端 typecheck、ESLint、Prettier、Vite
 
 - 文件放 `apps/api/migrations/`，命名 `000N_描述.sql`，按文件名顺序执行；
 - 已合并的迁移**只能追加、不能修改**；SQL 必须幂等（`IF NOT EXISTS` / `INSERT OR IGNORE`）；
-- 改表结构要新增迁移文件，并同步更新 `需求文档.md` 里的表说明；
+- 改表结构要新增迁移文件，并同步更新 `docs/需求文档.md` 里的表说明；
 - 迁移在应用启动与测试中全量重放，必须能在空库上一次跑通。
 
 ## 禁止
@@ -61,4 +61,4 @@ pytest（`filterwarnings=error`）、前端 typecheck、ESLint、Prettier、Vite
 
 - 架构决策：`docs/adr/`（monorepo 分片、SQLite 迁移、Nuitka 打包）
 - 工程健康基线：`docs/health/baseline.md`
-- 需求与设计稿：`需求文档.md`、`design/`
+- 需求与设计稿：`docs/需求文档.md`、`docs/design/`
