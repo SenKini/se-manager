@@ -1,0 +1,41 @@
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+build/
+dist/
+# 本地工具缓存与临时目录
+.pysite/
+.pip-tracker/
+.tmp/
+.pnpm-store/
+.import_linter_cache/
+.venv*/
+dshcheck-*/
+
+
+# Node
+node_modules/
+apps/web/dist/
+pnpm-debug.log*
+
+# 本地数据与产物
+data/
+*.db
+*.db-wal
+*.db-shm
+.env
+.env.*
+!.env.example
+
+# 编辑器 / 系统
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db

@@ -1,0 +1,64 @@
+# AGENTS.md
+
+本地单机资源管理器（Python + Vue 3 + Nuitka）。前端与后端在同一个 pnpm workspace 里，所有命令都从仓库根执行。
+
+## 命令
+
+| 场景 | 命令 |
+| --- | --- |
+| 安装前端依赖 | `pnpm install` |
+| 安装后端（建 .venv、可编辑安装） | `pnpm run setup:backend` |
+| 开发（后端 :8765 + 前端 :5173） | `pnpm dev` |
+| 全量门禁（提交前必须绿） | `pnpm check` |
+| 只跑后端测试 | `.venv/Scripts/python -m pytest`（Windows） |
+| 只跑前端测试 | `pnpm --dir apps/web run test` |
+| 构建前端 | `pnpm build:web` |
+| 安装打包依赖（Nuitka） | `.venv/Scripts/python -m pip install -e "apps/api[packaging]"` |
+| 打包 standalone | `pnpm run package` |
+| 新建 feature 骨架 | `pnpm run new:feature -- <name>` |
+
+门禁包含：ruff format --check、ruff check、mypy（strict）、import-linter、单文件/单函数体积预算、
+pytest（`filterwarnings=error`）、前端 typecheck、ESLint、Prettier、Vitest。禁止用“跳过检查”的方式让门禁变绿。
+
+## 目录边界（import-linter 强制）
+
+- 依赖方向：`se_manager.api → se_manager.features → se_manager.core`，不得反向；
+- `features.<name>.domain` 只能依赖标准库与同 feature 的 domain/application，禁止 fastapi、sqlite3 与其它 feature 的实现；
+- 跨 feature 复用走对方的 application 接口，不 import 对方的 infrastructure；
+- `core` 放基础设施（配置、DB、迁移、错误、日志），不写业务概念；
+- 新代码一律放进 `features/<name>/`，用 `new:feature` 生成，然后在
+  `apps/api/src/se_manager/api/router.py` 与 `apps/web/src/router/index.ts` 注册。
+
+## 体量预算
+
+- 单个源文件 ≤300 行，单个函数 ≤50 行（后端 `scripts/check_size.py`，前端 ESLint `max-lines`）；
+- 超了就拆模块/拆函数，不要放宽阈值；趋势看 `docs/health/baseline.md`。
+
+## 代码约定
+
+- Python：ruff format（行宽 100）、ruff check（E/F/W/I/UP/B/SIM/C4/RUF/C90）、mypy strict；公共 API 要类型标注；
+- 前端：TypeScript strict（含 `noUncheckedIndexedAccess`）、Vue 3 `<script setup lang="ts">`、Prettier（无分号、单引号、100 列）；
+- HTTP 错误统一抛 `se_manager.core.errors.AppError(code, status_code, message)`，由全局处理器转成 JSON；
+- 数据库连接必须经由 `core/db.py` 的 `Database`（已开启 `PRAGMA foreign_keys=ON` 与 WAL），不要自己 `sqlite3.connect`；
+- 时间一律存 `YYYY-MM-DD HH:MM:SS` 文本（本地时区），排序即时间序。
+
+## 迁移
+
+- 文件放 `apps/api/migrations/`，命名 `000N_描述.sql`，按文件名顺序执行；
+- 已合并的迁移**只能追加、不能修改**；SQL 必须幂等（`IF NOT EXISTS` / `INSERT OR IGNORE`）；
+- 改表结构要新增迁移文件，并同步更新 `需求文档.md` 里的表说明；
+- 迁移在应用启动与测试中全量重放，必须能在空库上一次跑通。
+
+## 禁止
+
+- 提交 `.env`、数据库文件、`node_modules`、`.venv`、构建产物；
+- 在仓库里写死本机绝对路径；
+- 为了过检查改 `# noqa`/`# type: ignore`/`eslint-disable` 而不修根因；
+- 在 `core` 或 `api` 层堆业务逻辑；
+- 直接提交未经 `pnpm check` 的改动。
+
+## 文档
+
+- 架构决策：`docs/adr/`（monorepo 分片、SQLite 迁移、Nuitka 打包）
+- 工程健康基线：`docs/health/baseline.md`
+- 需求与设计稿：`需求文档.md`、`design/`

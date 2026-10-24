@@ -1,0 +1,24 @@
+:root {
+  --app: #f6f1e6;
+  --surface: #fffdf7;
+  --line: #e2d8c3;
+  --line-soft: #ede6d5;
+  --ink: #221f19;
+  --ink-2: #453e33;
+  --mute: #7b7365;
+  --brass: #9a6b22;
+
+  --font-serif: 'Noto Serif SC', 'Songti SC', serif;
+  --font-sans: 'Noto Sans SC', 'Microsoft YaHei', sans-serif;
+  --font-mono: 'Cascadia Mono', 'Consolas', monospace;
+
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-6: 1.5rem;
+  --space-8: 2rem;
+
+  --radius-sm: 4px;
+  --radius-md: 8px;
+}

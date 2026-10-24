@@ -1,0 +1,10 @@
+"""聚合所有路由；新 feature 的 router 在这里显式挂载。"""
+
+from __future__ import annotations
+
+from fastapi import APIRouter
+
+from se_manager.api.health import router as health_router
+
+api_router = APIRouter()
+api_router.include_router(health_router)

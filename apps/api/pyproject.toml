@@ -1,0 +1,35 @@
+[build-system]
+requires = ["hatchling>=1.26"]
+build-backend = "hatchling.build"
+
+[project]
+name = "se-manager-api"
+version = "0.1.0"
+description = "SE Manager 本地资源管理器后端"
+requires-python = ">=3.12,<3.14"
+dependencies = [
+    "fastapi>=0.115,<1",
+    "uvicorn[standard]>=0.32,<1",
+    "pydantic>=2.9,<3",
+    "pydantic-settings>=2.5,<3",
+    "platformdirs>=4.3,<5",
+]
+
+[project.optional-dependencies]
+dev = [
+    "ruff>=0.8",
+    "mypy>=1.13",
+    "pytest>=8.3",
+    "httpx2>=2.16",
+    "import-linter>=2.1",
+]
+# 打包专用：nuitka 只通过 sdist 分发、安装较慢，因此与开发依赖分开。
+packaging = [
+    "nuitka>=2.6",
+]
+
+[project.scripts]
+se-manager = "se_manager.__main__:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/se_manager"]
