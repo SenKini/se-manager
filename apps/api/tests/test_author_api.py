@@ -50,7 +50,8 @@ def test_create_author_dedupes_types_and_exposes_detail(client: TestClient) -> N
     logs = client.get("/api/logs").json()["items"]
     created_log = next(item for item in logs if item["summary"] == "新增作者：白井悠")
     content = client.get(f"/api/logs/{created_log['id']}").json()["content"]
-    assert "作者类型：漫画（COMIC）、动画（ANIME）" in content
+    assert "作者类型: 漫画（COMIC）、动画（ANIME）" in content
+    assert "执行后：" in content
 
 
 def test_author_type_must_be_first_level_resource_type(client: TestClient) -> None:
@@ -97,8 +98,11 @@ def test_update_author_replaces_types_and_writes_diff_log(client: TestClient) ->
     entry = next(item for item in logs if "编辑作者：新名" in item["summary"])
     assert entry["summary"] == "编辑作者：新名"
     content = client.get(f"/api/logs/{entry['id']}").json()["content"]
-    assert "名称：旧名 → 新名" in content
-    assert "作者类型：漫画（COMIC） → 动画（ANIME）" in content
+    assert "执行前：" in content and "执行后：" in content
+    assert "名称: 旧名" in content
+    assert "名称: 新名" in content
+    assert "作者类型: 漫画（COMIC）" in content
+    assert "作者类型: 动画（ANIME）" in content
 
 
 def _seed_author_tree(client: TestClient, database: Database, author_id: int) -> None:
@@ -189,10 +193,10 @@ def test_batch_fill_updates_only_given_fields(client: TestClient) -> None:
     logs = client.get("/api/logs", params={"keyword": "批量填写作者"}).json()["items"]
     assert logs[0]["summary"] == "批量填写作者：2 条"
     content = client.get(f"/api/logs/{logs[0]['id']}").json()["content"]
-    assert "条目：2 位" in content
-    assert "收藏状态：部分" in content
-    assert "作者类型：动画" in content
-    assert "跳过：1 位" in content
+    assert "条目: 2 位" in content
+    assert "收藏状态: 部分" in content
+    assert "作者类型: 动画（ANIME）" in content
+    assert "跳过: 1 位" in content
 
 
 def test_batch_fill_requires_at_least_one_field(client: TestClient) -> None:

@@ -108,6 +108,25 @@ def test_open_calls_startfile(
     assert opened == [str(target.resolve())]
 
 
+def test_open_directory_uses_explore_verb(
+    client: TestClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    target = tmp_path / "collection"
+    target.mkdir()
+    body = _create(client, file_path=str(target))
+    calls: list[tuple[str, str | None]] = []
+
+    def record(path: str, verb: str | None = None) -> None:
+        calls.append((path, verb))
+
+    monkeypatch.setattr(opening.os, "startfile", record, raising=False)
+
+    response = client.post(f"/api/resources/{body['id']}/open")
+
+    assert response.status_code == 200, response.text
+    assert calls == [(str(target.resolve()), "explore")]
+
+
 def test_open_rejects_missing_file(client: TestClient, tmp_path: Path) -> None:
     body = _create(client, file_path=str(tmp_path / "gone.zip"))
 

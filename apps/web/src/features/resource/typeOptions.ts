@@ -33,8 +33,8 @@ function withCurrent(
 }
 
 /**
- * 一级资源只列 201–205；二级资源列上级类型（默认继承）与其下的三级节点（如 606 剧集），
- * 保证编辑已存的三级类型时不会退化成裸数字（R-016 / 需求 §3.2）。
+ * 一级资源只列 201–205；二级资源只列上级类型下的二级类型（三级节点，如 606 剧集）。
+ * 上级类型还没有二级类型时退回上级类型本身，否则二级资源会没有可选类型。
  */
 export function buildTypeOptions(input: {
   roots: DictNode[]
@@ -50,9 +50,9 @@ export function buildTypeOptions(input: {
   const parentNode = child ? findById(root.children, parentTypeId) : null
   if (parentNode === null) return withCurrent(toOptions(root.children), currentId, currentLabel)
 
-  const options = [
-    { id: parentNode.id, label: parentNode.label },
-    ...toOptions(parentNode.children, parentNode.label),
-  ]
+  const options =
+    parentNode.children.length > 0
+      ? toOptions(parentNode.children, parentNode.label)
+      : [{ id: parentNode.id, label: parentNode.label }]
   return withCurrent(options, currentId, currentLabel)
 }

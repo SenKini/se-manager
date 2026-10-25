@@ -7,7 +7,7 @@ from collections.abc import Iterable
 from pathlib import Path
 from typing import Any
 
-from se_manager.core.logfmt import block, change, display, note, ref
+from se_manager.core.logfmt import changed, display, entry, field, ref
 from se_manager.features.config.application import queries
 from se_manager.features.config.application.errors import (
     ConfigPathMissingError,
@@ -40,10 +40,10 @@ def create_config(
     )
     if is_main:
         repository.set_main(conn, config_id, type_id)
-    rows = [note("目录类型", label)]
+    rows = [field("目录类型", label)]
     if is_main:
-        rows.append(note("主目录", "是"))
-    write_log(conn, content=block(f"新增目录配置：{normalized}", rows))
+        rows.append(field("主目录", "是"))
+    write_log(conn, content=entry(f"新增目录配置：{normalized}", after=rows))
     return queries.get_detail(conn, config_id)
 
 
@@ -75,17 +75,21 @@ def update_config(
     if is_main is not UNSET and is_main:
         repository.set_main(conn, config_id, target_type)
     after = queries.get_detail(conn, config_id)
-    parts = [
-        change(label_text, before.get(field), after.get(field))
-        for field, label_text in (
-            ("path", "路径"),
-            ("type_id", "目录类型"),
-            ("is_main", "主目录"),
+    old_rows: list[str] = []
+    new_rows: list[str] = []
+    for name, label_text in (("path", "路径"), ("type_id", "目录类型"), ("is_main", "主目录")):
+        old_value = _shown(before, name)
+        new_value = _shown(after, name)
+        if display(old_value) == display(new_value):
+            continue
+        old_row, new_row = changed(label_text, old_value, new_value)
+        old_rows.append(old_row)
+        new_rows.append(new_row)
+    if new_rows:
+        write_log(
+            conn,
+            content=entry(f"编辑目录配置：{after['path']}", before=old_rows, after=new_rows),
         )
-        if display(before.get(field)) != display(after.get(field))
-    ]
-    if parts:
-        write_log(conn, content=block(f"编辑目录配置：{after['path']}", parts))
     return after
 
 
@@ -97,9 +101,13 @@ def set_main(conn: sqlite3.Connection, config_id: int) -> dict[str, Any]:
     repository.set_main(conn, config_id, int(type_id))
     write_log(
         conn,
-        content=block(
+        content=entry(
             f"设为主目录：{row['path']}",
-            [note("目录类型", ref(row["type_label"], row["type_key"]))],
+            before=[field("主目录", "否")],
+            after=[
+                field("主目录", "是"),
+                field("目录类型", ref(row["type_label"], row["type_key"])),
+            ],
         ),
     )
     return queries.get_detail(conn, config_id)
@@ -130,8 +138,8 @@ def delete_configs(conn: sqlite3.Connection, ids: Iterable[int]) -> dict[str, An
         deleted.append(config_id)
         labels.append(str(row["path"]))
     if deleted:
-        rows = [f"跳过：{len(skipped)} 项"] if skipped else []
-        write_log(conn, content=block(f"删除目录配置：{'、'.join(labels)}", rows))
+        rows = [field("跳过", f"{len(skipped)} 项")] if skipped else []
+        write_log(conn, content=entry(f"删除目录配置：{'、'.join(labels)}", before=rows))
     return {"deleted": deleted, "skipped": skipped}
 
 
@@ -161,6 +169,12 @@ def _require_directory(value: object) -> str:
     if not state["writable"]:
         raise ConfigValidationError(f"目录不可写: {state['path']}")
     return str(Path(str(state["path"])))
+
+
+def _shown(detail: dict[str, Any], name: str) -> object:
+    if name == "type_id":
+        return ref(detail.get("type_label"), detail.get("type_key"))
+    return detail.get(name)
 
 
 def _validate_type(conn: sqlite3.Connection, type_id: int) -> str:

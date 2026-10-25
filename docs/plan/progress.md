@@ -1,7 +1,7 @@
 # 进度
 
 > 每次会话结束重写本文件（≤120 行）。事实只写已发生的，计划写进 plan.md。
-> 最后更新：2026-10-25（二级资源可选三级类型，版本 2.1.0）
+> 最后更新：2026-10-25（m08376：日志执行前/执行后两段、操作列右固定、二级只选二级类型、目录打开）
 
 ## 里程碑状态
 
@@ -51,14 +51,28 @@
   dev 实测二级弹窗显示「动画 / 剧集」并截图 `build/artifacts/child-type-select.png`。
 - 门禁：`pnpm check` 全绿（pytest 140、前端 13 文件 36 例）。
 
+## 本轮（2026-10-25，m08376 四项）
+
+- 日志统一为 `entry()`：首行「动作：对象」，需要时给出「执行前：」「执行后：」两段，段内每行「字段: 值」；
+  新增/批量/状态类只给执行后，编辑给两段，删除只给执行前；全部 feature 的日志 builder 都改用它，
+  旧 `block/note/change` 已删除；前端详情弹窗按段渲染（`LogListView.vue` 的 `detailView`）。
+- 二级资源类型只列上级类型下的二级类型（上级没有二级类型才沿用上级类型），`buildTypeOptions` 与
+  `ChildItemDialog` 的默认选中同步；后端校验不变（仍允许上级类型以兼容旧数据）。
+- 10 个 el-table 的「操作」列加 `fixed="right"`（资源/下载/作者/目录/字典/字段/日志/对账/归档/二级弹窗）。
+- 目录资源打开：`opening.open_resource` 对目录改用 `os.startfile(path, "explore")`，修复 WinError 5。
+- 测试：新增 `test_log_structure.py`（4 例：新增只有执行后、编辑两段、promote 状态前后、删作者只有执行前）、
+  `test_resource_placement.py::test_open_directory_uses_explore_verb`；下载状态流转拆到
+  `download/application/transitions.py`（原 commands.py 301 行超限），pytest 145 passed。
+- 截图：`build/artifacts/log-sections.png`（执行前/执行后分段）、`resources-fixed-ops.png`。
+
 ## 前几轮结论（保留摘要）
 
 - 删除资源同步删文件（只删 402 主目录内，目录 rmtree，越界/失败进 `files_skipped`）；导入覆盖传
   `delete_files=False`。
 - 归档两模式：`incremental` / `replace`（先删所选作者名下全部一级资源，每条必须有作者）；归档=预填资源新增。
 - 主动备份 `POST /api/backups`（VACUUM INTO，优先 404 主目录，否则库同目录 `backups/`）。
-- 日志文案统一：首行 `动作：对象`、明细 `字段：值`、变更 `字段：旧 → 新`、label 带 key 用
-  `ref()` → `标签（key）`、空值 `display()` → `无`；归档逐条写标准「新增资源」，批次只留汇总。
+- 日志文案：统一由 `core/logfmt.py` 的 `entry/field/changed/ref/display` 组装（旧格式已被本轮取代）；
+  label 带 key 用 `ref()` → `标签（key）`，空值 `display()` → `无`；归档逐条写标准「新增资源」，批次只留汇总。
 - 字典列宽 40/118/122/96/56/48/200，key/value 单行省略；操作列 flex+nowrap；树箭头不再被 `.mono` 的
   `display:block` 挤到上一行。
 - 视觉/响应式：卡片等高（封面 140px、标题两行截断）、字典/字段/归档扫描统一 `.workspace`+`.panel`、
@@ -75,7 +89,7 @@
 ## 已验证的事实
 
 - pnpm check 全绿：ruff format/check、mypy（145 files）、import-linter（4 契约）、check_size、
-  pytest 139 passed、前端 typecheck / ESLint / Prettier / Vitest（13 文件 35 例）。
+  pytest 145 passed、前端 typecheck / ESLint / Prettier / Vitest（13 文件 36 例）。
 - 开发态 e2e（隔离目录 build/data-e2e，端口 8831）：启动后只有 `se-manager.db`、无 `logs/`；
   建 402 主目录后新增资源把 `src_a/movie2.cbz` 搬到 `media/COMIC_000002.cbz`；
   `/open` 对 .txt 返回 200、对无关联扩展名 400；下载 PATCH→promote→archive→delete 全链路通，

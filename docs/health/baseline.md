@@ -1,4 +1,4 @@
-# 体量基线（2026-10-25，二级资源可选三级类型之后）
+# 体量基线（2026-10-25，日志执行前/执行后两段 + 操作列右固定之后）
 
 用 scripts/degradation_report.py 生成的快照，用于看趋势，不作为硬门禁。
 硬门禁是 scripts/check_size.py（单文件 ≤300 行、单函数 ≤50 行，扫 apps/api/src 与 scripts）和 ESLint 的
@@ -8,12 +8,18 @@ max-lines / max-lines-per-function（前端）。
 
 | 范围 | 文件数 | SLOC | 单文件 p50 | p90 | max | 最大函数 | 重复率 |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| apps | 216 | 12630 | 40 | 148 | 264（apps/api/tests/test_archive_execute.py） | 50（apps/web/tests/resource-children.spec.ts 的 describe） | 5.2% |
+| apps | 218 | 12879 | 41 | 157 | 264（apps/api/tests/test_archive_execute.py） | 50（apps/api/src/se_manager/features/archive/application/commands.py 的 `_archive_download`） | 5.3% |
 | scripts | 8 | 492 | 49 | 64 | 211（scripts/degradation_report.py，第三方脚本） | 28（main） | 0.0% |
 | packaging | 3 | 258 | 127 | 127 | 127（packaging/icons/make_icons.py） | 29（icons/make_icons.py 的 render） | 0.0% |
 
 回顾：骨架 37 文件/655 SLOC → M1 66/1779 → 封面选择 69/1999 → M2 98/3505 → M3 127/5325 → M4 138/6367 →
-M5 156/7880 → M6 169/8943 → M7 187/10473 → 修复轮 188/10618 → 维护轮 191/10508 → 迭代轮 205/11226 → 迭代 13 206/11628 → 迭代 14 206/11760 → 维护轮 2 207/11743 → 日志格式轮 212/12136 → 六项迭代 216/12489 → 二级类型 216/12630。
+M5 156/7880 → M6 169/8943 → M7 187/10473 → 修复轮 188/10618 → 维护轮 191/10508 → 迭代轮 205/11226 → 迭代 13 206/11628 → 迭代 14 206/11760 → 维护轮 2 207/11743 → 日志格式轮 212/12136 → 六项迭代 216/12489 → 二级类型 216/12630 → 日志两段轮 218/12879。
+
+日志两段轮的变化（2026-10-25，m08376）：`core/logfmt.py` 重写为 `entry/field/changed/ref/display`，
+全部 feature 的日志 builder 跟着改；新增 `download/application/transitions.py`（批量 101→102 / 102→103 从
+commands.py 拆出，避免 301 行超限）、`apps/api/tests/test_log_structure.py`（4 例锁定格式）与目录打开的
+`explore` 用例；apps 净增约 250 行，业务代码最大文件回落到 246 行（download/application/commands.py），
+最大函数回到上限 50 行（`_archive_download`），重复率 5.2% → 5.3%（新增的日志段测试与固定列无关）。
 
 二级类型选择轮的变化（2026-10-25）：后端 `resource/application/commands.py` 增加 `_ensure_child_type` /
 `_ensure_child_type_of`，`_resolve_parent` 多一个 `type_id` 参数（文件 300 行内）；前端 `ChildItemDialog.vue`
@@ -61,7 +67,7 @@ M5 156/7880 → M6 169/8943 → M7 187/10473 → 修复轮 188/10618 → 维护�
 
 ## 全仓（含 docs/design/ 设计稿工具）
 
-- 文件 228 / SLOC 14593，单文件 p50=41、p90=148、max=1354。
+- 文件 230 / SLOC 14983，单文件 p50=42、p90=157、max=1354。
 - 超阈值项只有 docs/design/build.mjs（1354 行，函数 52、51 行）——这是原型设计稿附带的生成脚本，
   属于既有设计资产，不纳入工程代码预算；新增业务代码仍受上表与硬门禁约束。
 

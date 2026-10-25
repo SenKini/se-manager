@@ -1,10 +1,11 @@
-"""日志文案的排版与取值展示：空值写「无」、布尔写「是 / 否」，多行便于人读。"""
+"""日志文案：首行「动作：对象」，随后按需给「执行前：」「执行后：」两段明细。"""
 
 from __future__ import annotations
 
 from collections.abc import Iterable
 
-ARROW = " → "
+BEFORE_TITLE = "执行前："
+AFTER_TITLE = "执行后："
 
 
 def display(value: object) -> str:
@@ -25,17 +26,25 @@ def ref(label: object, key: object = None) -> str:
     return f"{shown}（{raw_key}）" if raw_key else shown
 
 
-def note(label: str, value: object) -> str:
-    """一行普通信息：「标签：值」。"""
-    return f"{label}：{display(value)}"
+def field(label: str, value: object) -> str:
+    """一行明细：「字段: 值」。"""
+    return f"{label}: {display(value)}"
 
 
-def change(label: str, old: object, new: object) -> str:
-    """一行字段变更：「标题：旧 → 新」。"""
-    return f"{label}：{display(old)}{ARROW}{display(new)}"
+def changed(label: str, before: object, after: object) -> tuple[str, str]:
+    """返回「执行前」「执行后」各一行，供 entry() 分段拼装。"""
+    return field(label, before), field(label, after)
 
 
-def block(title: str, rows: Iterable[str] = ()) -> str:
-    """首行一句话摘要，其余每行一个字段，日志详情按行渲染。"""
-    lines = [title, *(row for row in rows if row)]
+def entry(title: str, *, before: Iterable[str] = (), after: Iterable[str] = ()) -> str:
+    """一条日志：首行「{动作}：{对象}」，再按段列执行前 / 执行后的字段值。"""
+    lines = [title]
+    old_rows = [row for row in before if row]
+    new_rows = [row for row in after if row]
+    if old_rows:
+        lines.append(BEFORE_TITLE)
+        lines.extend(old_rows)
+    if new_rows:
+        lines.append(AFTER_TITLE)
+        lines.extend(new_rows)
     return "\n".join(lines)

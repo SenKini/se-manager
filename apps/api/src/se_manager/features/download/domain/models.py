@@ -15,6 +15,11 @@ STATUS_LABELS = {
     STATUS_DOWNLOADED: "待归档",
     STATUS_ARCHIVED: "已归档",
 }
+STATUS_KEYS = {
+    STATUS_PENDING: "pending_download",
+    STATUS_DOWNLOADED: "pending_archive",
+    STATUS_ARCHIVED: "archived",
+}
 
 MAX_URL_LENGTH = 2000
 MAX_AUTHOR_LENGTH = 100

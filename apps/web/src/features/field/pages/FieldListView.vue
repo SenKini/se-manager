@@ -172,7 +172,7 @@ onMounted(() => {
                 <span class="mono">{{ row.value_count }}</span>
               </template>
             </el-table-column>
-            <el-table-column label="操作" width="150" align="right">
+            <el-table-column label="操作" width="150" fixed="right" align="right">
               <template #default="{ row }">
                 <el-button link type="primary" @click="openEdit(row)">编辑</el-button>
                 <el-button link type="danger" @click="remove([row.id])">删除</el-button>

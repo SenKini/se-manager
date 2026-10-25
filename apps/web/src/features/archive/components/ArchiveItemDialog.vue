@@ -224,7 +224,7 @@ function save() {
           <el-table-column label="标题" min-width="200">
             <template #default="{ row }">{{ childTitle(row.name) }}</template>
           </el-table-column>
-          <el-table-column label="操作" width="90" align="right">
+          <el-table-column label="操作" width="90" fixed="right" align="right">
             <template #default="{ row }">
               <el-button
                 link

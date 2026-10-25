@@ -30,12 +30,36 @@ const error = ref('')
 const detail = ref<LogDetail | null>(null)
 const detailVisible = ref(false)
 
-const detailLines = computed(() =>
-  (detail.value?.content ?? '')
+interface DetailSection {
+  label: string
+  rows: string[]
+}
+
+const SECTION_LABELS = ['执行前：', '执行后：']
+
+const detailView = computed(() => {
+  const lines = (detail.value?.content ?? '')
     .split('\n')
     .map((line) => line.trim())
-    .filter((line) => line.length > 0),
-)
+    .filter((line) => line.length > 0)
+  const title = lines.shift() ?? ''
+  const sections: DetailSection[] = []
+  let current: DetailSection | null = null
+  for (const line of lines) {
+    const label = SECTION_LABELS.includes(line) ? line : ''
+    if (label) {
+      current = { label, rows: [] }
+      sections.push(current)
+      continue
+    }
+    if (current === null) {
+      current = { label: '', rows: [] }
+      sections.push(current)
+    }
+    current.rows.push(line)
+  }
+  return { title, sections }
+})
 
 let timer: ReturnType<typeof setTimeout> | undefined
 
@@ -161,7 +185,7 @@ onMounted(load)
           <el-table-column label="摘要" min-width="260">
             <template #default="{ row }">{{ row.summary }}</template>
           </el-table-column>
-          <el-table-column label="操作" width="96" align="right">
+          <el-table-column label="操作" width="96" fixed="right" align="right">
             <template #default="{ row }">
               <el-button link type="primary" @click="openDetail(row.id)">详情</el-button>
             </template>
@@ -184,10 +208,13 @@ onMounted(load)
         <el-tag size="small" :type="tagType(detail.type)" effect="plain">{{ detail.type }}</el-tag>
       </div>
       <div v-if="detail" class="dcontent">
-        <p v-if="detailLines.length" class="dtitle">{{ detailLines[0] }}</p>
-        <ul v-if="detailLines.length > 1" class="drows">
-          <li v-for="(line, index) in detailLines.slice(1)" :key="index">{{ line }}</li>
-        </ul>
+        <p v-if="detailView.title" class="dtitle">{{ detailView.title }}</p>
+        <template v-for="(section, index) in detailView.sections" :key="index">
+          <p v-if="section.label" class="dsection">{{ section.label }}</p>
+          <ul v-if="section.rows.length" class="drows">
+            <li v-for="(row, rowIndex) in section.rows" :key="rowIndex">{{ row }}</li>
+          </ul>
+        </template>
       </div>
       <template #footer>
         <el-button @click="detailVisible = false">关闭</el-button>
@@ -227,10 +254,19 @@ onMounted(load)
   color: var(--ink);
 }
 
-.drows {
-  margin: 10px 0 0;
-  padding: 10px 0 0 18px;
+.dsection {
+  margin: 12px 0 0;
+  padding-top: 10px;
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  color: var(--brass);
   border-top: 1px dashed var(--line-soft);
+}
+
+.drows {
+  margin: 6px 0 0;
+  padding: 0 0 0 18px;
 }
 
 .drows li {

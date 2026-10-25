@@ -214,7 +214,7 @@ def test_delete_parent_cascades_children_and_extras(
     log_id = logs[0]["id"]  # type: ignore[union-attr]
     content = client.get(f"/api/logs/{log_id}").json()["content"]
     assert content.startswith("删除资源：COMIC_000001")
-    assert "二级资源：1 条" in content
+    assert "二级资源: 1 条" in content
 
 
 def test_list_filters_by_author_and_date(client: TestClient) -> None:
@@ -266,11 +266,10 @@ def test_batch_fill_updates_only_given_fields(client: TestClient) -> None:
     logs = client.get("/api/logs", params={"keyword": "批量填写资源"}).json()["items"]
     assert logs[0]["summary"] == "批量填写资源：2 条"
     content = client.get(f"/api/logs/{logs[0]['id']}").json()["content"]
-    assert "编号：COMIC_000001、COMIC_000002" in content
-    assert "跳过：1 条" in content
-    assert "类型：动画" in content
-    assert "作者：批量作者" in content
-    assert "跳过：1 条" in content
+    assert "编号: COMIC_000001、COMIC_000002" in content
+    assert "跳过: 1 条" in content
+    assert "类型: 动画（ANIME）" in content
+    assert "作者: 批量作者" in content
 
 
 def test_batch_fill_requires_at_least_one_field(client: TestClient) -> None:

@@ -6,7 +6,7 @@ import sqlite3
 from collections.abc import Iterable, Mapping, Sequence
 from typing import Any
 
-from se_manager.core.logfmt import block, change, display, note, ref
+from se_manager.core.logfmt import changed, display, entry, field, ref
 from se_manager.features.author.application import queries
 from se_manager.features.author.application.errors import AuthorValidationError
 from se_manager.features.author.domain import models
@@ -48,13 +48,13 @@ def create_author(
     types_text = "、".join(labels) if labels else "未设类型"
     write_log(
         conn,
-        content=block(
+        content=entry(
             f"新增作者：{normalized_name}",
-            [
-                note("作者类型", types_text),
-                note("收藏状态", _favorite_ref(conn, favorite_status_id)),
-                note("截至日期", deadline),
-                note("备注", remark),
+            after=[
+                field("作者类型", types_text),
+                field("收藏状态", _favorite_ref(conn, favorite_status_id)),
+                field("截至日期", deadline),
+                field("备注", remark),
             ],
         ),
     )
@@ -91,9 +91,11 @@ def update_author(
     if normalized_types is not None:
         repository.replace_types(conn, author_id, normalized_types)
     after = queries.get_detail(conn, author_id)
-    parts = _diff_parts(before, after, data, normalized_types)
-    if parts:
-        write_log(conn, content=block(f"编辑作者：{after['name']}", parts))
+    old_rows, new_rows = _diff_parts(before, after, data, normalized_types)
+    if new_rows:
+        write_log(
+            conn, content=entry(f"编辑作者：{after['name']}", before=old_rows, after=new_rows)
+        )
     return after
 
 
@@ -149,13 +151,13 @@ def batch_update_authors(
             repository.replace_types(conn, author_id, normalized_types)
         updated.append(author_id)
     if updated:
-        parts = [f"条目：{len(updated)} 位"]
-        parts.extend(f"{label}：{display(value)}" for label, value in labels.items())
+        rows = [field("条目", f"{len(updated)} 位")]
+        rows.extend(field(label, value) for label, value in labels.items())
         if type_text is not None:
-            parts.append(f"作者类型：{type_text}")
+            rows.append(field("作者类型", type_text))
         if skipped:
-            parts.append(f"跳过：{len(skipped)} 位")
-        write_log(conn, content=block(f"批量填写作者：{len(updated)} 条", parts))
+            rows.append(field("跳过", f"{len(skipped)} 位"))
+        write_log(conn, content=entry(f"批量填写作者：{len(updated)} 条", after=rows))
     return {"updated": updated, "skipped": skipped}
 
 
@@ -180,15 +182,16 @@ def delete_authors(conn: sqlite3.Connection, ids: Iterable[int]) -> dict[str, An
         child_total += counts["child_resources"]
     if deleted:
         rows = [
-            note("一级资源", f"{root_total} 条"),
-            note("二级资源", f"{child_total} 条"),
+            field("一级资源", f"{root_total} 条"),
+            field("二级资源", f"{child_total} 条"),
         ]
         if skipped:
-            rows.append(note("跳过", f"{len(skipped)} 项"))
+            rows.append(field("跳过", f"{len(skipped)} 项"))
             rows.extend(
-                f"跳过：{item['name'] or item['id']}（{item['reason']}）" for item in skipped
+                field("跳过原因", f"{item['name'] or item['id']}（{item['reason']}）")
+                for item in skipped
             )
-        write_log(conn, content=block(f"删除作者：{'、'.join(labels)}", rows))
+        write_log(conn, content=entry(f"删除作者：{'、'.join(labels)}", before=rows))
     return {
         "deleted": deleted,
         "skipped": skipped,
@@ -248,21 +251,30 @@ def _diff_parts(
     after: dict[str, Any],
     data: dict[str, Any],
     type_ids: list[int] | None,
-) -> list[str]:
+) -> tuple[list[str], list[str]]:
     labels = {
         "name": "名称",
         "favorite_status_id": "收藏状态",
         "deadline": "截至日期",
         "remark": "备注",
     }
-    parts = [
-        change(label_text, _shown(before, field), _shown(after, field))
-        for field, label_text in labels.items()
-        if field in data and display(_shown(before, field)) != display(_shown(after, field))
-    ]
+    old_rows: list[str] = []
+    new_rows: list[str] = []
+    for name, label_text in labels.items():
+        if name not in data:
+            continue
+        old_value = _shown(before, name)
+        new_value = _shown(after, name)
+        if display(old_value) == display(new_value):
+            continue
+        old_row, new_row = changed(label_text, old_value, new_value)
+        old_rows.append(old_row)
+        new_rows.append(new_row)
     if type_ids is not None:
         before_types = "、".join(_type_refs_of(before.get("types"))) or "无"
         after_types = "、".join(_type_refs_of(after.get("types"))) or "无"
         if before_types != after_types:
-            parts.append(change("作者类型", before_types, after_types))
-    return parts
+            old_row, new_row = changed("作者类型", before_types, after_types)
+            old_rows.append(old_row)
+            new_rows.append(new_row)
+    return old_rows, new_rows

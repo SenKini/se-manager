@@ -6,7 +6,7 @@ import sqlite3
 from collections.abc import Iterable
 from typing import Any
 
-from se_manager.core.logfmt import block, change, display, note, ref
+from se_manager.core.logfmt import changed, display, entry, field, ref
 from se_manager.features.field.application.errors import (
     FieldKeyConflictError,
     FieldNotFoundError,
@@ -48,11 +48,13 @@ def create_field(
     field_id = repository.insert_field(conn, normalized)
     write_log(
         conn,
-        content=block(
+        content=entry(
             f"新增扩展字段：{ref(normalized['label'], normalized['key'])}",
-            [
-                note("所属类型", _type_ref(conn, type_id)),
-                note("字段类型", _type_name(normalized["type"])),
+            after=[
+                field("所属类型", _type_ref(conn, type_id)),
+                field("字段类型", _type_name(normalized["type"])),
+                field("key", normalized["key"]),
+                field("标签", normalized["label"]),
             ],
         ),
     )
@@ -80,10 +82,13 @@ def update_field(
         raise FieldKeyConflictError(f"该资源类型下 key 已存在: {data['key']}")
     repository.update_field(conn, field_id, data)
     after = _detail(conn, field_id)
-    parts = _change_parts(before, after, data)
-    if parts:
+    old_rows, new_rows = _change_parts(before, after, data)
+    if new_rows:
         header = ref(after["label"], after["key"])
-        write_log(conn, content=block(f"编辑扩展字段：{header}", parts))
+        write_log(
+            conn,
+            content=entry(f"编辑扩展字段：{header}", before=old_rows, after=new_rows),
+        )
     return after
 
 
@@ -102,9 +107,9 @@ def delete_fields(conn: sqlite3.Connection, ids: Iterable[int]) -> dict[str, Any
     repository.delete_fields(conn, wanted)
     write_log(
         conn,
-        content=block(
+        content=entry(
             f"删除扩展字段：{'、'.join(labels)}",
-            [note("扩展值", f"{values} 条一并删除")],
+            before=[field("扩展值", f"{values} 条一并删除")],
         ),
     )
     return {"deleted": wanted}
@@ -135,16 +140,24 @@ def _collect_updates(
     return data
 
 
-def _change_parts(before: sqlite3.Row, after: dict[str, Any], data: dict[str, Any]) -> list[str]:
-    parts: list[str] = []
-    for field, label_text in _DIFF_LABELS:
-        if field not in data or display(before[field]) == display(after[field]):
+def _change_parts(
+    before: sqlite3.Row, after: dict[str, Any], data: dict[str, Any]
+) -> tuple[list[str], list[str]]:
+    old_rows: list[str] = []
+    new_rows: list[str] = []
+    for name, label_text in _DIFF_LABELS:
+        if name not in data or display(before[name]) == display(after[name]):
             continue
-        if field == "type":
-            parts.append(change(label_text, _type_name(before[field]), _type_name(after[field])))
+        if name == "type":
+            old_value: object = _type_name(before[name])
+            new_value: object = _type_name(after[name])
         else:
-            parts.append(change(label_text, before[field], after[field]))
-    return parts
+            old_value = before[name]
+            new_value = after[name]
+        old_row, new_row = changed(label_text, old_value, new_value)
+        old_rows.append(old_row)
+        new_rows.append(new_row)
+    return old_rows, new_rows
 
 
 def _type_ref(conn: sqlite3.Connection, type_id: int) -> str:

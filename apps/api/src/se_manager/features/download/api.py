@@ -8,7 +8,7 @@ from fastapi import APIRouter, Query, Request, status
 from pydantic import BaseModel, ConfigDict, Field
 
 from se_manager.core.web import get_database
-from se_manager.features.download.application import commands, queries
+from se_manager.features.download.application import commands, queries, transitions
 from se_manager.features.download.application.errors import DownloadValidationError
 from se_manager.features.download.domain import models
 
@@ -120,11 +120,11 @@ def delete_downloads(request: Request, payload: IdsPayload) -> dict[str, Any]:
 @router.post("/promote")
 def promote_downloads(request: Request, payload: IdsPayload) -> dict[str, Any]:
     with get_database(request).transaction() as conn:
-        return commands.promote_downloads(conn, payload.ids)
+        return transitions.promote_downloads(conn, payload.ids)
 
 
 @router.post("/archive")
 def archive_downloads(request: Request, payload: IdsPayload) -> dict[str, Any]:
     """手动把「待归档」的记录流转为「已归档」（不搬文件）。"""
     with get_database(request).transaction() as conn:
-        return commands.archive_downloads(conn, payload.ids)
+        return transitions.archive_downloads(conn, payload.ids)

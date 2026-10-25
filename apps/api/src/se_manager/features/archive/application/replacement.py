@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from se_manager.core.db import Database
-from se_manager.core.logfmt import block
+from se_manager.core.logfmt import entry, field
 from se_manager.features.archive.application.errors import ArchiveInvalidError
 from se_manager.features.archive.domain import models
 from se_manager.features.archive.infrastructure import repository
@@ -22,11 +22,11 @@ def drop_author_resources(database: Database, inputs: list[models.ArchiveItemInp
         deleted = delete_resources(conn, resource_ids) if resource_ids else {"deleted": []}
         write_log(
             conn,
-            content=block(
+            content=entry(
                 "覆盖归档：删除原有资源",
-                [
-                    f"作者：{'、'.join(names) if names else '无'}",
-                    f"资源：{len(deleted['deleted'])} 条",
+                before=[
+                    field("作者", "、".join(names) if names else "无"),
+                    field("资源", f"{len(deleted['deleted'])} 条"),
                 ],
             ),
         )

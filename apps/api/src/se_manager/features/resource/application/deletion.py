@@ -4,15 +4,26 @@ from __future__ import annotations
 
 import shutil
 import sqlite3
+from dataclasses import dataclass
+from dataclasses import field as dc_field
 from pathlib import Path
 from typing import Any
 
-from se_manager.core.logfmt import block, note
+from se_manager.core.logfmt import entry, field
 from se_manager.core.values import optional_text
 from se_manager.features.config.application import queries as config_queries
 from se_manager.features.config.domain.models import DIR_TYPE_RESOURCE
 from se_manager.features.log.application.writer import write_log
 from se_manager.features.resource.infrastructure import repository
+
+
+@dataclass(slots=True)
+class _Progress:
+    deleted: list[int] = dc_field(default_factory=list)
+    cascaded: list[int] = dc_field(default_factory=list)
+    skipped: list[dict[str, Any]] = dc_field(default_factory=list)
+    files_deleted: list[str] = dc_field(default_factory=list)
+    files_skipped: list[dict[str, Any]] = dc_field(default_factory=list)
 
 
 def delete_resources(
@@ -26,43 +37,57 @@ def delete_resources(
     delete_files=False 供导入覆盖使用：导入不搬动磁盘文件，覆盖删库时也不能删文件。
     只删落在「数据目录」主目录内的 file_path；目录外与不存在的路径记入 files_skipped。
     """
-    deleted: list[int] = []
-    cascaded: list[int] = []
-    skipped: list[dict[str, Any]] = []
-    files_deleted: list[str] = []
-    files_skipped: list[dict[str, Any]] = []
+    progress = _Progress()
     data_dir = _data_dir(conn) if delete_files else None
     for resource_id in resource_ids:
-        row = repository.get_resource(conn, resource_id)
-        if row is None:
-            skipped.append({"id": resource_id, "reason": "资源不存在"})
-            continue
-        children = repository.list_children(conn, resource_id)
-        child_ids = [int(child["id"]) for child in children]
-        files_before = len(files_deleted)
-        skipped_before = len(files_skipped)
-        if delete_files:
-            for item in [row, *children]:
-                _remove_data_file(item["file_path"], data_dir, files_deleted, files_skipped)
-        repository.delete_extras(conn, [resource_id, *child_ids])
-        repository.delete_resources(conn, child_ids)
-        repository.delete_resources(conn, [resource_id])
-        deleted.append(resource_id)
-        cascaded.extend(child_ids)
-        details = _detail_rows(
-            children,
-            delete_files=delete_files,
-            removed=files_deleted[files_before:],
-            missed=files_skipped[skipped_before:],
+        _delete_one(
+            conn, resource_id, delete_files=delete_files, data_dir=data_dir, progress=progress
         )
-        write_log(conn, content=block(f"删除资源：{row['code']} {row['title']}", details))
     return {
-        "deleted": deleted,
-        "cascaded": cascaded,
-        "skipped": skipped,
-        "files_deleted": files_deleted,
-        "files_skipped": files_skipped,
+        "deleted": progress.deleted,
+        "cascaded": progress.cascaded,
+        "skipped": progress.skipped,
+        "files_deleted": progress.files_deleted,
+        "files_skipped": progress.files_skipped,
     }
+
+
+def _delete_one(
+    conn: sqlite3.Connection,
+    resource_id: int,
+    *,
+    delete_files: bool,
+    data_dir: Path | None,
+    progress: _Progress,
+) -> None:
+    row = repository.get_resource(conn, resource_id)
+    if row is None:
+        progress.skipped.append({"id": resource_id, "reason": "资源不存在"})
+        return
+    children = repository.list_children(conn, resource_id)
+    child_ids = [int(child["id"]) for child in children]
+    files_before = len(progress.files_deleted)
+    skipped_before = len(progress.files_skipped)
+    if delete_files:
+        for item in [row, *children]:
+            _remove_data_file(
+                item["file_path"], data_dir, progress.files_deleted, progress.files_skipped
+            )
+    repository.delete_extras(conn, [resource_id, *child_ids])
+    repository.delete_resources(conn, child_ids)
+    repository.delete_resources(conn, [resource_id])
+    progress.deleted.append(resource_id)
+    progress.cascaded.extend(child_ids)
+    details = _detail_rows(
+        children,
+        delete_files=delete_files,
+        removed=progress.files_deleted[files_before:],
+        missed=progress.files_skipped[skipped_before:],
+    )
+    write_log(
+        conn,
+        content=entry(f"删除资源：{row['code']} {row['title']}", before=details),
+    )
 
 
 def _detail_rows(
@@ -75,11 +100,11 @@ def _detail_rows(
     details: list[str] = []
     if children:
         codes = "、".join(str(child["code"]) for child in children)
-        details.append(note("二级资源", f"{len(children)} 条"))
-        details.append(note("二级编号", codes))
+        details.append(field("二级资源", f"{len(children)} 条"))
+        details.append(field("二级编号", codes))
     if delete_files:
-        details.extend(note("已删除文件", path) for path in removed)
-        details.extend(note("跳过文件", f"{item['path']}（{item['reason']}）") for item in missed)
+        details.extend(field("已删除文件", path) for path in removed)
+        details.extend(field("跳过文件", f"{item['path']}（{item['reason']}）") for item in missed)
     return details
 
 

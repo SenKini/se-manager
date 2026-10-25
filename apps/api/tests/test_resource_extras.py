@@ -112,5 +112,8 @@ def test_update_replaces_extras_and_logs_diff(client: TestClient) -> None:
 
     logs = client.get("/api/logs", params={"keyword": "扩展字段"}).json()["items"]
     contents = [client.get(f"/api/logs/{item['id']}").json()["content"] for item in logs]
-    assert any("扩展字段 页数（pages）：20 → 30" in content for content in contents)
-    assert any("扩展字段 页数（pages）：30 → 无" in content for content in contents)
+    assert any(
+        "扩展字段 页数（pages）: 20" in content and "扩展字段 页数（pages）: 30" in content
+        for content in contents
+    )
+    assert any("扩展字段 页数（pages）: 无" in content for content in contents)

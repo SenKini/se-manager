@@ -21,7 +21,11 @@ def open_resource(conn: sqlite3.Connection, resource_id: int) -> dict[str, Any]:
     if sys.platform != "win32":
         raise ValidationError("当前系统不支持用默认程序打开")
     try:
-        os.startfile(str(path))
+        # 目录必须用 explore 动词，默认动词双击目录会被资源管理器拒绝（WinError 5）
+        if path.is_dir():
+            os.startfile(str(path), "explore")
+        else:
+            os.startfile(str(path))
     except OSError as exc:
         raise ValidationError(f"打开失败: {exc}") from exc
     return {"opened": str(path)}

@@ -8,7 +8,7 @@ from pathlib import Path
 from typing import Any
 
 from se_manager.core.db import Database
-from se_manager.core.logfmt import block, note
+from se_manager.core.logfmt import entry, field
 from se_manager.features.backup.application.errors import BackupFailedError
 from se_manager.features.config.application import queries as config_queries
 from se_manager.features.log.application.writer import write_log
@@ -31,9 +31,9 @@ def create_backup(database: Database) -> dict[str, Any]:
     with database.transaction() as conn:
         write_log(
             conn,
-            content=block(
+            content=entry(
                 f"备份数据库：{detail['name']}",
-                [note("路径", detail["path"]), note("大小", detail["size_label"])],
+                after=[field("路径", detail["path"]), field("大小", detail["size_label"])],
             ),
         )
     return detail

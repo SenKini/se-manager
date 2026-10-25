@@ -191,7 +191,13 @@ onMounted(() => {
             <el-table-column label="子项" width="48">
               <template #default="{ row }">{{ row.children.length }}</template>
             </el-table-column>
-            <el-table-column label="操作" width="200" align="right" class-name="ops-cell">
+            <el-table-column
+              label="操作"
+              width="200"
+              fixed="right"
+              align="right"
+              class-name="ops-cell"
+            >
               <template #default="{ row }">
                 <el-button link type="primary" @click="openEdit(row)">改标签</el-button>
                 <el-button v-if="row.depth < 3" link type="primary" @click="openCreateChild(row)">

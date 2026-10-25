@@ -157,7 +157,7 @@ watch(
           ><span class="path">{{ row.file_path ?? '—' }}</span></template
         >
       </el-table-column>
-      <el-table-column label="操作" width="180" align="right">
+      <el-table-column label="操作" width="180" fixed="right" align="right">
         <template #default="{ row }">
           <el-button link type="primary" @click="openFile(row)">打开</el-button>
           <el-button link type="primary" @click="openEdit(row)">编辑</el-button>

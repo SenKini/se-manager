@@ -248,7 +248,7 @@ onMounted(() => {
               {{ row.size_bytes > 0 ? formatSize(row.size_bytes) : '—' }}
             </template>
           </el-table-column>
-          <el-table-column label="操作" width="96" align="right">
+          <el-table-column label="操作" width="96" fixed="right" align="right">
             <template #default="{ row }">
               <el-button link type="primary" data-test="edit-item" @click="openEditor(row)">
                 编辑

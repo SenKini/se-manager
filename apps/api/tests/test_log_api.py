@@ -47,7 +47,9 @@ def test_create_and_update_append_logs(client: TestClient) -> None:
 
     detail = client.get(f"/api/logs/{latest['id']}").json()
     assert detail["content"].splitlines()[0] == "编辑资源：COMIC_000001 改名"
-    assert "标题：测试资源 → 改名" in detail["content"]
+    assert "执行前：" in detail["content"] and "执行后：" in detail["content"]
+    assert "标题: 测试资源" in detail["content"]
+    assert "标题: 改名" in detail["content"]
 
 
 def test_filter_by_level_and_keyword(client: TestClient) -> None:

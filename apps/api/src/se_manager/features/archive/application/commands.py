@@ -10,16 +10,26 @@ from pathlib import Path
 from typing import Any
 
 from se_manager.core.db import Database
-from se_manager.core.logfmt import block, note
+from se_manager.core.logfmt import entry, field, ref
 from se_manager.core.values import optional_text
 from se_manager.features.archive.application import context, labels, replacement, writer
 from se_manager.features.archive.application.errors import ArchiveInvalidError
 from se_manager.features.archive.domain import models
 from se_manager.features.archive.infrastructure import files, repository
 from se_manager.features.config.domain.models import DIR_TYPE_ARCHIVE, DIR_TYPE_RESOURCE
-from se_manager.features.download.domain.models import STATUS_ARCHIVED, STATUS_DOWNLOADED
+from se_manager.features.download.domain.models import (
+    STATUS_ARCHIVED,
+    STATUS_DOWNLOADED,
+    STATUS_KEYS,
+    STATUS_LABELS,
+)
 from se_manager.features.log.application.writer import write_log
 from se_manager.features.resource.application.errors import ValidationError
+
+
+def _status_ref(status: int) -> str:
+    return ref(STATUS_LABELS[status], STATUS_KEYS[status])
+
 
 _ARCHIVE_ERRORS = (
     models.ArchiveValidationError,
@@ -54,19 +64,7 @@ def execute_batch(
         else 0
     )
     succeeded, failed = _run_items(database, normalized_source, inputs, data_dir, archive_dir)
-    with database.transaction() as conn:
-        write_log(
-            conn,
-            content=block(
-                f"归档完成：{labels.source_label(normalized_source)}",
-                [
-                    note("模式", labels.mode_label(normalized_mode)),
-                    note("成功", f"{len(succeeded)} 条"),
-                    note("失败", f"{len(failed)} 条"),
-                    note("覆盖删除", f"{replaced} 条"),
-                ],
-            ),
-        )
+    _write_summary(database, normalized_source, normalized_mode, replaced, succeeded, failed)
     return {
         "source": normalized_source,
         "mode": normalized_mode,
@@ -76,6 +74,30 @@ def execute_batch(
         "items": succeeded,
         "errors": failed,
     }
+
+
+def _write_summary(
+    database: Database,
+    source: str,
+    mode: str,
+    replaced: int,
+    succeeded: list[dict[str, Any]],
+    failed: list[dict[str, Any]],
+) -> None:
+    before = [field("覆盖删除", f"{replaced} 条")] if mode == models.MODE_REPLACE else []
+    with database.transaction() as conn:
+        write_log(
+            conn,
+            content=entry(
+                f"归档完成：{labels.source_label(source)}",
+                before=before,
+                after=[
+                    field("模式", labels.mode_label(mode)),
+                    field("成功", f"{len(succeeded)} 条"),
+                    field("失败", f"{len(failed)} 条"),
+                ],
+            ),
+        )
 
 
 def _run_items(
@@ -140,13 +162,14 @@ def _archive_download(
     repository.update_download_status(conn, int(record["id"]), STATUS_ARCHIVED)
     write_log(
         conn,
-        content=block(
+        content=entry(
             f"下载记录已归档：{record['url']}",
-            [
-                note("资源", f"{detail['code']} {detail['title']}"),
-                note("作者", record.get("author")),
-                note("状态", "待归档 → 已归档"),
-                note("已下载路径", record.get("path")),
+            before=[field("状态", _status_ref(STATUS_DOWNLOADED))],
+            after=[
+                field("状态", _status_ref(STATUS_ARCHIVED)),
+                field("资源", f"{detail['code']} {detail['title']}"),
+                field("作者", record.get("author")),
+                field("已下载路径", record.get("path")),
             ],
         ),
     )
@@ -198,11 +221,11 @@ def _report_failure(
         write_log(
             conn,
             type="WARN",
-            content=block(
+            content=entry(
                 f"归档失败：{labels.label(item)}",
-                [
-                    note("来源", labels.source_log_label(source)),
-                    note("原因", reason),
+                after=[
+                    field("来源", labels.source_log_label(source)),
+                    field("原因", reason),
                 ],
             ),
         )
