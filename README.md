@@ -112,7 +112,7 @@ pnpm --dir apps/web run typecheck
 | `SE_MANAGER_HOST` | `127.0.0.1` | 监听地址（默认只监听本机回环） |
 | `SE_MANAGER_PORT` | `8765` | `--serve` 与开发服务的端口；窗口模式自动挑空闲端口 |
 | `SE_MANAGER_LOG_LEVEL` | `INFO` | 日志级别 |
-| `SE_MANAGER_DATA_DIR` | 打包后为 exe 所在目录；开发时为系统用户数据目录 | 数据库、日志所在目录 |
+| `SE_MANAGER_DATA_DIR` | 打包后为 exe 所在目录；开发时为仓库内 `build/data` | 数据库、日志所在目录 |
 | `SE_MANAGER_WEB_DIST` | 打包目录或仓库内 `apps/web/dist` | 前端静态文件 |
 | `SE_MANAGER_MIGRATIONS_DIR` | 打包目录或仓库内 `apps/api/migrations` | 迁移 SQL 目录 |
 

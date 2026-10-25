@@ -29,7 +29,7 @@ pytest（`filterwarnings=error`）、前端 typecheck、ESLint、Prettier、Vite
 - pywebview / WebView2 只在 Windows 生效，GUI 依赖必须在函数内懒加载，保证 CI 与测试不需要它；
 - 打包是 Nuitka `--onefile`，前端产物由 `web/`、迁移脚本由 `migrations/` 随包带上；
 - 数据目录随 exe 走（便携形态）：冻结态 `default_data_dir()` 返回 exe 所在目录，数据库与 `logs/` 都落在那里；
-  `platformdirs` 用户目录只在开发态使用，别把冻结态的路径改回去；
+  开发态数据目录是仓库内 `build/data`（不写系统用户目录，受限环境也能直接跑），别把冻结态的路径改回去；
 - 不要在代码里打开外部浏览器或写死监听端口；
 - 发行/解包路径必须纯 ASCII（.NET Framework 限制，中文路径会让窗口起不来，`--serve` 不受影响）。
 

@@ -9,10 +9,9 @@ from __future__ import annotations
 import sys
 from pathlib import Path
 
-import platformdirs
-
-APP_NAME = "se-manager"
-APP_AUTHOR = "se-manager"
+# 开发态数据落仓库内（build/ 已在 .gitignore），不写系统用户目录：
+# 受限环境（沙箱、只读 %APPDATA%）下也能直接跑起来。
+DEV_DATA_DIRNAME = "build/data"
 
 
 def is_frozen() -> bool:
@@ -50,7 +49,7 @@ def executable_dir() -> Path:
 
 
 def default_data_dir() -> Path:
-    """数据目录：编译态与 exe 同目录（便携形态），开发态用系统用户数据目录。"""
+    """数据目录：编译态与 exe 同目录（便携形态），开发态为仓库内 `build/data`。"""
     if is_frozen():
         return executable_dir()
-    return Path(platformdirs.user_data_dir(APP_NAME, APP_AUTHOR))
+    return bundle_root() / DEV_DATA_DIRNAME

@@ -21,7 +21,7 @@
 4. 入口 `se_manager.desktop`：自动挑空闲端口 → 后台线程起 uvicorn → 轮询 `/api/health` → 打开窗口；
    关窗后停服务。`--serve` 只起服务（默认 :8765）便于排查。
 5. 冻结态数据目录就是 exe 所在目录（便携形态）：数据库 `<exe 目录>/se-manager.db`、日志
-   `<exe 目录>/logs/se-manager.log`；开发态仍用 `platformdirs` 的用户目录。启动失败用 `MessageBoxW` 兜底
+   `<exe 目录>/logs/se-manager.log`；开发态写仓库内 `build/data`（2026-10-25 起，不再依赖系统用户目录）。启动失败用 `MessageBoxW` 兜底
    （没有控制台）。
 6. 编译态路径根改为 `Path(__file__).resolve().parents[2]`：onefile 会把包解到临时目录，
    而 `sys.argv[0]` 指向 exe 所在目录，取不到 `web/` 与 `migrations/`。

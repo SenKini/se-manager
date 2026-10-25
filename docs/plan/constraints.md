@@ -15,7 +15,7 @@
 | C-06 | 后端分层 `api → features → core`，由 import-linter 强制；`features.*.domain` 禁 fastapi/sqlite3/其它 feature | `pyproject.toml`、AGENTS.md |
 | C-07 | 单文件 ≤300 行、单函数 ≤50 行；`pnpm check` 十步全绿才能提交 | AGENTS.md、`scripts/` |
 | C-08 | 迁移只追加（`apps/api/migrations/NNNN_*.sql`），已发布脚本不得修改；SQL 必须幂等 | 需求 §1.3、ADR 0002 |
-| C-09 | 打包后数据目录 = exe 所在目录（`se-manager.db`、`logs/`），开发态用 `platformdirs` 用户目录 | `core/paths.py`、ADR 0004 |
+| C-09 | 打包后数据目录 = exe 所在目录（`se-manager.db`、`logs/`），开发态为仓库内 `build/data` | `core/paths.py`、ADR 0004 |
 | C-10 | exe 目录与 `%TEMP%` 必须纯 ASCII，否则 .NET 拒绝加载 WebView 运行时（`0x80131515`） | ADR 0004 |
 | C-11 | 单机单用户，不做账号与权限（§5 安全只要求路径限制在配置目录内） | 需求 §5 |
 | C-12 | 前端视觉沿用设计稿 token（纸质档案风）：`--app #f6f1e6`、`--surface #fffdf7`、`--brass #9a6b22`、Noto Serif SC | `docs/design/styles.css` |
