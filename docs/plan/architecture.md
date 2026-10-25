@@ -32,6 +32,7 @@
 - **归档**：`archive.application` 调 `resource.application` 分配编号（同一事务内）、`core` 的文件操作、`download.application` 改状态、`log` 写日志。文件移动不可回滚，所以顺序固定为「校验 → 编号 → 移动 → 写库 → 提交」，移动后任何异常都必须把文件移回。
 - **对账**：后台线程扫描（不阻塞 HTTP），进度写内存状态，取消用 `threading.Event`；结果只落内存与导出，不写表。
 - **下拉与扩展字段**：所有下拉（资源类型、修正情况、下载状态、作者类型）统一读 `GET /api/dictionaries/options?root_id=`，不再有大类专用端点；资源表单的扩展字段由 `GET /api/fields?type_id=` 动态渲染，保存时整组提交 `extras`，后端按 `applicable_definitions`（自身类型优先、再祖先链）校验字段归属与值类型。
+- **导入导出**：导出走各模块 application 的 `export_rows`/`code_index` 再拼成 xlsx（`core/xlsx.py` 写表）；导入先在只读会话里 `preflight.parse` 逐行校验（引用经 `impexp.application.lookups` 解析），有错整批拒绝，通过后在单事务里按 code/name/url 匹配调用各模块的 create/update，覆盖模式先 `VACUUM INTO` 备份数据库、最后删掉文件中缺失且未被本次触碰的记录。
 - **前端**：Pinia 只放跨页状态（当前筛选、字典缓存）；每页自己的表单状态留在组件里。
 
 ## 关键实体

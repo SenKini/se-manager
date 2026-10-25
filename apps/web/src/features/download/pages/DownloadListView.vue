@@ -5,7 +5,9 @@ import { ElMessage, ElMessageBox } from 'element-plus'
 
 import AppShell from '@/components/AppShell.vue'
 
+import ExportButton from '@/components/ExportButton.vue'
 import { listOptions } from '@/features/dictionary/api'
+import { exportPath } from '@/features/impexp/api'
 import { DOWNLOAD_STATUS_ROOT_ID, RESOURCE_TYPE_ROOT_ID } from '@/features/dictionary/types'
 import { deleteDownloads, fetchDownloadStats, listDownloads, promoteDownloads } from '../api'
 import DownloadDetailDialog from '../components/DownloadDetailDialog.vue'
@@ -175,6 +177,17 @@ onMounted(() => {
       </div>
       <div class="acts">
         <el-button :loading="loading" @click="load">刷新</el-button>
+        <ExportButton
+          :path="
+            exportPath('download', {
+              keyword: keyword.trim() || undefined,
+              status_id: statusId ?? undefined,
+              type_id: typeId ?? undefined,
+              date_from: dateRange?.[0],
+              date_to: dateRange?.[1],
+            })
+          "
+        />
         <el-button type="primary" @click="router.push({ name: 'download-new' })">
           新增记录
         </el-button>
@@ -298,26 +311,3 @@ onMounted(() => {
     <PromoteRejectDialog v-model:visible="rejectVisible" :rejected="rejected" />
   </AppShell>
 </template>
-
-<style scoped>
-.hint,
-.dim {
-  font-size: 11.5px;
-  color: var(--mute-2);
-}
-
-.batchbar {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 8px 24px;
-  font-size: 12.5px;
-  color: var(--ink-2);
-  background: var(--brass-wash);
-  border-top: 1px solid var(--line-soft);
-}
-
-.notice {
-  margin: 8px 24px 0;
-}
-</style>

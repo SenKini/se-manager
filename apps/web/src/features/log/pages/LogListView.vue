@@ -3,6 +3,9 @@ import { onMounted, ref, watch } from 'vue'
 
 import AppShell from '@/components/AppShell.vue'
 
+import ExportButton from '@/components/ExportButton.vue'
+import { queryString } from '@/api/download'
+
 import { getLog, listLogs } from '../api'
 import type { LogDetail, LogSummary } from '../types'
 
@@ -96,6 +99,17 @@ onMounted(load)
       </div>
       <div class="acts">
         <el-button :loading="loading" @click="load">刷新</el-button>
+        <ExportButton
+          :path="
+            '/logs/export' +
+            queryString({
+              level: level ?? undefined,
+              keyword: keyword.trim() || undefined,
+              date_from: dateFrom ?? undefined,
+              date_to: dateTo ?? undefined,
+            })
+          "
+        />
       </div>
     </header>
 

@@ -5,7 +5,9 @@ import { ElMessage, ElMessageBox } from 'element-plus'
 
 import AppShell from '@/components/AppShell.vue'
 
+import ExportButton from '@/components/ExportButton.vue'
 import { listOptions } from '@/features/dictionary/api'
+import { exportPath } from '@/features/impexp/api'
 import { RESOURCE_TYPE_ROOT_ID } from '@/features/dictionary/types'
 import { deleteResources, listResources } from '../api'
 import ResourceCardGrid from '../components/ResourceCardGrid.vue'
@@ -123,6 +125,14 @@ async function remove(row: Resource) {
       </div>
       <div class="acts">
         <el-button :loading="loading" @click="load">刷新</el-button>
+        <ExportButton
+          :path="
+            exportPath('resource', {
+              keyword: keyword.trim() || undefined,
+              type_id: typeId ?? undefined,
+            })
+          "
+        />
         <el-button type="primary" @click="goNew">新增资源</el-button>
       </div>
     </header>

@@ -4,7 +4,9 @@ import { ElMessage, ElMessageBox } from 'element-plus'
 
 import AppShell from '@/components/AppShell.vue'
 
+import ExportButton from '@/components/ExportButton.vue'
 import { listOptions } from '@/features/dictionary/api'
+import { exportPath } from '@/features/impexp/api'
 import { FAVORITE_STATUS_ROOT_ID, RESOURCE_TYPE_ROOT_ID } from '@/features/dictionary/types'
 import { deleteAuthors, fetchAuthorStats, listAuthors } from '../api'
 import AuthorDeleteDialog from '../components/AuthorDeleteDialog.vue'
@@ -167,6 +169,15 @@ onMounted(() => {
       </div>
       <div class="acts">
         <el-button :loading="loading" @click="load">刷新</el-button>
+        <ExportButton
+          :path="
+            exportPath('author', {
+              keyword: keyword.trim() || undefined,
+              status_id: favoriteStatusId ?? undefined,
+              type_id: typeId ?? undefined,
+            })
+          "
+        />
         <el-button type="primary" @click="openCreate">新增作者</el-button>
       </div>
     </header>
@@ -286,28 +297,7 @@ onMounted(() => {
 </template>
 
 <style scoped>
-.hint,
-.dim {
-  font-size: 11.5px;
-  color: var(--mute-2);
-}
-
 .type-tag {
   margin-right: 4px;
-}
-
-.batchbar {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 8px 24px;
-  font-size: 12.5px;
-  color: var(--ink-2);
-  background: var(--brass-wash);
-  border-top: 1px solid var(--line-soft);
-}
-
-.notice {
-  margin: 8px 24px 0;
 }
 </style>
