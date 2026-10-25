@@ -49,12 +49,13 @@
 - 三处独立批量填写弹窗：资源（类型/作者/修正/日期，`POST /api/resources/batch`）、作者
   （收藏状态/截至日期/作者类型，`POST /api/authors/batch`）、归档（类型/作者/修正/日期/备注，
   只改待提交清单）；留空字段不修改，空提交前端拦截，后端单条汇总日志。
-- 对账最多扫两层：`scan_tree(max_depth=2)`，`SCAN_MAX_DEPTH=2`，第三层目录不进入也不计条目。
+- 对账按资源编号匹配（R-074）：目录名/文件名去扩展名优先，其次 `file_path`；只有该资源存在二级资源时
+  才进入它的目录再扫一层（`ENTRY_DEPTH=1`），没有二级资源的目录不向下扫描；对账页面已去掉进度条。
 
 ## 已验证的事实
 
 - pnpm check 全绿：ruff format/check、mypy、import-linter（4 契约）、check_size、
-  pytest 124 passed、前端 typecheck / ESLint / Prettier / Vitest（13 文件 35 例）。
+  pytest 126 passed、前端 typecheck / ESLint / Prettier / Vitest（13 文件 35 例）。
 - 开发态 e2e（临时数据目录 8831）：`POST /api/resources/batch` 两条资源同时改类型/作者/日期，
   列表回读 type_label=动画、author_name=批量作者、date=2026-02-01，日志首行「批量填写资源」；
   `POST /api/authors/batch` 两位作者收藏状态改为 602。
@@ -62,6 +63,8 @@
   内容区 423 高滚动 685，均未触发全局滚动。
 - 开发态接口实测：POST /api/backups 201 生成约 1.0 MB 备份；资源删除返回 `files_deleted` 与
   `files_skipped`；归档覆盖模式 `replaced` 计数正确；下载记录带状态创建返回 422。
+- 对账按编号匹配实测（临时数据目录 8833）：`COMIC_000001/` 只有一级资源时扫描 1 个条目、未登记为空；
+  加二级 `EPISODE_000001` 指向 `ch1.cbz` 后扫描 3 个条目，只有 `cover.jpg` 报未登记。
 - 截图见 build/artifacts/iter2/（资源列表/卡片、字典、字段、归档入口与扫描、确认清单、条目弹窗、
   日志详情、目录配置与备份弹窗、新增下载）。
 - M1–M7 结论不变：下拉走 options?root_id=；扩展字段只挂 201–205/606；作者删除手动级联；
@@ -78,7 +81,7 @@
 ## 阻塞与风险
 
 - R-021（二级改名同时改磁盘文件名）未实现：需求未定义入口，open-questions.md Q-2 仍为 ⚠。
-- A-4/Q-4（扫描深度）已由 R-073 明确为最多两层，假设关闭。
+- A-4/Q-4（扫描深度）已由 R-073/R-074 明确为「按编号匹配 + 有二级资源才进一层」，假设关闭。
 - 对账任务结果只在内存，进程重启即丢失（需求未要求持久化）。
 - 大文件导入上限 20000 行、预检与写入之间无二次校验，属已知边界。
 - 本机沙箱下桌面窗口要求 ASCII 路径（.NET Framework 限制），验收统一用开发态。

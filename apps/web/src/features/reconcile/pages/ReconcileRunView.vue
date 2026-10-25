@@ -184,22 +184,6 @@ onBeforeUnmount(stopPolling)
           <template v-else>
             <p class="scope">{{ scopeText }}</p>
             <p class="dim mono">主目录：{{ summary.scope.root }}</p>
-            <div class="progress">
-              <el-progress
-                v-if="running"
-                :percentage="0"
-                indeterminate
-                :show-text="false"
-                :stroke-width="8"
-              />
-              <el-progress
-                v-else
-                :percentage="100"
-                :status="summary.status === 'failed' ? 'exception' : 'success'"
-                :show-text="false"
-                :stroke-width="8"
-              />
-            </div>
             <div class="metrics">
               <span
                 >已扫描 <b class="mono">{{ summary.scanned }}</b> 个条目</span
@@ -272,10 +256,6 @@ onBeforeUnmount(stopPolling)
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-
-.progress {
-  margin: 12px 0 8px;
 }
 
 .metrics {

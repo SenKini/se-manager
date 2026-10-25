@@ -9,8 +9,8 @@ from se_manager.features.reconcile.domain.models import Scope
 
 
 def list_resources(conn: sqlite3.Connection, scope: Scope) -> list[dict[str, Any]]:
-    """按资源类型过滤后的全部资源（含二级），用于路径覆盖与编号比对。"""
-    sql = "SELECT id, code, title, type_id, parent_id, file_path FROM resource"
+    """按资源类型过滤后的全部资源（含二级），用于编号匹配与差异比对。"""
+    sql = "SELECT id, code, title, type_id, parent_id, level, file_path FROM resource"
     params: list[Any] = []
     if not scope.all_types:
         placeholders = ",".join("?" for _ in scope.type_ids)

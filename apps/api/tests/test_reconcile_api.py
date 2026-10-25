@@ -197,23 +197,86 @@ def test_reconcile_exports_current_kind(
     assert bad_kind.status_code == 400
 
 
-def test_reconcile_scans_at_most_two_levels(client: TestClient, tmp_path: Path) -> None:
+def _resource_dir(
+    client: TestClient, media: Path, title: str = "有目录的资源"
+) -> tuple[dict[str, object], Path]:
+    resource = _resource(client, title, media / "placeholder")
+    directory = media / str(resource["code"])
+    directory.mkdir()
+    patched = client.patch(f"/api/resources/{resource['id']}", json={"file_path": str(directory)})
+    assert patched.status_code == 200, patched.text
+    return resource, directory
+
+
+def _child(client: TestClient, parent_id: object, title: str, path: Path) -> dict[str, object]:
+    response = client.post(
+        "/api/resources",
+        json={
+            "title": title,
+            "type_id": COMIC,
+            "parent_id": parent_id,
+            "file_path": str(path),
+        },
+    )
+    assert response.status_code == 201, response.text
+    result: dict[str, object] = response.json()
+    return result
+
+
+def _unregistered_paths(client: TestClient, job_id: str) -> set[str]:
+    data = client.get(
+        f"/api/reconcile/jobs/{job_id}/differences",
+        params={"kind": "unregistered_file", "offset": 0, "limit": 200},
+    ).json()
+    return {str(item["path"]) for item in data["items"]}
+
+
+def test_reconcile_matches_entries_by_resource_code(client: TestClient, tmp_path: Path) -> None:
     media = _main_dir(client, tmp_path)
-    (media / "series").mkdir()
-    (media / "series" / "vol1").mkdir()
-    (media / "series" / "top.cbz").write_text("x", encoding="utf-8")
-    (media / "series" / "vol1" / "deep.cbz").write_text("x", encoding="utf-8")
+    resource = _resource(client, "路径过期但编号还在", media / "old-name")
+    (media / str(resource["code"])).mkdir()
+
+    response = client.post("/api/reconcile/jobs", json={"dir_type_id": RESOURCE_DIR})
+    job_id = str(response.json()["job_id"])
+    summary = _wait(client, job_id)
+
+    assert summary["status"] == "done"
+    assert summary["counts"]["file_missing"] == 0
+    assert _unregistered_paths(client, job_id) == set()
+
+
+def test_reconcile_skips_second_level_when_resource_has_no_children(
+    client: TestClient, tmp_path: Path
+) -> None:
+    media = _main_dir(client, tmp_path)
+    _, directory = _resource_dir(client, media)
+    (directory / "ch1.cbz").write_text("x", encoding="utf-8")
+    (directory / "cover.jpg").write_text("x", encoding="utf-8")
+
+    response = client.post("/api/reconcile/jobs", json={"dir_type_id": RESOURCE_DIR})
+    job_id = str(response.json()["job_id"])
+    summary = _wait(client, job_id)
+
+    assert summary["status"] == "done"
+    assert summary["counts"]["unregistered_file"] == 0
+
+
+def test_reconcile_checks_second_level_only_with_children(
+    client: TestClient, tmp_path: Path
+) -> None:
+    media = _main_dir(client, tmp_path)
+    parent, directory = _resource_dir(client, media)
+    covered = _child(client, parent["id"], "第一话", directory / "original-name.cbz")
+    (directory / f"{covered['code']}.cbz").write_text("x", encoding="utf-8")
+    (directory / "extra.cbz").write_text("x", encoding="utf-8")
+    (directory / "vol1").mkdir()
+    (directory / "vol1" / "deep.cbz").write_text("x", encoding="utf-8")
 
     response = client.post("/api/reconcile/jobs", json={"dir_type_id": RESOURCE_DIR})
     job_id = str(response.json()["job_id"])
     summary = _wait(client, job_id)
     assert summary["status"] == "done"
 
-    data = client.get(
-        f"/api/reconcile/jobs/{job_id}/differences",
-        params={"kind": "unregistered_file", "offset": 0, "limit": 200},
-    ).json()
-    paths = {str(item["path"]) for item in data["items"]}
-    assert any(path.endswith("top.cbz") for path in paths)
-    assert any(path.endswith("vol1") for path in paths)
-    assert not any(path.endswith("deep.cbz") for path in paths)
+    paths = {Path(path).name for path in _unregistered_paths(client, job_id)}
+    # 未匹配的额外文件与目录都算未登记；第三层（vol1 内）不再扫描。
+    assert paths == {"extra.cbz", "vol1"}

@@ -1,6 +1,11 @@
 """对账读用例：目录扫描 + 五类差异比对（R-035 – R-037）。
 
 只读：仅调用仓储的 SELECT 与文件系统遍历，不写任何业务表。
+
+匹配规则：
+- 一级条目按资源编号匹配（目录名，或文件名去掉扩展名），其次回退到 resource.file_path；
+- 只有匹配到的一级资源在库里存在二级资源时，才进入它的目录再扫描一层；
+  没有二级资源的目录不再向下扫描，避免把目录内部的附属文件误报成未登记。
 """
 
 from __future__ import annotations
@@ -14,8 +19,8 @@ from typing import Any
 from se_manager.features.reconcile.domain import models
 from se_manager.features.reconcile.infrastructure import repository, scanner
 
-# 资源最多两级：一级资源目录 + 其直接子项，第三层不再扫描。
-SCAN_MAX_DEPTH = 2
+# 一次扫描的层数：一级条目，或某个一级资源目录内的直接子项，最多两层。
+ENTRY_DEPTH = 1
 
 
 def collect(
@@ -28,56 +33,166 @@ def collect(
 ) -> dict[str, Any]:
     """扫描 root 并返回五类差异；cancelled=True 时结果只含已扫描部分。"""
     resources = repository.list_resources(conn, scope)
+    roots = [row for row in resources if int(row["level"]) == 0]
+    children = _children_by_parent(resources)
     resources_by_id = {int(row["id"]): row for row in resources}
 
-    scan = scanner.scan_tree(
+    scanned, cancelled, skipped, unregistered, present_ids = _scan(
+        roots,
+        children,
         root,
         on_progress=on_progress,
         is_cancelled=is_cancelled,
-        max_depth=SCAN_MAX_DEPTH,
     )
-    entries = scan.entries
 
     diffs: dict[str, list[models.DiffItem]] = {kind: [] for kind in models.KINDS}
-    diffs[models.KIND_FILE_MISSING].extend(_missing_files(resources))
-    diffs[models.KIND_UNREGISTERED].extend(_unregistered(entries, resources))
+    diffs[models.KIND_FILE_MISSING].extend(_missing_files(roots, present_ids))
+    diffs[models.KIND_UNREGISTERED].extend(unregistered)
     diffs[models.KIND_DUPLICATE_CODE].extend(_duplicate_codes(resources))
     diffs[models.KIND_SEQUENCE].extend(_sequence_anomalies(conn, resources))
     diffs[models.KIND_ORPHAN_EXTRA].extend(
         _orphan_extras(repository.list_orphan_extras(conn), resources_by_id)
     )
     return {
-        "cancelled": scan.cancelled,
-        "scanned": len(entries),
-        "skipped_dirs": scan.skipped_dirs,
+        "cancelled": cancelled,
+        "scanned": scanned,
+        "skipped_dirs": skipped,
         "diffs": {kind: [item.to_dict() for item in items] for kind, items in diffs.items()},
     }
+
+
+def _scan(
+    roots: list[dict[str, Any]],
+    children: dict[int, list[dict[str, Any]]],
+    root: Path,
+    *,
+    on_progress: Callable[[int, str], None] | None,
+    is_cancelled: Callable[[], bool] | None,
+) -> tuple[int, bool, list[str], list[models.DiffItem], set[int]]:
+    """扫描顶层条目；只有匹配到且有二级资源时才进入该目录再扫一层。"""
+    top = scanner.scan_tree(
+        root,
+        on_progress=_reporter(on_progress, 0),
+        is_cancelled=is_cancelled,
+        max_depth=ENTRY_DEPTH,
+    )
+    scanned = len(top.entries)
+    skipped = list(top.skipped_dirs)
+    cancelled = top.cancelled
+    unregistered: list[models.DiffItem] = []
+    present: set[int] = set()
+
+    by_code = _code_index(roots)
+    for entry in top.entries:
+        resource = _match_resource(entry, by_code, roots)
+        if resource is None:
+            unregistered.append(_unregistered(entry))
+            continue
+        present.add(int(resource["id"]))
+        child_rows = children.get(int(resource["id"]), [])
+        if cancelled or not entry.is_dir or not child_rows:
+            continue
+        deeper = scanner.scan_tree(
+            Path(entry.path),
+            on_progress=_reporter(on_progress, scanned),
+            is_cancelled=is_cancelled,
+            max_depth=ENTRY_DEPTH,
+        )
+        scanned += len(deeper.entries)
+        skipped.extend(deeper.skipped_dirs)
+        unregistered.extend(
+            _unregistered(item) for item in deeper.entries if _match_child(item, child_rows) is None
+        )
+        if deeper.cancelled:
+            cancelled = True
+            break
+    return scanned, cancelled, skipped, unregistered, present
+
+
+def _reporter(
+    on_progress: Callable[[int, str], None] | None, base: int
+) -> Callable[[int, str], None] | None:
+    if on_progress is None:
+        return None
+    return lambda count, current: on_progress(base + count, current)
+
+
+def _children_by_parent(resources: list[dict[str, Any]]) -> dict[int, list[dict[str, Any]]]:
+    grouped: dict[int, list[dict[str, Any]]] = {}
+    for row in resources:
+        if int(row["level"]) != 1 or row["parent_id"] is None:
+            continue
+        grouped.setdefault(int(row["parent_id"]), []).append(row)
+    return grouped
+
+
+def _code_index(rows: list[dict[str, Any]]) -> dict[str, dict[str, Any]]:
+    index: dict[str, dict[str, Any]] = {}
+    for row in rows:
+        code = _text(row["code"])
+        if code:
+            index.setdefault(code, row)
+    return index
+
+
+def _entry_code(entry: scanner.ScannedEntry) -> str:
+    """目录名即编号；单文件取去掉扩展名的文件名（归档按编号命名，R-006）。"""
+    name = Path(entry.path).name
+    return name if entry.is_dir else (Path(name).stem or name)
 
 
 def _normalize(path: str) -> str:
     return os.path.normcase(str(Path(path)))
 
 
-def _path_set(resources: list[dict[str, Any]]) -> set[str]:
-    return {
-        _normalize(str(row["file_path"])) for row in resources if row["file_path"] not in (None, "")
-    }
+def _match_resource(
+    entry: scanner.ScannedEntry,
+    by_code: dict[str, dict[str, Any]],
+    roots: list[dict[str, Any]],
+) -> dict[str, Any] | None:
+    found = by_code.get(_entry_code(entry))
+    if found is not None:
+        return found
+    target = _normalize(entry.path)
+    for row in roots:
+        raw = _text(row["file_path"])
+        if raw and _normalize(raw) == target:
+            return row
+    return None
 
 
-def _is_covered(path: str, registered: set[str]) -> bool:
-    normalized = _normalize(path)
-    if normalized in registered:
-        return True
-    return any(_normalize(str(parent)) in registered for parent in Path(path).parents)
+def _match_child(
+    entry: scanner.ScannedEntry, child_rows: list[dict[str, Any]]
+) -> dict[str, Any] | None:
+    code = _entry_code(entry)
+    name = Path(entry.path).name
+    target = _normalize(entry.path)
+    for row in child_rows:
+        if _text(row["code"]) == code:
+            return row
+        raw = _text(row["file_path"])
+        if raw and (_normalize(raw) == target or Path(raw).name == name):
+            return row
+    return None
 
 
-def _missing_files(resources: list[dict[str, Any]]) -> list[models.DiffItem]:
+def _unregistered(entry: scanner.ScannedEntry) -> models.DiffItem:
+    return models.DiffItem(
+        kind=models.KIND_UNREGISTERED,
+        path=entry.path,
+        reason="磁盘存在但数据库无对应记录",
+    )
+
+
+def _missing_files(roots: list[dict[str, Any]], present_ids: set[int]) -> list[models.DiffItem]:
     items: list[models.DiffItem] = []
-    for row in resources:
-        raw = row["file_path"]
+    for row in roots:
+        if int(row["id"]) in present_ids:
+            continue
+        raw = _text(row["file_path"])
         if raw in (None, ""):
             continue
-        path = Path(str(raw))
+        path = Path(raw)
         if path.exists():
             continue
         reason = "目录不存在" if path.suffix == "" else "文件不存在"
@@ -88,24 +203,6 @@ def _missing_files(resources: list[dict[str, Any]]) -> list[models.DiffItem]:
                 title=_text(row["title"]),
                 path=str(path),
                 reason=reason,
-            )
-        )
-    return items
-
-
-def _unregistered(
-    entries: list[scanner.ScannedEntry], resources: list[dict[str, Any]]
-) -> list[models.DiffItem]:
-    registered = _path_set(resources)
-    items: list[models.DiffItem] = []
-    for entry in entries:
-        if _is_covered(entry.path, registered):
-            continue
-        items.append(
-            models.DiffItem(
-                kind=models.KIND_UNREGISTERED,
-                path=entry.path,
-                reason="磁盘存在但数据库无对应记录",
             )
         )
     return items

@@ -64,9 +64,27 @@
   `ArchiveFillBar.vue` 只留模式 radio + 「批量填写」按钮；资源列表加 selection 列与 batchbar，
   作者 batchbar 加按钮；三者都是独立弹窗，留空不修改。
 - 对账：`reconcile/infrastructure/scanner.py` 的 `scan_tree` 加 `max_depth`，`queries.py` 固定
-  `SCAN_MAX_DEPTH=2`，第三层目录既不进入也不计入条目。
+  `SCAN_MAX_DEPTH=2`，第三层目录既不进入也不计入条目（扫描策略随后由迭代 14 改为按编号匹配）。
 - 测试：后端加 resource/author 批量填写各 2 例、对账两层扫描 1 例（pytest 124 passed）；
   前端加 `tests/batch-dialogs.spec.ts` 4 例（13 文件 35 例）。`pnpm check` 全绿。
 - 验收：1280x620 与 1000x600 截图无全局滚动、翻页栏可见；CDP 量到资源批量弹窗 520x311、
   归档条目弹窗 496 高且内容区滚动；开发态 e2e 批量填写资源与作者成功，日志为「批量填写资源/作者」。
+
+## 迭代 14：对账按编号匹配、按二级资源决定是否进目录、去掉进度条（2026-10-25）
+
+- 需求（用户原话）：「对账的进度条去掉／对账根据资源code进行匹配，没有二级资源的就不需要扫描二级目录」。
+- 匹配：`features/reconcile/application/queries.py` 的 `collect` 只扫主目录的直接子项（`ENTRY_DEPTH=1`），
+  每个条目按资源编号匹配（目录名即编号；单文件取文件名去扩展名），匹配不到再按 `resource.file_path` 回退；
+  只有匹配到的资源在库里存在 `level=1` 的子资源时，才进入该目录再扫一层，层内条目按子资源编号或
+  `file_path` / 文件名匹配。没有二级资源的目录不再向下扫描，内部文件既不计数也不报「未登记文件」。
+- 结构：`collect` 拆成 `collect` + `_scan` + `_reporter`（单函数 ≤50 行），`repository.list_resources`
+  的 SELECT 补 `level`；匹配 helper 为 `_code_index` / `_entry_code` / `_match_resource` / `_match_child`。
+- 前端：`ReconcileRunView.vue` 删除两处 `el-progress`（不定进度条与 100%）和 `.progress` 样式，
+  保留状态文字与「已扫描 / 已用 / 跳过目录」指标。
+- 测试：`test_reconcile_api.py` 用 `test_reconcile_matches_entries_by_resource_code`、
+  `test_reconcile_skips_second_level_when_resource_has_no_children`、
+  `test_reconcile_checks_second_level_only_with_children` 替换旧的两层扫描用例（pytest 126 passed）。
+- 验收（临时数据目录 8833）：只有一级资源的 `COMIC_000001/` 扫描 1 个条目、未登记为空；
+  加入二级 `EPISODE_000001` 指向 `ch1.cbz` 后扫描 3 个条目，只有多余的 `cover.jpg` 报未登记。
+- 需求条目：R-074。
 
