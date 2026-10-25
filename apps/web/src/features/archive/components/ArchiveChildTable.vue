@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { nextTick, ref, watch } from 'vue'
 
+import { formatSize } from '../state'
 import type { ScanChildOption } from '../types'
 
 interface ChildTableHandle {
@@ -58,7 +59,7 @@ function onSelectionChange(rows: { name: string }[]) {
       <template #default="{ row }">{{ row.is_dir ? '目录' : '文件' }}</template>
     </el-table-column>
     <el-table-column label="大小" width="100">
-      <template #default="{ row }">{{ row.is_dir ? '—' : row.size_bytes + ' B' }}</template>
+      <template #default="{ row }">{{ row.is_dir ? '—' : formatSize(row.size_bytes) }}</template>
     </el-table-column>
   </el-table>
 </template>

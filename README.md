@@ -3,9 +3,7 @@
 本地单机资源管理器：Python 后端（FastAPI + SQLite）+ Vue 3 前端，最终用 Nuitka 打成**单个 exe**，
 双击即打开原生桌面窗口（pywebview + 系统 WebView2），数据只落本机。
 
-当前仓库已实现计划内 7 个里程碑（资源、字典与扩展字段、作者与目录配置、下载记录、归档、对账、
-导入导出与日志），并完成一轮功能迭代（删除资源同步删文件、归档增量/覆盖、数据库备份、筛选与响应式）。
-进度与后续计划见 [`docs/plan/progress.md`](docs/plan/progress.md)。
+进度与已验证的功能清单见 [`docs/plan/progress.md`](docs/plan/progress.md)。
 
 ## 技术栈
 
@@ -57,18 +55,8 @@ pnpm run setup:backend   # 创建 .venv 并安装后端依赖 + 本包（可重�
 pnpm dev                 # 开发态：后端 :8765 + 前端 :5173（浏览器里调试，/api 已代理）
 ```
 
-国内网络安装依赖慢时，可先给 pip 配镜像：
-`pip config set global.index-url https://pypi.tuna.tsinghua.edu.cn/simple`（再用 `--trusted-host` 视网络情况）。
-
-开发态在浏览器里调；要看桌面窗口形态（免打包）：
-
-```bash
-pnpm build:web                                  # 后端要托管的前端产物
-.venv/Scripts/python -m se_manager.desktop      # 打开桌面窗口
-.venv/Scripts/python -m se_manager.desktop --serve   # 只起服务（默认 :8765）用浏览器排查
-```
-
-打包后双击 `se-manager.exe` 即可，不需要手动访问任何地址。
+开发态在浏览器里调；要看桌面窗口形态时先 `pnpm build:web`，再
+`.venv/Scripts/python -m se_manager.desktop`（加 `--serve` 只起服务，默认 :8765）。
 
 ## 常用命令
 
@@ -79,17 +67,12 @@ pnpm build:web                                  # 后端要托管的前端产物
 | `pnpm build:web` | 构建前端到 `apps/web/dist` |
 | `pnpm run new:feature -- <name>` | 按模板生成同名前后端 feature 骨架（`--only api\|web`） |
 | `pnpm run package` | 构建前端 + Nuitka onefile，产物为 `build/nuitka/se-manager.exe` |
-| `python -m se_manager.desktop` | 免打包预览桌面窗口（需先 `pnpm build:web`） |
 
 单跑某一项：
 
 ```bash
-.venv/Scripts/python -m pytest            # Windows；Linux/macOS 用 .venv/bin/python
-.venv/Scripts/python -m ruff check .
-.venv/Scripts/python -m mypy
-.venv/Scripts/python -m pytest -q
-pnpm --dir apps/web run test              # vitest
-pnpm --dir apps/web run typecheck
+.venv/Scripts/python -m pytest        # 后端测试（Linux/macOS 用 .venv/bin/python）
+pnpm --dir apps/web run test          # 前端 Vitest
 ```
 
 ## 后端分层
@@ -117,8 +100,7 @@ pnpm --dir apps/web run typecheck
 | `SE_MANAGER_WEB_DIST` | 打包目录或仓库内 `apps/web/dist` | 前端静态文件 |
 | `SE_MANAGER_MIGRATIONS_DIR` | 打包目录或仓库内 `apps/api/migrations` | 迁移 SQL 目录 |
 
-数据库文件为 `<DATA_DIR>/se-manager.db`（打包后与 exe 同目录，便携形态，所以 exe 要放在可写目录），
-首次启动自动建库并执行迁移；连接统一开启
+数据库文件为 `<DATA_DIR>/se-manager.db`，首次启动自动建库并执行迁移；连接统一开启
 `PRAGMA foreign_keys=ON` 与 WAL。
 
 ## 迁移
@@ -146,7 +128,7 @@ pnpm run package
 ## 相关文档
 
 - 架构决策：[docs/adr/](docs/adr/)
-- 体量基线（看趋势）：[docs/health/baseline.md](docs/health/baseline.md)
-- 开发计划（分块执行）：[docs/plan/](docs/plan/)（先看 `progress.md`）
+- 体量基线：[docs/health/baseline.md](docs/health/baseline.md)
+- 开发计划与进度：[docs/plan/](docs/plan/)，先看 `progress.md`
 - 需求与交互稿：[`docs/需求文档.md`](docs/需求文档.md)、[`docs/design/`](docs/design/)
 - 给 AI/协作者的硬约束：[`AGENTS.md`](AGENTS.md)

@@ -108,8 +108,7 @@ function submit() {
     @update:model-value="emit('update:visible', $event)"
   >
     <p class="dialog-note">
-      二级条目的类型只能选上级类型下的二级类型（如 动画 /
-      剧集）；上级类型还没有二级类型时沿用上级类型。 作者继承上级资源。
+      二级条目的类型只能选上级类型下的二级类型；上级类型还没有二级类型时沿用上级类型。作者继承上级资源。
     </p>
     <el-alert v-if="error" class="error" :title="error" type="error" :closable="false" show-icon />
     <el-form label-position="top" @submit.prevent="submit">

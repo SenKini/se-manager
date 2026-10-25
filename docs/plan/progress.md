@@ -1,137 +1,75 @@
 # 进度
 
-> 每次会话结束重写本文件（≤120 行）。事实只写已发生的，计划写进 plan.md。
-> 最后更新：2026-10-25（二级资源改为独立页面；归档条目只勾选；确认清单与资源界面统一）
+> 只记录已发生的事实（≤120 行），计划见 plan.md。
+> 最后更新：2026-10-25
 
 ## 里程碑状态
 
-| 里程碑 | 状态 | 已完成的切片 | 下一步 |
-|---|---|---|---|
-| M1 资源最小闭环 | 已完成 | S1–S7（含界面 Element Plus 化） | — |
-| M2 字典与扩展字段 | 已完成 | S1–S6 | — |
-| M3 作者与目录配置 | 已完成 | S1–S6 | — |
-| M4 下载记录 | 已完成 | S1–S5 | — |
-| M5 归档 | 已完成 | S1–S6 | — |
-| M6 对账 | 已完成 | S1–S4 | — |
-| M7 导入导出与日志中心 | 已完成 | S1–S7 | 计划内里程碑全部完成 |
+| 里程碑 | 状态 | 说明 |
+|---|---|---|
+| M1 资源最小闭环 | 已完成 | 列表/新增/编辑/删除、卡片视图、Element Plus 界面 |
+| M2 字典与扩展字段 | 已完成 | 字典树、字段定义、资源扩展值 |
+| M3 作者与目录配置 | 已完成 | 作者类型与收藏状态、四类目录、主目录约束 |
+| M4 下载记录 | 已完成 | 状态单向流转、批量推进、删除 |
+| M5 归档 | 已完成 | 下载记录/目录扫描两种来源、增量与覆盖 |
+| M6 对账 | 已完成 | 五类差异扫描、可中断、导出 xlsx |
+| M7 导入导出与日志 | 已完成 | xlsx 模板/导入/导出、日志中心 |
 
-## 当前切片
+计划内里程碑全部完成，之后都是迭代轮，需求条目见 `requirements.md`，逐轮记录见 `log/`。
 
-- 里程碑：M7 之后的迭代轮　状态：六项迭代已完成（2026-10-25，版本 2.1.0）
-- 需求条目 R-058…R-075 追加在 `docs/plan/requirements.md`，日志见
-  `docs/plan/log/iteration-2026-10-25.md`。
+## 最近一轮（2026-10-25，m09127 + m09431）
 
-## 二级资源独立页面 + 归档界面统一（2026-10-25，m09127）
+- 二级资源改为独立页面 `/resources/:id/children`：按父资源加载，支持搜索、类型筛选、批量填写、
+  打开/编辑/删除；删除跨父级接口 `GET /api/resources/children` 与对应组件。
+- 归档条目对话框只勾选二级（名称/形态/大小）；标题、类型、作者、日期、封面、扩展字段在确认清单
+  展开行里逐条编辑（`ArchiveChildEditor` 复用 `ChildItemDialog`），保存后回写并重算编号。
+- 确认清单表格抽成 `ArchiveReviewTable`，筛选栏内联增量/覆盖切换，`usePreviewCodes` 负责预览编号。
+- m09431 修正：二级条目大小按 B/KB/MB/GB 显示（`formatSize`），去掉提示文案里的举例。
 
-- 二级资源：弹窗改为独立页面 `/resources/:id/children`（`ResourceChildrenView`），按父资源加载、
-  搜索/类型筛选、批量填写、打开/编辑/删除；删除跨父级接口 `GET /api/resources/children` 与
-  `features/resource/infrastructure/children.py`、`listChildResources`；资源行「二级」按钮改为路由跳转。
-- 归档条目：「编辑归档条目」对话框里的二级改为**仅勾选**（`ArchiveChildTable` 只保留名称/形态/大小），
-  不再内联编辑标题/类型/作者。
-- 确认清单：表格抽成 `ArchiveReviewTable`，筛选栏内联增量/覆盖切换；展开行显示二级并可直接「编辑」
-  （`ArchiveChildEditor` 复用 `ChildItemDialog`，保存后回写清单并重算编号）；`usePreviewCodes` 负责预览编号。
-- 归档六项 bug 修复（2026-10-25，m08690，历史）
+## 已交付要点
 
-- 编号：二级资源按自身类型分配编号（归档默认取上级类型的第一个二级类型，如 203 → 606 episode），
-  `_create_child` 走 `type_choices.child_type_id`；`POST /api/archive/preview-codes` 支持
-  `items: [{type_id, children: [type_id|null]}]`，一次预览一级与二级的连续编号。
-- 二级列表：新增专属展示与批量填写能力（类型继承上级，只改作者/修正/日期）、打开/编辑/删除；
-  该能力在 m09127 改为独立页面 `/resources/:id/children`，跨父级列表接口已删除。
-- 归档条目：`ArchiveItemDialog` 的二级只保留勾选（m09127 起标题/类型/作者移到确认清单），
-  `ArchiveChildTable` 用 `syncing` + `toggleRowSelection` 回填勾选，勾选随条目保存。
-- 归档确认清单：`type="expand"` 展开显示每个二级的预览编号/类型/作者/日期（作者默认继承上级），
-  `ArchiveChildPreview` 只读展示。
-- 批量填写：`ResourceBatchDialog` 增加 `showType`（默认 true，二级页传 false）。
+- 资源：编号按类型自动分配（`ANIME_000001`）；新增时可填绝对文件路径，按 402 主目录搬入并按编号
+  命名（一级 `{code}{ext}`、二级保留原名，失败回滚）；`POST /api/resources/{id}/open` 打开文件或目录。
+- 删除资源同步删除 402 主目录内的文件（目录 rmtree），越界或失败记入 `files_skipped`；导入覆盖不删文件。
+- 字典：六类（下载状态/资源类型/文件类型/目录类型/修正情况），下拉一律走 `options?root_id=`；
+  被引用或仍有子项的字典项不可删。
+- 字段：只挂在资源类型 201–205 与二级类型 606 上，key 同类型内唯一，资源扩展值存 `resource_extra`。
+- 作者：类型仅 201–205、收藏状态 601–603；删作者手动级联（扩展值→二级→一级）。
+- 目录：归档 401 / 资源 402 / 日志 403 / 备份 404，同类型主目录唯一且不可删。
+- 下载记录：状态 101→102→103 单向推进，编辑接口不接受状态；批量推进逐条返回 rejected；
+  `POST /api/downloads/archive` 把 102 标成 103；删记录不删磁盘文件。
+- 归档：`preflight|scan|preview-codes|execute`，来源 download/scan，`mode=incremental|replace`
+  （replace 先删该作者全部一级资源）；归档即预填的资源新增；二级编号按自身类型分配，
+  默认取上级类型下第一个二级类型。
+- 对账：文件缺失、未登记文件、重复编号、流水号异常、孤儿扩展值五类，只读、可中断、导出 xlsx。
+- 导入导出：模板/导出/预检/导入（xlsx base64，按表头名识别列，扩展列 `扩展:字段名`）；
+  覆盖模式先 `VACUUM INTO` 备份到 404 目录。
+- 备份：`POST /api/backups` 用 VACUUM INTO，优先写 404 主目录，未配置写库同目录 `backups/`。
+- 日志：只入库不落文件；统一由 `core/logfmt.py` 的 `entry/field/changed/ref/display` 组装，
+  首行「动作：对象」，编辑给「执行前/执行后」两段，空值显示「无」。导出走 `GET /api/logs/export`。
+- 前端：Element Plus 全量引入，`--el-*` 映射设计 token（`styles/element-theme.css`）；
+  `.app` 固定视口高度、表格操作列 `fixed="right"`、去掉溢出 tooltip、弹窗内部滚动。
 
-## 六项迭代（2026-10-25，版本 2.1.0，未打包）
+## 工程事实
 
-- 日志只入库：删除 `core/logging.py` 的 FileHandler 与 `desktop.default_log_file`，数据目录不再产生
-  `logs/`；导出仍走 `GET /api/logs/export`。
-- 新增资源搬文件：`features/resource/application/placement.py` 在 402 主目录存在且源不在主目录内时，
-  把绝对路径文件搬到目标目录并按编号命名（一级 `{code}{ext}`、二级保留原名），失败调用 `restore` 回滚；
-  `file_path` 仍非必填（m07884 澄清），编辑不搬。
-- 资源「打开」：`POST /api/resources/{id}/open`（`os.startfile`，缺路径/文件不存在/无关联均返回中文 400），
-  列表与二级弹窗都有入口。
-- 下载手动归档：`POST /api/downloads/archive` 只把 102 标成 103，其余进 `rejected`；
-  列表新增「标记已归档」与「删除」。
-- 归档二级编辑统一：新 `ChildItemDialog.vue` 同时被资源二级弹窗与归档条目弹窗复用，
-  只保留一套二级字段（标题/日期/封面/备注/扩展字段），归档弹窗不再内联输入标题。
-- 日志日期筛选：日志列表改用与资源一致的单个 `daterange` 控件（m08041）。
-- 版本号：`se_manager/version.py`、两个 `pyproject/package.json` 统一到 2.1.0。
-
-## 本轮（2026-10-25，二级资源可选三级类型，m08179）
-
-- 后端：`resource/application/commands.py` 的 `_resolve_parent` 增加 `type_id` 参数并在其中调用
-  `_ensure_child_type`——二级资源的类型只能是上级类型，或上级类型下一层的三级类型（203 动画 ↔ 606 剧集）；
-  `PATCH /api/resources/{id}` 改 type_id 时用 `_ensure_child_type_of` 按当前父级校验，越级返回 400
-  「二级资源的类型必须是上级类型或其下的二级类型」。
-- 前端：`ChildItemDialog.vue` 增加「类型」下拉（`buildTypeOptions({child:true, parentTypeId, ...})` 复用
-  资源表单的选项构造，默认选中上级类型；切换类型会清空扩展值），资源二级弹窗表格加「类型」列，
-  归档条目弹窗的二级编辑同样可选类型（归档后端本就透传 `child.type_id`）。
-- 验证：`test_resource_api.py::test_child_can_pick_third_level_type`（606 → 201 越级 400 → 回 203）；
-  前端 `resource-children.spec.ts` 覆盖「动画 / 剧集」选项与提交 `type_id:606`；
-  dev 实测二级弹窗显示「动画 / 剧集」并截图 `build/artifacts/child-type-select.png`。
-- 门禁：`pnpm check` 全绿（pytest 140、前端 13 文件 36 例）。
-
-## 本轮（2026-10-25，m08376 四项）
-
-- 日志统一为 `entry()`：首行「动作：对象」，需要时给出「执行前：」「执行后：」两段，段内每行「字段: 值」；
-  新增/批量/状态类只给执行后，编辑给两段，删除只给执行前；全部 feature 的日志 builder 都改用它，
-  旧 `block/note/change` 已删除；前端详情弹窗按段渲染（`LogListView.vue` 的 `detailView`）。
-- 二级资源类型只列上级类型下的二级类型（上级没有二级类型才沿用上级类型），`buildTypeOptions` 与
-  `ChildItemDialog` 的默认选中同步；后端校验不变（仍允许上级类型以兼容旧数据）。
-- 10 个 el-table 的「操作」列加 `fixed="right"`（资源/下载/作者/目录/字典/字段/日志/对账/归档/二级弹窗）。
-- 目录资源打开：`opening.open_resource` 对目录改用 `os.startfile(path, "explore")`，修复 WinError 5。
-- 测试：新增 `test_log_structure.py`（4 例：新增只有执行后、编辑两段、promote 状态前后、删作者只有执行前）、
-  `test_resource_placement.py::test_open_directory_uses_explore_verb`；下载状态流转拆到
-  `download/application/transitions.py`（原 commands.py 301 行超限），pytest 145 passed。
-- 截图：`build/artifacts/log-sections.png`（执行前/执行后分段）、`resources-fixed-ops.png`。
-
-## 前几轮结论（保留摘要）
-
-- 删除资源同步删文件（只删 402 主目录内，目录 rmtree，越界/失败进 `files_skipped`）；导入覆盖传
-  `delete_files=False`。
-- 归档两模式：`incremental` / `replace`（先删所选作者名下全部一级资源，每条必须有作者）；归档=预填资源新增。
-- 主动备份 `POST /api/backups`（VACUUM INTO，优先 404 主目录，否则库同目录 `backups/`）。
-- 日志文案：统一由 `core/logfmt.py` 的 `entry/field/changed/ref/display` 组装（旧格式已被本轮取代）；
-  label 带 key 用 `ref()` → `标签（key）`，空值 `display()` → `无`；归档逐条写标准「新增资源」，批次只留汇总。
-- 字典列宽 40/118/122/96/56/48/200，key/value 单行省略；操作列 flex+nowrap；树箭头不再被 `.mono` 的
-  `display:block` 挤到上一行。
-- 视觉/响应式：卡片等高（封面 140px、标题两行截断）、字典/字段/归档扫描统一 `.workspace`+`.panel`、
-  去掉全部 `show-overflow-tooltip`、`.app` 固定视口高度、弹窗内部滚动，1280x820/620、1000x600 无全局滚动条。
-
-## 打包轮（保留结论）
-
-- `--onefile-cache-mode=cached` + `--onefile-tempdir-spec={TEMP}/se-manager/{VERSION}`，冷启动 1.3 s、
-  热启动 0.2 s；`build.py` 强制 `TMP/TEMP=build/tmp/nuitka` 规避 LNK1104。
-- 数据目录取 `NUITKA_ONEFILE_PARENT` 的父进程目录（`QueryFullProcessImageNameW`），移动 exe 时 db 跟着走；
-  `test_paths.py` 覆盖父进程优先/无变量/非法 pid。
-- 本机沙箱下 exe 只能解包到工作区（非 ASCII 路径 → .NET 加载失败），GUI 验收一律用开发态。
-
-## 已验证的事实
-
-- pnpm check 全绿：ruff format/check、mypy（147 files）、import-linter（4 契约）、check_size、
-  pytest 148 passed、前端 typecheck / ESLint / Prettier / Vitest（13 文件 36 例）。
-- 开发态 e2e（隔离目录 build/data-e2e，端口 8831）：启动后只有 `se-manager.db`、无 `logs/`；
-  建 402 主目录后新增资源把 `src_a/movie2.cbz` 搬到 `media/COMIC_000002.cbz`；
-  `/open` 对 .txt 返回 200、对无关联扩展名 400；下载 PATCH→promote→archive→delete 全链路通，
-  日志依次出现「标记已归档 / 标记待归档 / 编辑下载记录 / 新增下载记录」。
-- 截图：build/artifacts/iter-resources.png（打开/编辑/二级/删除）、iter-downloads2.png（查看/编辑/删除）、
-  iter-logs.png（日期范围）、iter-new-resource.png（文件路径 + 选择文件 + 提示）。
-- M1–M7 结论不变：下拉走 options?root_id=；扩展字段只挂 201–205/606；作者删除手动级联；同类型主目录唯一；
-  下载状态单向 101→102；归档两条来源与二级级联删除；对账只读。
-- 数据目录：开发态 build/data，打包后与 exe 同目录（ADR 0004）。
+- 门禁 `pnpm check`：ruff format/check、mypy strict、import-linter（4 契约：api→features→core）、
+  check_size（文件 ≤300 行 / 函数 ≤50 行）、pytest、前端 typecheck/ESLint/Prettier/Vitest。
+- 本机跑门禁前需 `export TMP/TEMP=$PWD/build/tmp PYTHONPATH=$PWD/.pysite`，且 `build/tmp` 必须存在。
+- 新增后端路由后 uvicorn --reload 不会挂载，必须整树重启（taskkill /T），并确认没有多份进程占 8765。
+- 打包：Nuitka `--onefile`，`build.py` 强制 `TMP/TEMP=build/tmp/nuitka` 规避 LNK1104；
+  数据目录跟 `NUITKA_ONEFILE_PARENT` 的父进程（即被双击的 exe）走；GUI 只能从纯 ASCII 路径加载，
+  非 ASCII 路径下 .NET 加载 WebView 运行时失败，本机验收一律用开发态。
+- 数据目录：开发态 `build/data`，打包后与 exe 同目录（ADR 0004）。
 
 ## 结构债
 
-- 各列表页仍各自维护 page / total / load() 三个状态（分页栏已收敛，取数逻辑未抽 composable）。
-- impexp 的 exporting/preflight 各自做了字段到中文表头的映射，新增字段时两处要同步。
-- 归档条目弹窗与资源表单字段集合接近，但仍是两套表单（资源表单多了文件路径）。
-- structure_scan.py 默认 5 行窗口对 .vue 假阳性多，看重复簇用 --window 8 --min-occurrences 3。
+- 列表页各自维护 page/total/load，取数逻辑未抽 composable（分页栏已收敛）。
+- impexp 的 exporting/preflight 各做一份字段到中文表头映射，新增字段要两处同步。
+- 归档条目弹窗与资源表单字段集合接近，仍是两套表单。
+- `structure_scan.py` 默认 5 行窗口对 .vue 假阳性多，看重复簇用 `--window 8 --min-occurrences 3`。
 
-## 阻塞与风险
+## 未实现与风险
 
-- R-021（二级改名同时改磁盘文件名）未实现：需求未定义入口，open-questions.md Q-2 仍为 ⚠。
-- 对账任务结果只在内存，进程重启即丢失（需求未要求持久化）。
-- 大文件导入上限 20000 行、预检与写入之间无二次校验，属已知边界。
-- 新增后端路由后 uvicorn --reload 不会挂载，必须整树重启；旧 uvicorn 可能多份同时监听 8765。
+- R-021（二级改名同时改磁盘文件名）未实现，open-questions Q-2 仍为 ⚠。
+- 对账结果只在内存，进程重启即丢失（需求未要求持久化）。
+- 导入上限 20000 行，预检与写入之间无二次校验。

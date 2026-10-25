@@ -33,7 +33,7 @@ function withCurrent(
 }
 
 /**
- * 一级资源只列 201–205；二级资源只列上级类型下的二级类型（三级节点，如 606 剧集）。
+ * 一级资源只列 201–205；二级资源只列上级类型下的三级节点。
  * 上级类型还没有二级类型时退回上级类型本身，否则二级资源会没有可选类型。
  */
 export function buildTypeOptions(input: {
@@ -56,7 +56,7 @@ export function buildTypeOptions(input: {
       : [{ id: parentNode.id, label: parentNode.label }]
   return withCurrent(options, currentId, currentLabel)
 }
-/** 一级类型 + 各自的二级类型，label 形如「动画 / 剧集」，用于筛选与展示。 */
+/** 一级类型 + 各自的二级类型（label 为「上级 / 下级」），用于筛选与展示。 */
 export function flatTypeOptions(roots: DictNode[]): TypeOption[] {
   const root = findById(roots, RESOURCE_TYPE_ROOT_ID)
   if (root === null) return []
