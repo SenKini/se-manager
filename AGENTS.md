@@ -53,6 +53,7 @@ pytest（`filterwarnings=error`）、前端 typecheck、ESLint、Prettier、Vite
 - 前端：TypeScript strict（含 `noUncheckedIndexedAccess`）、Vue 3 `<script setup lang="ts">`、Prettier（无分号、单引号、100 列）；
 - 界面一律用 Element Plus（`el-table`/`el-form`/`el-dialog`/`el-menu` 等），主题变量只在 `apps/web/src/styles/element-theme.css` 映射到设计 token，不在页面里手写等价控件；
 - HTTP 错误统一抛 `se_manager.core.errors.AppError(code, status_code, message)`，由全局处理器转成 JSON；
+- 需要用户挑本地文件（封面等）时调 `POST /api/files/pick`（后端 `core/filedialog.py` 弹 Windows 原生对话框，取消返回 `{"path": null}`，非 Windows 返回 501），前端用 `features/resource/api.ts` 的 `pickFile()`；
 - 数据库连接必须经由 `core/db.py` 的 `Database`（已开启 `PRAGMA foreign_keys=ON` 与 WAL），不要自己 `sqlite3.connect`；
 - 时间一律存 `YYYY-MM-DD HH:MM:SS` 文本（本地时区），排序即时间序。
 

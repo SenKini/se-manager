@@ -13,6 +13,7 @@ vi.mock('@/features/resource/api', () => ({
   getResource: vi.fn(),
   createResource: vi.fn(),
   updateResource: vi.fn(),
+  pickFile: vi.fn(),
 }))
 
 const api = vi.mocked(resourceApi)
@@ -85,7 +86,39 @@ describe('ResourceFormView', () => {
     expect(code.attributes('readonly')).toBeDefined()
     expect((wrapper.get('[data-test="title"]').element as HTMLInputElement).value).toBe('旧标题')
   })
+})
 
+describe('ResourceFormView 封面选择', () => {
+  it('点「选择文件」后回填封面路径', async () => {
+    api.pickFile.mockResolvedValue('D:/covers/cover.png')
+    const { wrapper } = await mountForm('/resources/new')
+
+    await wrapper.get('[data-test="pick-cover"]').trigger('click')
+    await flushPromises()
+
+    expect(api.pickFile).toHaveBeenCalledWith(
+      expect.objectContaining({ filterPattern: expect.stringContaining('*.png') as string }),
+    )
+    expect((wrapper.get('[data-test="cover"]').element as HTMLInputElement).value).toBe(
+      'D:/covers/cover.png',
+    )
+  })
+
+  it('选择文件被取消时保持原值', async () => {
+    api.pickFile.mockResolvedValue(null)
+    const { wrapper } = await mountForm('/resources/new')
+
+    await wrapper.get('[data-test="cover"]').setValue('existing.png')
+    await wrapper.get('[data-test="pick-cover"]').trigger('click')
+    await flushPromises()
+
+    expect((wrapper.get('[data-test="cover"]').element as HTMLInputElement).value).toBe(
+      'existing.png',
+    )
+  })
+})
+
+describe('ResourceFormView 错误处理', () => {
   it('接口报错时显示错误信息', async () => {
     api.createResource.mockRejectedValue(new Error('标题不能为空'))
     const { wrapper } = await mountForm('/resources/new')

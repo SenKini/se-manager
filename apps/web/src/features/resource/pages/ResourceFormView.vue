@@ -4,7 +4,7 @@ import { useRoute, useRouter } from 'vue-router'
 
 import AppShell from '@/components/AppShell.vue'
 
-import { createResource, getResource, listResourceTypes, updateResource } from '../api'
+import { createResource, getResource, listResourceTypes, pickFile, updateResource } from '../api'
 import ExtraFieldSection from '../components/ExtraFieldSection.vue'
 import type { ResourceInput, ResourceTypeOption } from '../types'
 
@@ -26,6 +26,7 @@ const code = ref('')
 const authorName = ref('')
 const types = ref<ResourceTypeOption[]>([])
 const submitting = ref(false)
+const picking = ref(false)
 const error = ref('')
 
 const resourceId = computed(() => {
@@ -83,6 +84,24 @@ async function save() {
     error.value = cause instanceof Error ? cause.message : String(cause)
   } finally {
     submitting.value = false
+  }
+}
+
+async function pickCover() {
+  if (picking.value) return
+  picking.value = true
+  error.value = ''
+  try {
+    const selected = await pickFile({
+      title: '选择封面图片',
+      filterLabel: '图片',
+      filterPattern: '*.png;*.jpg;*.jpeg;*.webp;*.bmp',
+    })
+    if (selected) form.coverPath = selected
+  } catch (cause) {
+    error.value = cause instanceof Error ? cause.message : String(cause)
+  } finally {
+    picking.value = false
   }
 }
 
@@ -165,7 +184,18 @@ onMounted(async () => {
             />
           </el-form-item>
           <el-form-item label="封面路径">
-            <el-input v-model="form.coverPath" placeholder="相对路径，可留空" clearable />
+            <el-input
+              v-model="form.coverPath"
+              data-test="cover"
+              placeholder="点「选择文件」或直接填写路径"
+              clearable
+            >
+              <template #append>
+                <el-button data-test="pick-cover" :loading="picking" @click="pickCover">
+                  选择文件
+                </el-button>
+              </template>
+            </el-input>
           </el-form-item>
           <el-form-item label="文件路径">
             <el-input v-model="form.filePath" placeholder="相对路径，可留空" clearable />
