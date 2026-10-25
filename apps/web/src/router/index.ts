@@ -16,9 +16,9 @@ export const routes: RouteRecordRaw[] = [
     component: () => import('@/features/resource/pages/ResourceFormView.vue'),
   },
   {
-    path: '/resources/children',
-    name: 'resource-children-list',
-    component: () => import('@/features/resource/pages/ChildResourceListView.vue'),
+    path: '/resources/:id(\\d+)/children',
+    name: 'resource-children',
+    component: () => import('@/features/resource/pages/ResourceChildrenView.vue'),
   },
   {
     path: '/resources/:id(\\d+)/edit',

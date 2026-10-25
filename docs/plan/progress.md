@@ -1,7 +1,7 @@
 # 进度
 
 > 每次会话结束重写本文件（≤120 行）。事实只写已发生的，计划写进 plan.md。
-> 最后更新：2026-10-25（归档六项 bug：二级编号按类型、内联编辑与勾选保留、二级资源页可批量填写、作者继承可见）
+> 最后更新：2026-10-25（二级资源改为独立页面；归档条目只勾选；确认清单与资源界面统一）
 
 ## 里程碑状态
 
@@ -21,14 +21,23 @@
 - 需求条目 R-058…R-075 追加在 `docs/plan/requirements.md`，日志见
   `docs/plan/log/iteration-2026-10-25.md`。
 
-## 归档六项 bug 修复（2026-10-25，m08690）
+## 二级资源独立页面 + 归档界面统一（2026-10-25，m09127）
+
+- 二级资源：弹窗改为独立页面 `/resources/:id/children`（`ResourceChildrenView`），按父资源加载、
+  搜索/类型筛选、批量填写、打开/编辑/删除；删除跨父级接口 `GET /api/resources/children` 与
+  `features/resource/infrastructure/children.py`、`listChildResources`；资源行「二级」按钮改为路由跳转。
+- 归档条目：「编辑归档条目」对话框里的二级改为**仅勾选**（`ArchiveChildTable` 只保留名称/形态/大小），
+  不再内联编辑标题/类型/作者。
+- 确认清单：表格抽成 `ArchiveReviewTable`，筛选栏内联增量/覆盖切换；展开行显示二级并可直接「编辑」
+  （`ArchiveChildEditor` 复用 `ChildItemDialog`，保存后回写清单并重算编号）；`usePreviewCodes` 负责预览编号。
+- 归档六项 bug 修复（2026-10-25，m08690，历史）
 
 - 编号：二级资源按自身类型分配编号（归档默认取上级类型的第一个二级类型，如 203 → 606 episode），
   `_create_child` 走 `type_choices.child_type_id`；`POST /api/archive/preview-codes` 支持
   `items: [{type_id, children: [type_id|null]}]`，一次预览一级与二级的连续编号。
-- 二级列表：新增 `GET /api/resources/children`（分页 + parent_code/parent_title/parent_type_id/author_name）
-  与前端页面 `/resources/children`；可单独勾选、批量填写（类型继承上级，只改作者/修正/日期）、打开/编辑/删除。
-- 归档条目：`ArchiveItemDialog` 去掉操作列，二级改为内联编辑（标题/类型/作者/日期/封面/备注），
+- 二级列表：新增专属展示与批量填写能力（类型继承上级，只改作者/修正/日期）、打开/编辑/删除；
+  该能力在 m09127 改为独立页面 `/resources/:id/children`，跨父级列表接口已删除。
+- 归档条目：`ArchiveItemDialog` 的二级只保留勾选（m09127 起标题/类型/作者移到确认清单），
   `ArchiveChildTable` 用 `syncing` + `toggleRowSelection` 回填勾选，勾选随条目保存。
 - 归档确认清单：`type="expand"` 展开显示每个二级的预览编号/类型/作者/日期（作者默认继承上级），
   `ArchiveChildPreview` 只读展示。

@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { ref, watch } from 'vue'
 
-import type { DictNode } from '@/features/dictionary/types'
 import ExtraFieldSection from '@/features/resource/components/ExtraFieldSection.vue'
 import ResourceCoverField from '@/features/resource/components/ResourceCoverField.vue'
 import ArchiveChildTable from './ArchiveChildTable.vue'
@@ -11,7 +10,6 @@ const props = defineProps<{
   visible: boolean
   item: ArchiveBatchItem | null
   typeOptions: DictOption[]
-  typeTree: DictNode[]
   authorOptions: DictOption[]
   correctionOptions: DictOption[]
 }>()
@@ -66,13 +64,6 @@ watch(
   },
   { immediate: true },
 )
-
-function patchChild(name: string, patch: Partial<ArchiveChildInput>) {
-  childData.value = {
-    ...childData.value,
-    [name]: { ...childData.value[name], name, ...patch },
-  }
-}
 
 function close() {
   emit('update:visible', false)
@@ -180,18 +171,10 @@ function save() {
         <div class="child-head">
           二级条目
           <span class="dim">
-            勾选后作为该资源的二级条目；标题留空用名称，类型与作者留空继承上级
+            勾选后作为该资源的二级条目；标题、类型与作者在「确认清单」里逐条编辑
           </span>
         </div>
-        <ArchiveChildTable
-          v-model="picked"
-          :options="item.child_options"
-          :type-tree="typeTree"
-          :parent-type-id="typeId"
-          :author-options="authorOptions"
-          :child-data="childData"
-          @patch="patchChild"
-        />
+        <ArchiveChildTable v-model="picked" :options="item.child_options" />
       </template>
 
       <div class="foot">

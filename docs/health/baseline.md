@@ -89,3 +89,17 @@ python scripts/degradation_report.py .          # 全仓，含 docs/design/
 ```
 
 对比下一版时看的是斜率：单文件 p90、最大函数行数、重复率三项任一明显上升，就拆模块而不是调阈值。
+
+## 二级资源独立页面轮（2026-10-25，m09127）
+
+| 范围 | 文件数 | SLOC | 单文件 p50 | p90 | max | 最大函数 | 重复率 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| apps | 227 | 13104 | 38 | 159 | 307（apps/api/tests/test_archive_execute.py） | 52（apps/web/tests/resource-children.spec.ts 的 `describe`） | 4.7% |
+| scripts | 8 | 492 | 49 | 64 | 211（scripts/degradation_report.py，第三方脚本） | 28（main） | 0.0% |
+| packaging | 3 | 258 | 127 | 127 | 127（packaging/icons/make_icons.py） | 29（make_icons.py 的 render） | 0.0% |
+
+本轮把二级资源从弹窗改成独立页面 `/resources/:id/children`，删掉跨父级列表接口与两个前端组件，
+新增 `ResourceChildrenView.vue`、`ArchiveReviewTable.vue`、`ArchiveChildEditor.vue`、`usePreviewCodes.ts`；
+apps 文件 220 → 227、SLOC 13175 → 13104（净减，主要因为删了 `ChildResourceListView` 与 `ResourceChildrenDialog`）。
+业务代码仍在 300 行内（最大 256 行 `impexp/application/preflight.py`），最大函数变成测试里的
+`describe`（52 行，超 50 的参考线，下一步可把归档确认清单用例拆成两个 describe）。重复率 5.8% → 4.7%。

@@ -80,28 +80,6 @@ def list_resources(
         )
 
 
-@router.get("/children")
-def list_all_children(
-    request: Request,
-    page: int = Query(1, ge=1),
-    size: int = Query(20, ge=1, le=200),
-    parent_id: int | None = Query(None),
-    type_id: int | None = Query(None),
-    keyword: str | None = Query(None),
-    author_id: int | None = Query(None),
-) -> dict[str, Any]:
-    with get_database(request).session() as conn:
-        return queries.list_children_page(
-            conn,
-            parent_id=parent_id,
-            type_id=type_id,
-            keyword=keyword,
-            author_id=author_id,
-            page=page,
-            size=size,
-        )
-
-
 @router.get("/{resource_id}")
 def get_resource(request: Request, resource_id: int) -> dict[str, Any]:
     with get_database(request).session() as conn:

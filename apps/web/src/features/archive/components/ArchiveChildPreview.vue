@@ -10,6 +10,10 @@ const props = defineProps<{
   childCodes: Record<string, string>
 }>()
 
+const emit = defineEmits<{
+  edit: [child: ArchiveChildInput]
+}>()
+
 function childType(child: ArchiveChildInput): string {
   return typeLabelOf(
     props.typeTree,
@@ -30,23 +34,30 @@ function code(child: ArchiveChildInput): string {
 <template>
   <div class="child-wrap">
     <el-table :data="item.children ?? []" size="small" row-key="name" class="child-table">
-      <el-table-column label="编号" width="160">
+      <el-table-column label="编号" width="150">
         <template #default="{ row }"
           ><span class="code">{{ code(row) }}</span></template
         >
       </el-table-column>
-      <el-table-column label="标题" min-width="220">
+      <el-table-column label="标题" min-width="170">
         <template #default="{ row }">{{ row.title || row.name }}</template>
       </el-table-column>
-      <el-table-column label="类型" width="130">
+      <el-table-column label="类型" width="110">
         <template #default="{ row }">{{ childType(row) }}</template>
       </el-table-column>
-      <el-table-column label="作者" width="150">
+      <el-table-column label="作者" width="124">
         <template #default="{ row }">{{ author(row.author_id ?? item.author_id) }}</template>
       </el-table-column>
-      <el-table-column label="日期" width="110">
+      <el-table-column label="日期" width="116">
         <template #default="{ row }">
           <span class="dt">{{ row.date ?? item.date ?? '—' }}</span>
+        </template>
+      </el-table-column>
+      <el-table-column label="操作" width="80" fixed="right" align="right">
+        <template #default="{ row }">
+          <el-button link type="primary" data-test="edit-child" @click="emit('edit', row)">
+            编辑
+          </el-button>
         </template>
       </el-table-column>
       <template #empty>没有勾选二级条目</template>

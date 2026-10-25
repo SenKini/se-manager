@@ -14,7 +14,6 @@ import { RESOURCE_CORRECTION_ROOT_ID, RESOURCE_TYPE_ROOT_ID } from '@/features/d
 import { deleteResources, listResources, openResource } from '../api'
 import ResourceBatchDialog from '../components/ResourceBatchDialog.vue'
 import ResourceCardGrid from '../components/ResourceCardGrid.vue'
-import ResourceChildrenDialog from '../components/ResourceChildrenDialog.vue'
 import type { AuthorOption } from '@/features/author/types'
 import type { DictNode } from '@/features/dictionary/types'
 import type { Resource } from '../types'
@@ -101,17 +100,10 @@ onMounted(() => {
   void load()
 })
 
-const childrenVisible = ref(false)
-const childrenParent = ref<Resource | null>(null)
-
 const goNew = () => router.push({ name: 'resource-new' })
-const goChildren = () => router.push({ name: 'resource-children-list' })
 const goEdit = (id: number) => router.push({ name: 'resource-edit', params: { id } })
-
-function openChildren(row: Resource) {
-  childrenParent.value = row
-  childrenVisible.value = true
-}
+const openChildren = (id: number) =>
+  router.push({ name: 'resource-children', params: { id: String(id) } })
 
 function onSelection(rows: Resource[]) {
   selected.value = rows
@@ -183,7 +175,6 @@ async function remove(row: Resource) {
             })
           "
         />
-        <el-button @click="goChildren">二级资源</el-button>
         <el-button type="primary" @click="goNew">新增资源</el-button>
       </div>
     </header>
@@ -266,7 +257,7 @@ async function remove(row: Resource) {
             <template #default="{ row }">
               <el-button link type="primary" @click="openFile(row)">打开</el-button>
               <el-button link type="primary" @click="goEdit(row.id)">编辑</el-button>
-              <el-button link type="primary" @click="openChildren(row)">二级</el-button>
+              <el-button link type="primary" @click="openChildren(row.id)">二级</el-button>
               <el-button link type="danger" @click="remove(row)">删除</el-button>
             </template>
           </el-table-column>
@@ -292,12 +283,6 @@ async function remove(row: Resource) {
 
       <PagerFooter v-model:page="page" :page-size="PAGE_SIZE" :total="total" />
     </section>
-
-    <ResourceChildrenDialog
-      v-model:visible="childrenVisible"
-      :parent="childrenParent"
-      @changed="load"
-    />
 
     <ResourceBatchDialog
       v-model:visible="batchVisible"

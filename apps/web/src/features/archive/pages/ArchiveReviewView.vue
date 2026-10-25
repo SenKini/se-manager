@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 
 import AppShell from '@/components/AppShell.vue'
@@ -10,24 +10,22 @@ import {
   RESOURCE_TYPE_ROOT_ID,
   type DictNode,
 } from '@/features/dictionary/types'
-import { typeLabelOf } from '@/features/resource/typeOptions'
-
 import ArchiveBatchDialog from '../components/ArchiveBatchDialog.vue'
-import ArchiveFillBar from '../components/ArchiveFillBar.vue'
-import ArchiveChildPreview from '../components/ArchiveChildPreview.vue'
+import ArchiveChildEditor from '../components/ArchiveChildEditor.vue'
+import ArchiveReviewTable from '../components/ArchiveReviewTable.vue'
 import ArchiveItemDialog from '../components/ArchiveItemDialog.vue'
 import ArchiveResultDialog from '../components/ArchiveResultDialog.vue'
-import { executeArchive, previewCodes } from '../api'
+import { executeArchive } from '../api'
 import { confirmArchive } from '../confirm'
 import { toInput } from '../mapping'
-import { clearBatch, formatSize, loadBatch } from '../state'
+import { clearBatch, loadBatch } from '../state'
+import { usePreviewCodes } from '../usePreviewCodes'
 import type {
   ArchiveBatchItem,
   ArchiveFillFields,
   ArchiveMode,
   ArchiveResult,
   DictOption,
-  PreviewCodeItem,
 } from '../types'
 
 const router = useRouter()
@@ -35,22 +33,44 @@ const batch = loadBatch()
 const items = ref<ArchiveBatchItem[]>(batch?.items ?? [])
 const source = batch?.source ?? 'download'
 const selected = ref<ArchiveBatchItem[]>([])
-const codes = ref<Record<string, string>>({})
-const childCodes = ref<Record<string, string>>({})
+const { codes, childCodes, refresh: refreshCodes } = usePreviewCodes()
 const typeTree = ref<DictNode[]>([])
 const typeOptions = ref<DictOption[]>([])
 const authorOptions = ref<DictOption[]>([])
 const correctionOptions = ref<DictOption[]>([])
 const mode = ref<ArchiveMode>('incremental')
+const keyword = ref('')
+const typeId = ref<number | null>(null)
+const authorId = ref<number | null>(null)
 const batchVisible = ref(false)
 const editing = ref<ArchiveBatchItem | null>(null)
 const dialogVisible = ref(false)
+const childEditing = ref<ArchiveBatchItem | null>(null)
+const childName = ref<string | null>(null)
+const childEditingOpen = computed({
+  get: () => childName.value !== null,
+  set: (value: boolean) => {
+    if (!value) childName.value = null
+  },
+})
 const running = ref(false)
 const error = ref('')
 const result = ref<ArchiveResult | null>(null)
 const resultVisible = ref(false)
 
-const targets = computed(() => (selected.value.length > 0 ? selected.value : items.value))
+const filtered = computed(() => {
+  const text = keyword.value.trim().toLowerCase()
+  return items.value.filter((row) => {
+    if (typeId.value !== null && row.type_id !== typeId.value) return false
+    if (authorId.value !== null && row.author_id !== authorId.value) return false
+    if (!text) return true
+    return (
+      (row.title ?? '').toLowerCase().includes(text) ||
+      row.display_path.toLowerCase().includes(text)
+    )
+  })
+})
+const targets = computed(() => (selected.value.length > 0 ? selected.value : filtered.value))
 const childTotal = computed(() =>
   items.value.reduce((sum, item) => sum + (item.children?.length ?? 0), 0),
 )
@@ -71,55 +91,25 @@ async function loadOptions() {
   }
 }
 
-function previewItem(row: ArchiveBatchItem): PreviewCodeItem {
-  return {
-    type_id: row.type_id ?? null,
-    children: (row.children ?? []).map((child) => child.type_id ?? null),
-  }
-}
-
-async function refreshCodes() {
-  const rows = selected.value.length > 0 ? selected.value : items.value
-  if (rows.length === 0) {
-    codes.value = {}
-    childCodes.value = {}
-    return
-  }
-  try {
-    const data = await previewCodes(rows.map(previewItem))
-    const next: Record<string, string> = {}
-    const nextChildren: Record<string, string> = {}
-    rows.forEach((row, index) => {
-      const code = data.codes[index]
-      if (code) next[row.key] = code
-      const children = row.children ?? []
-      const childRows = data.children[index] ?? []
-      children.forEach((child, position) => {
-        const childCode = childRows[position]
-        if (childCode) nextChildren[row.key + '#' + child.name] = childCode
-      })
-    })
-    codes.value = next
-    childCodes.value = nextChildren
-  } catch {
-    codes.value = {}
-    childCodes.value = {}
-  }
-}
-
-function itemTypeLabel(typeId: number | null): string {
-  return typeLabelOf(typeTree.value, typeId)
-}
-
-function authorLabel(authorId: number | null): string {
-  if (authorId === null) return '—'
-  return authorOptions.value.find((item) => item.id === authorId)?.label ?? '—'
+function reloadCodes() {
+  void refreshCodes(targets.value)
 }
 
 function onSelectionChange(rows: ArchiveBatchItem[]) {
   selected.value = rows
-  void refreshCodes()
+  reloadCodes()
 }
+
+function resetFilters() {
+  keyword.value = ''
+  typeId.value = null
+  authorId.value = null
+}
+
+watch([keyword, typeId, authorId], () => {
+  selected.value = []
+  reloadCodes()
+})
 
 function applyFill(fields: ArchiveFillFields) {
   if (selected.value.length === 0) return
@@ -132,7 +122,7 @@ function applyFill(fields: ArchiveFillFields) {
     remark: fields.remark ?? row.remark,
   }))
   syncItems(selected.value)
-  void refreshCodes()
+  reloadCodes()
 }
 
 function syncItems(rows: ArchiveBatchItem[]) {
@@ -148,7 +138,18 @@ function openEditor(row: ArchiveBatchItem) {
 function saveItem(row: ArchiveBatchItem) {
   items.value = items.value.map((item) => (item.key === row.key ? row : item))
   selected.value = selected.value.map((item) => (item.key === row.key ? row : item))
-  void refreshCodes()
+  reloadCodes()
+}
+
+function openChildEditor(item: ArchiveBatchItem, name: string) {
+  childEditing.value = item
+  childName.value = name
+}
+
+function saveChild(item: ArchiveBatchItem) {
+  items.value = items.value.map((row) => (row.key === item.key ? item : row))
+  syncItems([item])
+  reloadCodes()
 }
 
 async function submit() {
@@ -176,7 +177,7 @@ async function submit() {
   }
 }
 
-const backToEntry = () => void router.push({ name: 'archive' })
+const backToEntry = () => router.push({ name: 'archive' })
 
 function goResources() {
   resultVisible.value = false
@@ -185,7 +186,7 @@ function goResources() {
 
 onMounted(() => {
   void loadOptions()
-  void refreshCodes()
+  reloadCodes()
 })
 </script>
 
@@ -213,7 +214,40 @@ onMounted(() => {
       </div>
     </header>
 
-    <section class="content review-content">
+    <section class="filters">
+      <el-input v-model="keyword" class="search" placeholder="搜索标题 / 路径" clearable />
+      <el-select v-model="typeId" style="width: 128px" placeholder="全部类型" clearable>
+        <el-option
+          v-for="option in typeOptions"
+          :key="option.id"
+          :label="option.label"
+          :value="option.id"
+        />
+      </el-select>
+      <el-select
+        v-model="authorId"
+        style="width: 150px"
+        placeholder="全部作者"
+        filterable
+        clearable
+      >
+        <el-option
+          v-for="option in authorOptions"
+          :key="option.id"
+          :label="option.label"
+          :value="option.id"
+        />
+      </el-select>
+      <el-button link type="primary" @click="resetFilters">重置</el-button>
+      <div class="fright">
+        <el-radio-group v-model="mode" class="seg" size="small">
+          <el-radio-button value="incremental">增量归档</el-radio-button>
+          <el-radio-button value="replace">覆盖作者资源</el-radio-button>
+        </el-radio-group>
+      </div>
+    </section>
+
+    <section class="content">
       <el-alert
         v-if="error"
         class="error"
@@ -223,21 +257,6 @@ onMounted(() => {
         show-icon
       />
       <el-alert
-        v-if="items.length === 0"
-        class="error"
-        title="清单为空，请从归档入口重新选择条目。"
-        type="warning"
-        :closable="false"
-        show-icon
-      />
-
-      <ArchiveFillBar
-        v-model:mode="mode"
-        :selected-count="selected.length"
-        @open-batch="batchVisible = true"
-      />
-
-      <el-alert
         v-if="mode === 'replace'"
         class="warn"
         type="warning"
@@ -245,59 +264,29 @@ onMounted(() => {
         show-icon
         title="覆盖归档会先删除该条目作者名下的全部资源（含二级与扩展值），再写入本次归档；每条都必须指定作者。"
       />
+      <div v-if="items.length === 0" class="tablewrap">
+        <el-empty description="清单为空，请从归档入口重新选择条目。" />
+      </div>
+      <ArchiveReviewTable
+        v-else
+        :items="filtered"
+        :codes="codes"
+        :child-codes="childCodes"
+        :type-tree="typeTree"
+        :author-options="authorOptions"
+        :correction-options="correctionOptions"
+        @selection-change="onSelectionChange"
+        @edit="openEditor"
+        @edit-child="openChildEditor"
+      />
 
-      <div class="tablewrap">
-        <el-table :data="items" height="100%" row-key="key" @selection-change="onSelectionChange">
-          <el-table-column type="selection" width="44" />
-          <el-table-column type="expand" width="40">
-            <template #default="{ row }">
-              <ArchiveChildPreview
-                :item="row"
-                :type-tree="typeTree"
-                :author-options="authorOptions"
-                :child-codes="childCodes"
-              />
-            </template>
-          </el-table-column>
-          <el-table-column label="编号" width="150">
-            <template #default="{ row }">
-              <span class="code">{{ codes[row.key] ?? '保存时生成' }}</span>
-            </template>
-          </el-table-column>
-          <el-table-column label="标题" min-width="240">
-            <template #default="{ row }">
-              <span class="t1">{{ row.title ?? '（未命名）' }}</span>
-              <div class="t2">{{ row.display_path }}</div>
-            </template>
-          </el-table-column>
-          <el-table-column label="类型" width="110">
-            <template #default="{ row }">{{ itemTypeLabel(row.type_id) }}</template>
-          </el-table-column>
-          <el-table-column label="作者" width="120">
-            <template #default="{ row }">{{ authorLabel(row.author_id) }}</template>
-          </el-table-column>
-          <el-table-column label="日期" width="110">
-            <template #default="{ row }"
-              ><span class="dt">{{ row.date ?? '—' }}</span></template
-            >
-          </el-table-column>
-          <el-table-column label="二级" width="80">
-            <template #default="{ row }">{{ row.children?.length ?? 0 }}</template>
-          </el-table-column>
-          <el-table-column label="大小" width="96">
-            <template #default="{ row }">
-              {{ row.size_bytes > 0 ? formatSize(row.size_bytes) : '—' }}
-            </template>
-          </el-table-column>
-          <el-table-column label="操作" width="96" fixed="right" align="right">
-            <template #default="{ row }">
-              <el-button link type="primary" data-test="edit-item" @click="openEditor(row)">
-                编辑
-              </el-button>
-            </template>
-          </el-table-column>
-          <template #empty>清单为空</template>
-        </el-table>
+      <div v-if="selected.length > 0" class="batchbar">
+        <span>已选 {{ selected.length }} 项</span>
+        <el-button link @click="selected = []">取消选择</el-button>
+        <el-button size="small" type="primary" plain @click="batchVisible = true">
+          批量填写
+        </el-button>
+        <span class="dim">只写入填写的字段，留空项保持原值；二级条目在展开行里逐条编辑</span>
       </div>
     </section>
 
@@ -314,10 +303,17 @@ onMounted(() => {
       v-model:visible="dialogVisible"
       :item="editing"
       :type-options="typeOptions"
-      :type-tree="typeTree"
       :author-options="authorOptions"
       :correction-options="correctionOptions"
       @save="saveItem"
+    />
+
+    <ArchiveChildEditor
+      v-model:visible="childEditingOpen"
+      :item="childEditing"
+      :child-name="childName"
+      :type-tree="typeTree"
+      @save="saveChild"
     />
 
     <ArchiveResultDialog v-model:visible="resultVisible" :result="result" @done="goResources" />

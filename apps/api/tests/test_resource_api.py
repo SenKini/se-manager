@@ -298,31 +298,6 @@ def test_child_code_prefix_keeps_key_casing(client: TestClient, tmp_path: Path) 
     assert child["code"] == "episode_000001"
 
 
-def test_list_children_page_includes_parent_context(client: TestClient, tmp_path: Path) -> None:
-    parent_dir = tmp_path / "父目录"
-    parent_dir.mkdir()
-    parent = _create(client, type_id=COMIC, file_path=str(parent_dir), title="父资源")
-    (parent_dir / "ch1.cbz").write_bytes(b"x")
-    (parent_dir / "ch2.cbz").write_bytes(b"x")
-    for name in ("第一话", "第二话"):
-        _create(
-            client,
-            type_id=COMIC,
-            title=name,
-            parent_id=parent["id"],
-            file_path=str(parent_dir / "ch1.cbz"),
-        )
-
-    body = client.get("/api/resources/children").json()
-
-    assert body["total"] == 2
-    first = body["items"][0]
-    assert first["level"] == 1
-    assert first["parent_code"] == parent["code"]
-    assert first["parent_type_id"] == COMIC
-    assert first["author_name"] is None
-
-
 def test_batch_fill_rejects_illegal_child_type(client: TestClient, tmp_path: Path) -> None:
     parent_dir = tmp_path / "父目录"
     parent_dir.mkdir()
