@@ -79,6 +79,9 @@
 - M1–M7 结论不变：下拉走 options?root_id=；扩展字段只挂 201–205/606；作者删除手动级联；
   同类型主目录唯一；下载状态单向 101→102；归档两条来源与二级级联删除已实测；对账只读。
 - 数据目录：开发态 build/data，打包后与 exe 同目录（ADR 0004）。
+- 版本 2.0.0：`pnpm run build:web` + `packaging/nuitka/build.py --skip-web` 产出 `build/nuitka/se-manager.exe`
+  （33,548,800 字节），`--serve` 冒烟返回 `{"status":"ok","version":"2.0.0"}`，数据库与日志落在
+  `SE_MANAGER_DATA_DIR` 下、迁移全量应用；窗口形态受本机非 ASCII 路径限制未复测。
 
 ## 结构债
 

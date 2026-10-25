@@ -1,4 +1,4 @@
-# 体量基线（2026-10-25，迭代 14 之后）
+# 体量基线（2026-10-25，维护轮 2 之后）
 
 用 scripts/degradation_report.py 生成的快照，用于看趋势，不作为硬门禁。
 硬门禁是 scripts/check_size.py（单文件 ≤300 行、单函数 ≤50 行，扫 apps/api/src 与 scripts）和 ESLint 的
@@ -8,12 +8,12 @@ max-lines / max-lines-per-function（前端）。
 
 | 范围 | 文件数 | SLOC | 单文件 p50 | p90 | max | 最大函数 | 重复率 |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| apps | 206 | 11760 | 38 | 141 | 264（apps/api/tests/test_archive_execute.py） | 50（apps/api/src/se_manager/features/archive/application/commands.py 的 _archive_one） | 5.2% |
+| apps | 207 | 11743 | 40 | 139 | 264（apps/api/tests/test_archive_execute.py） | 50（apps/api/src/se_manager/features/archive/application/commands.py 的 _archive_one） | 4.7% |
 | scripts | 8 | 492 | 49 | 64 | 211（scripts/degradation_report.py，第三方脚本） | 28（main） | 0.0% |
 | packaging | 2 | 103 | 4 | 99 | 99（packaging/nuitka/build.py） | 20（nuitka_command） | 0.0% |
 
 回顾：骨架 37 文件/655 SLOC → M1 66/1779 → 封面选择 69/1999 → M2 98/3505 → M3 127/5325 → M4 138/6367 →
-M5 156/7880 → M6 169/8943 → M7 187/10473 → 修复轮 188/10618 → 维护轮 191/10508 → 迭代轮 205/11226 → 迭代 13 206/11628 → 迭代 14 206/11760。
+M5 156/7880 → M6 169/8943 → M7 187/10473 → 修复轮 188/10618 → 维护轮 191/10508 → 迭代轮 205/11226 → 迭代 13 206/11628 → 迭代 14 206/11760 → 维护轮 2 207/11743。
 
 迭代轮的变化（2026-10-25）：
 
@@ -35,13 +35,14 @@ M5 156/7880 → M6 169/8943 → M7 187/10473 → 修复轮 188/10618 → 维护�
 与对账扫描深度限制，净增约 400 行；最大文件、最大函数与重复率都没有恶化。布局与弹窗改成视口内约束后，
 新增的是弹窗组件，未引入新的页面级样板。
 
-重复块基线（.structure-baseline.json）仍是维护轮（commit 308f846）生成的版本，尚未按迭代轮/迭代 13 刷新；
-默认 5 行窗口对 .vue 模板假阳性很多（相邻窗口互相匹配），看真实重复簇请加
---window 8 --min-occurrences 3。
+维护轮 2 的变化（2026-10-25）：新增 `apps/web/tests/support/fixtures.ts`，把六个前端测试里重复的字典节点
+字面量收敛成 `dictNode` / `resourceTypeNode` / `RESOURCE_TYPES`，净减约 20 行，重复率 5.2% → 4.7%；
+`.structure-baseline.json` 已按这一版重新生成并 `--compare` 通过。默认 5 行窗口对 .vue 模板假阳性很多
+（相邻窗口互相匹配），看真实重复簇请加 `--window 8 --min-occurrences 3`。
 
 ## 全仓（含 docs/design/ 设计稿工具）
 
-- 文件 217 / SLOC 13709，单文件 p50=40、p90=153、max=1354。
+- 文件 218 / SLOC 13692，单文件 p50=40、p90=143、max=1354。
 - 超阈值项只有 docs/design/build.mjs（1354 行，函数 52、51 行）——这是原型设计稿附带的生成脚本，
   属于既有设计资产，不纳入工程代码预算；新增业务代码仍受上表与硬门禁约束。
 
