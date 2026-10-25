@@ -21,6 +21,8 @@
 
 前端同构：`apps/web/src/features/<name>/{api.ts, routes.ts, pages/, components/}`；跨模块复用的表格、弹窗、字典下拉、扩展字段渲染放 `apps/web/src/components/`，设计 token 只在 `src/styles/tokens.css`。
 
+界面统一用 Element Plus（全量引入）：列表 `el-table` + `el-pagination`、表单 `el-form`/`el-input`/`el-select`/`el-date-picker`、弹窗 `el-dialog`、提示 `el-alert`、标签 `el-tag`、导航 `el-menu`。组件库主题映射集中在 `apps/web/src/styles/element-theme.css`（`--el-color-*`、表头/行高、菜单激活态），页面只写布局类；不在 feature 内复制组件库样式，也不手写等价控件。
+
 ## 数据流
 
 `Vue 页面 → features/<n>/api.ts → /api/<n> → features/<n>/api.py → application 用例（校验+事务+写日志）→ infrastructure/repository → core.db`

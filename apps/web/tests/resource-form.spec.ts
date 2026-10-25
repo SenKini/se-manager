@@ -1,4 +1,5 @@
 import { flushPromises, mount } from '@vue/test-utils'
+import ElementPlus from 'element-plus'
 import { createMemoryHistory, createRouter, type RouteRecordRaw } from 'vue-router'
 import { describe, expect, it, vi } from 'vitest'
 
@@ -27,7 +28,7 @@ async function mountForm(path: string) {
   const router = createRouter({ history: createMemoryHistory(), routes })
   await router.push(path)
   await router.isReady()
-  const wrapper = mount(ResourceFormView, { global: { plugins: [router] } })
+  const wrapper = mount(ResourceFormView, { global: { plugins: [router, ElementPlus] } })
   await flushPromises()
   return { wrapper, router }
 }

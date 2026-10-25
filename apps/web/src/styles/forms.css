@@ -1,45 +1,46 @@
-/* 表单原子样式：多个页面共用，避免每个组件重复一份 scoped 规则。 */
+/* 表单布局原子：字段网格、只读编号条与卡片容器，控件样式由 element-theme.css 统一。 */
 
-.field {
+.form-content {
+  flex: 1;
+  padding: 18px 24px 24px;
+  overflow: auto;
+}
+
+.card-form {
+  padding: 18px 20px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+}
+
+.form-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0 14px;
+}
+
+.codestrip {
   display: flex;
   flex-direction: column;
   gap: 5px;
+  margin-bottom: 14px;
 }
 
-.lab {
+.codestrip .lab {
   font-size: 11.5px;
   color: var(--mute);
 }
 
-.req {
-  font-style: normal;
-  color: var(--clay);
+.pcode {
+  max-width: 220px;
 }
 
-.inp {
-  height: 33px;
-  padding: 0 10px;
-  font-family: inherit;
-  font-size: 12.5px;
-  color: var(--ink);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-sm);
-  background: var(--surface);
-}
-
-.area {
-  height: auto;
-  padding: 8px 10px;
-  resize: vertical;
-}
-
-.grid2 {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 12px 14px;
-}
-
-.btn-primary:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
+.form-foot {
+  display: flex;
+  justify-content: flex-end;
+  gap: 9px;
+  margin-top: 6px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line-soft);
 }

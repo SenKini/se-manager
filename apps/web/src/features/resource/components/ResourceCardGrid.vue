@@ -4,83 +4,101 @@ import type { Resource } from '../types'
 defineProps<{ items: Resource[] }>()
 const emit = defineEmits<{ open: [id: number] }>()
 
-function typeClass(key: string | null): string {
-  return key ? `dot d-${key.toLowerCase()}` : 'dot'
+const DOT_CLASS: Record<string, string> = {
+  COMIC: 'd-comic',
+  DOUJIN: 'd-doujin',
+  ANIME: 'd-anime',
+  AV: 'd-av',
+  GAME: 'd-game',
 }
 </script>
 
 <template>
   <div class="cards">
-    <article v-for="item in items" :key="item.id" class="card" @click="emit('open', item.id)">
+    <el-card
+      v-for="item in items"
+      :key="item.id"
+      class="card"
+      shadow="never"
+      @click="emit('open', item.id)"
+    >
       <div class="cover">{{ item.title.slice(0, 1) }}</div>
-      <div class="cbody">
-        <p class="calias">{{ item.alias || '—' }}</p>
-        <h3 class="ctitle">{{ item.title }}</h3>
-        <p class="cmeta">
-          <span :class="typeClass(item.type_key)"></span>
-          {{ item.type_label ?? '未分类' }}
-        </p>
-        <p class="cmeta code">{{ item.code }}</p>
-        <p class="cmeta">{{ item.date ?? '无日期' }}</p>
+      <div class="calias">{{ item.type_label ?? '未分类' }}</div>
+      <div class="ctitle">{{ item.title }}</div>
+      <div class="cmeta">
+        <span class="dot" :class="DOT_CLASS[item.type_key ?? '']" />
+        <span>{{ item.author_name ?? '未知作者' }}</span>
       </div>
-    </article>
+      <div class="cfoot">
+        <span class="code">{{ item.code }}</span>
+        <span class="dt">{{ item.date ?? '—' }}</span>
+      </div>
+    </el-card>
   </div>
 </template>
 
 <style scoped>
+.cards {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  align-content: start;
+  gap: 16px;
+  padding: 16px 24px;
+  overflow: auto;
+}
+
 .card {
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-  border: 1px solid var(--line);
-  border-radius: 6px;
+  align-self: start;
+}
+
+.card {
+  padding: 0;
+  border-color: var(--line);
   background: var(--surface);
-  box-shadow: var(--shadow-sm);
   cursor: pointer;
+}
+
+.card :deep(.el-card__body) {
+  padding: 12px;
 }
 
 .card:hover {
   border-color: var(--line-strong);
-  box-shadow: var(--shadow-md);
+  box-shadow: var(--shadow-sm);
 }
 
 .cover {
   display: grid;
   place-items: center;
-  height: 120px;
+  height: 104px;
+  margin-bottom: 9px;
   font-family: var(--font-serif);
   font-size: 30px;
   color: var(--brass);
   background: var(--surface-3);
-  border-bottom: 1px solid var(--line-soft);
-}
-
-.cbody {
-  display: grid;
-  gap: 4px;
-  padding: 10px 12px 12px;
+  border: 1px solid var(--line-soft);
+  border-radius: var(--radius-sm);
 }
 
 .calias {
-  margin: 0;
-  font-size: 11px;
+  font-size: 10px;
+  letter-spacing: 0.08em;
   color: var(--mute-2);
+  text-transform: uppercase;
 }
 
 .ctitle {
-  display: -webkit-box;
-  overflow: hidden;
+  margin: 3px 0 7px;
   font-family: var(--font-serif);
   font-size: 13.5px;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
+  font-weight: 600;
+  line-height: 1.35;
 }
 
 .cmeta {
   display: flex;
   align-items: center;
   gap: 6px;
-  margin: 0;
   font-size: 11px;
   color: var(--mute);
 }
@@ -93,7 +111,7 @@ function typeClass(key: string | null): string {
 }
 
 .d-comic {
-  background: var(--brass);
+  background: var(--slate);
 }
 
 .d-doujin {
@@ -109,6 +127,15 @@ function typeClass(key: string | null): string {
 }
 
 .d-game {
-  background: var(--slate);
+  background: var(--amber);
+}
+
+.cfoot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 10px;
+  padding-top: 8px;
+  border-top: 1px solid var(--line-soft);
 }
 </style>

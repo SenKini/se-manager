@@ -51,6 +51,7 @@ pytest（`filterwarnings=error`）、前端 typecheck、ESLint、Prettier、Vite
 
 - Python：ruff format（行宽 100）、ruff check（E/F/W/I/UP/B/SIM/C4/RUF/C90）、mypy strict；公共 API 要类型标注；
 - 前端：TypeScript strict（含 `noUncheckedIndexedAccess`）、Vue 3 `<script setup lang="ts">`、Prettier（无分号、单引号、100 列）；
+- 界面一律用 Element Plus（`el-table`/`el-form`/`el-dialog`/`el-menu` 等），主题变量只在 `apps/web/src/styles/element-theme.css` 映射到设计 token，不在页面里手写等价控件；
 - HTTP 错误统一抛 `se_manager.core.errors.AppError(code, status_code, message)`，由全局处理器转成 JSON；
 - 数据库连接必须经由 `core/db.py` 的 `Database`（已开启 `PRAGMA foreign_keys=ON` 与 WAL），不要自己 `sqlite3.connect`；
 - 时间一律存 `YYYY-MM-DD HH:MM:SS` 文本（本地时区），排序即时间序。

@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { RouterLink } from 'vue-router'
+import { computed } from 'vue'
+import { useRoute } from 'vue-router'
 
 interface NavItem {
   label: string
@@ -17,6 +18,9 @@ const navItems: NavItem[] = [
   { label: '字段' },
   { label: '日志', to: '/logs' },
 ]
+
+const route = useRoute()
+const activePath = computed(() => (route.path.startsWith('/resources') ? '/resources' : route.path))
 </script>
 
 <template>
@@ -29,12 +33,16 @@ const navItems: NavItem[] = [
           <small>本地单机 · SQLite</small>
         </div>
       </div>
-      <nav class="nav">
-        <template v-for="item in navItems" :key="item.label">
-          <RouterLink v-if="item.to" class="nv" :to="item.to">{{ item.label }}</RouterLink>
-          <span v-else class="nv dis">{{ item.label }}</span>
-        </template>
-      </nav>
+      <el-menu class="nav" :default-active="activePath" router>
+        <el-menu-item
+          v-for="item in navItems"
+          :key="item.label"
+          :index="item.to ?? item.label"
+          :disabled="!item.to"
+        >
+          {{ item.label }}
+        </el-menu-item>
+      </el-menu>
     </aside>
     <main class="main">
       <slot />

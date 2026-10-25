@@ -11,7 +11,7 @@
 | 层 | 选型 |
 | --- | --- |
 | 后端 | Python 3.12 / 3.13、FastAPI、Pydantic v2、uvicorn、SQLite（标准库 sqlite3） |
-| 前端 | Vue 3、TypeScript、Vite、Pinia、Vue Router、Vitest |
+| 前端 | Vue 3、TypeScript、Vite、Pinia、Vue Router、Element Plus、Vitest |
 | 打包 | Nuitka `--onefile` + pywebview（WebView2 渲染窗口，无需浏览器） |
 | 工程 | pnpm workspace、ruff、mypy、pytest、import-linter、ESLint、Prettier |
 
@@ -32,7 +32,7 @@ apps/
       api/                 fetch 客户端与统一错误类型
       router/              路由表
       stores/              Pinia
-      styles/              设计令牌与基础样式
+      styles/              设计令牌、Element Plus 主题映射与布局样式
       views/               页面
       features/            与后端 feature 对应的前端分片（由模板生成）
     templates/feature/     新 feature 的前端模板

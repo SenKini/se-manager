@@ -8,7 +8,7 @@
 | # | 约束 | 出处 |
 |---|---|---|
 | C-01 | 后端 Python ≥3.12,<3.14；FastAPI + uvicorn + pydantic v2，入口 `se_manager.desktop`（单 exe 桌面窗口） | 仓库现状 / ADR 0004 |
-| C-02 | 前端 Vue 3 + TS strict + Vite 6 + Pinia 3 + Vue Router 4，Vitest 5 + jsdom | 仓库现状 |
+| C-02 | 前端 Vue 3 + TS strict + Vite 6 + Pinia 3 + Vue Router 4 + Element Plus 2.14，Vitest 5 + jsdom | 仓库现状 / ADR 0005 |
 | C-03 | 发行形态是 Nuitka `--onefile` 单 exe（约 30 MB），GUI 依赖（pywebview/pythonnet）懒加载 | ADR 0004 |
 | C-04 | 存储是本地单文件 SQLite，连接统一走 `core/db.py`（`PRAGMA foreign_keys=ON`、WAL） | 需求 §1.3、§5 |
 | C-05 | 时间一律 `YYYY-MM-DD HH:MM:SS` 文本（本地时区），排序即时间序 | 需求 §1.3 |
@@ -19,6 +19,7 @@
 | C-10 | exe 目录与 `%TEMP%` 必须纯 ASCII，否则 .NET 拒绝加载 WebView 运行时（`0x80131515`） | ADR 0004 |
 | C-11 | 单机单用户，不做账号与权限（§5 安全只要求路径限制在配置目录内） | 需求 §5 |
 | C-12 | 前端视觉沿用设计稿 token（纸质档案风）：`--app #f6f1e6`、`--surface #fffdf7`、`--brass #9a6b22`、Noto Serif SC | `docs/design/styles.css` |
+| C-13 | 界面一律用 Element Plus 组件实现；`--el-*` 变量在 `apps/web/src/styles/element-theme.css` 映射到设计 token，页面内不写组件库私有样式副本 | ADR 0005 |
 
 ## 不可改动
 

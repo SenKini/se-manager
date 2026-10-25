@@ -10,15 +10,7 @@ const fields = ref<FieldDefinition[]>([])
 watch(
   () => props.typeId,
   async (typeId) => {
-    if (typeId === null) {
-      fields.value = []
-      return
-    }
-    try {
-      fields.value = await listFieldDefinitions(typeId)
-    } catch {
-      fields.value = []
-    }
+    fields.value = typeId === null ? [] : await listFieldDefinitions(typeId)
   },
   { immediate: true },
 )
@@ -27,23 +19,20 @@ watch(
 <template>
   <section v-if="fields.length" class="extra">
     <h2>扩展字段</h2>
-    <p class="hint">按所选类型的字段定义渲染，M1 只展示字段骨架，取值读写在 M2 接入。</p>
-    <div class="grid2">
-      <label v-for="field in fields" :key="field.id" class="field">
-        <span class="lab">{{ field.label }}</span>
-        <input class="inp" disabled placeholder="待接入" />
-      </label>
+    <p class="hint">字段定义来自「字段」模块，按资源类型自动带出。</p>
+    <div class="form-grid">
+      <el-form-item v-for="field in fields" :key="field.id" :label="field.label">
+        <el-input disabled placeholder="待接入" />
+      </el-form-item>
     </div>
   </section>
 </template>
 
 <style scoped>
 .extra {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  padding-top: 6px;
-  border-top: 1px dashed var(--line);
+  margin-top: 6px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line-soft);
 }
 
 .extra h2 {
@@ -51,7 +40,7 @@ watch(
 }
 
 .hint {
-  margin: 0;
+  margin: 4px 0 12px;
   font-size: 11.5px;
   color: var(--mute);
 }
