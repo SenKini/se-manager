@@ -14,13 +14,16 @@ const navItems: NavItem[] = [
   { label: '作者' },
   { label: '目录配置' },
   { label: '对账' },
-  { label: '字典' },
+  { label: '字典', to: '/dictionaries' },
   { label: '字段' },
   { label: '日志', to: '/logs' },
 ]
 
 const route = useRoute()
-const activePath = computed(() => (route.path.startsWith('/resources') ? '/resources' : route.path))
+const activePath = computed(() => {
+  const item = navItems.find((entry) => entry.to && route.path.startsWith(entry.to))
+  return item?.to ?? route.path
+})
 </script>
 
 <template>
