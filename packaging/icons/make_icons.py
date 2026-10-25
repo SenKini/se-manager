@@ -69,10 +69,13 @@ def rounded_mask(size: int, radius: int) -> Image.Image:
     return mask
 
 
-def glyph_layer(height: int, weight: int, font_path: Path) -> Image.Image:
-    """把字符渲染成按墨迹裁切的位图：8 倍超采样再缩回目标高度。"""
-    probe = 8
-    font = ImageFont.truetype(str(font_path), max(height, 24) * probe)
+def glyph_layer(height: int, weight: int, probe: int, font_path: Path) -> Image.Image:
+    """把字符渲染成按墨迹裁切的位图。
+
+    probe 是超采样倍数：大尺寸靠它抹平边缘锯齿；16-24px 直接按目标尺寸出图，
+    缩小反而会把笔画糊成一团灰。
+    """
+    font = ImageFont.truetype(str(font_path), max(height * probe, 8))
     with contextlib.suppress(OSError):  # 静态字体没有可变轴，用默认字重
         font.set_variation_by_axes([weight])
     canvas = Image.new("RGBA", (height * probe * 2, height * probe * 2), (0, 0, 0, 0))
@@ -85,13 +88,17 @@ def glyph_layer(height: int, weight: int, font_path: Path) -> Image.Image:
     )
 
 
-def size_treatment(size: int) -> tuple[float, int, int, bool]:
-    """小尺寸放大字面、加重字重，并保留细框把纸卡从浅色背景里拎出来。"""
+def size_treatment(size: int) -> tuple[float, int, int, int, bool]:
+    """返回 (字面高度占比, 字重, 超采样倍数, 细框透明度, 是否加下款横杠)。
+
+    小尺寸放大字面、加重字重，并保留细框把纸卡从浅色背景里拎出来；
+    「库」笔画密，16px 必须独占字面才认得出，横杠只能在 ≥64 出现。
+    """
     if size <= 24:
-        return 0.54, 600, 150, False
+        return 0.55, 680, 1, 150, False
     if size <= 63:
-        return 0.46, 640, 108, False
-    return 0.42, 650, 108, True
+        return 0.46, 650, 2, 108, False
+    return 0.42, 650, 8, 108, True
 
 
 def render(size: int, font_path: Path) -> Image.Image:
@@ -99,7 +106,7 @@ def render(size: int, font_path: Path) -> Image.Image:
     image = Image.new("RGBA", (size, size), (0, 0, 0, 0))
     image.paste(vertical_gradient(size), (0, 0), rounded_mask(size, round(RADIUS * unit)))
 
-    ratio, weight, alpha, with_rule = size_treatment(size)
+    ratio, weight, probe, alpha, with_rule = size_treatment(size)
     inset = max(1, round(FRAME_INSET * unit))
     draw = ImageDraw.Draw(image)
     draw.rounded_rectangle(
@@ -109,7 +116,7 @@ def render(size: int, font_path: Path) -> Image.Image:
         width=max(1, round(FRAME_WIDTH * unit)),
     )
 
-    glyph = glyph_layer(round(size * ratio), weight, font_path)
+    glyph = glyph_layer(round(size * ratio), weight, probe, font_path)
     center_y = size * (0.486 if with_rule else 0.5)
     image.alpha_composite(
         glyph,
