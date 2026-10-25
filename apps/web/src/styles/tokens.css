@@ -1,12 +1,24 @@
 :root {
   --app: #f6f1e6;
+  --side: #f1ebdc;
   --surface: #fffdf7;
+  --surface-2: #faf5e9;
+  --surface-3: #f4eddd;
   --line: #e2d8c3;
   --line-soft: #ede6d5;
+  --line-strong: #cfc2a6;
   --ink: #221f19;
   --ink-2: #453e33;
   --mute: #7b7365;
+  --mute-2: #9c9284;
   --brass: #9a6b22;
+  --brass-2: #b98a3c;
+  --brass-wash: #f8eeda;
+  --clay: #ac4a31;
+  --patina: #4f7d6e;
+  --plum: #7d6a9b;
+  --slate: #4c6b8a;
+  --amber: #a8762d;
 
   --font-serif: 'Noto Serif SC', 'Songti SC', serif;
   --font-sans: 'Noto Sans SC', 'Microsoft YaHei', sans-serif;
@@ -21,4 +33,7 @@
 
   --radius-sm: 4px;
   --radius-md: 8px;
+
+  --shadow-sm: 0 1px 2px rgb(34 31 25 / 6%);
+  --shadow-md: 0 6px 18px rgb(34 31 25 / 12%);
 }

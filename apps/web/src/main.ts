@@ -5,5 +5,6 @@ import { router } from './router'
 import { pinia } from './stores'
 import './styles/tokens.css'
 import './styles/base.css'
+import './styles/layout.css'
 
 createApp(App).use(pinia).use(router).mount('#app')

@@ -1,0 +1,368 @@
+/* 应用外壳、页面骨架与表格：类名沿用 docs/design 的命名，方便对照设计稿。 */
+
+.app {
+  display: grid;
+  grid-template-columns: 224px 1fr;
+  height: 100%;
+}
+
+.rail {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  padding: 18px 0;
+  background: var(--side);
+  border-right: 1px solid var(--line);
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 18px 14px;
+  border-bottom: 1px solid var(--line-soft);
+}
+
+.brand .mark {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  font-family: var(--font-serif);
+  font-size: 16px;
+  color: var(--brass);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+}
+
+.brand b {
+  display: block;
+  font-family: var(--font-serif);
+  font-size: 14px;
+}
+
+.brand small {
+  color: var(--mute-2);
+  font-size: 11px;
+}
+
+.nav {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.nv {
+  display: block;
+  padding: 0 18px;
+  font-size: 13px;
+  line-height: 35px;
+  color: var(--ink-2);
+  text-decoration: none;
+}
+
+.nv:hover {
+  background: var(--surface-3);
+}
+
+.nv.router-link-active {
+  background: var(--brass-wash);
+  color: var(--brass);
+  box-shadow: inset 2px 0 0 var(--brass);
+}
+
+.nv.dis {
+  color: var(--mute-2);
+  cursor: default;
+}
+
+.main {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  height: 100%;
+}
+
+.top {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  height: 76px;
+  padding: 0 24px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--line);
+}
+
+.titles h1 {
+  font-size: 23px;
+}
+
+.titles .sub {
+  margin: 2px 0 0;
+  color: var(--mute);
+  font-size: 11.5px;
+}
+
+.acts {
+  margin-left: auto;
+  display: flex;
+  gap: 9px;
+}
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 34px;
+  padding: 0 13px;
+  font-size: 12.5px;
+  font-family: inherit;
+  color: var(--ink-2);
+  text-decoration: none;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  cursor: pointer;
+}
+
+.btn:hover {
+  background: var(--surface-2);
+}
+
+.btn-primary {
+  color: #fff9ec;
+  background: var(--brass);
+  border-color: var(--brass);
+}
+
+.btn-primary:hover {
+  background: var(--brass-2);
+}
+
+.filters {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  height: 58px;
+  padding: 0 24px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--line);
+}
+
+.search {
+  width: 228px;
+  height: 34px;
+  padding: 0 10px;
+  font-family: inherit;
+  font-size: 12.5px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+}
+
+.sel {
+  height: 34px;
+  padding: 0 26px 0 10px;
+  font-family: inherit;
+  font-size: 12.5px;
+  color: var(--ink-2);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+}
+
+.reset {
+  padding: 0 4px;
+  font-family: inherit;
+  font-size: 12px;
+  color: var(--mute);
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+
+.fright {
+  margin-left: auto;
+}
+
+.seg {
+  display: inline-flex;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+}
+
+.seg button {
+  padding: 0 13px;
+  height: 32px;
+  font-family: inherit;
+  font-size: 12px;
+  color: var(--mute);
+  border: 0;
+  background: var(--surface);
+  cursor: pointer;
+}
+
+.seg button.on {
+  color: var(--brass);
+  background: var(--brass-wash);
+  box-shadow: inset 0 -2px 0 var(--brass);
+}
+
+.content {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.tablewrap {
+  flex: 1;
+  overflow: auto;
+  background: var(--surface);
+}
+
+table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  table-layout: fixed;
+}
+
+thead th {
+  height: 44px;
+  padding: 0 12px;
+  font-size: 10.5px;
+  font-weight: 500;
+  letter-spacing: 0.09em;
+  color: var(--mute);
+  text-align: left;
+  background: var(--surface-2);
+}
+
+tbody td {
+  height: 55px;
+  padding: 0 12px;
+  border-bottom: 1px solid var(--line-soft);
+  font-size: 12.5px;
+}
+
+td:first-child,
+th:first-child {
+  padding-left: 24px;
+}
+
+tbody tr:hover td {
+  background: var(--surface-2);
+}
+
+.code {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--brass);
+}
+
+.t1 {
+  font-family: var(--font-serif);
+  font-size: 13.5px;
+  font-weight: 600;
+}
+
+.t2 {
+  font-size: 11px;
+  color: var(--mute-2);
+}
+
+.dt {
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  color: var(--mute);
+}
+
+.lnk {
+  font-size: 12px;
+  color: var(--brass);
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+
+.acts-cell {
+  display: flex;
+  justify-content: flex-end;
+  gap: 12px;
+}
+
+.pager {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  height: 56px;
+  padding: 0 24px;
+  background: var(--surface);
+  border-top: 1px solid var(--line);
+}
+
+.count {
+  font-size: 11.5px;
+  color: var(--mute);
+}
+
+.pages {
+  display: flex;
+  gap: 6px;
+  margin-left: auto;
+}
+
+.pg {
+  min-width: 30px;
+  height: 30px;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--ink-2);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  cursor: pointer;
+}
+
+.pg.on {
+  color: var(--brass);
+  background: var(--brass-wash);
+  border-color: var(--line-strong);
+}
+
+.pg:disabled {
+  color: var(--mute-2);
+  cursor: default;
+}
+
+.cards {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 16px;
+  padding: 16px 24px;
+  overflow: auto;
+}
+
+.empty {
+  display: grid;
+  place-content: center;
+  flex: 1;
+  gap: 6px;
+  color: var(--mute);
+  font-size: 13px;
+  text-align: center;
+}
+
+.error {
+  margin: 16px 24px;
+  padding: 10px 12px;
+  font-size: 12.5px;
+  color: var(--clay);
+  border: 1px solid #e6c4b8;
+  border-radius: var(--radius-sm);
+  background: #fdf3ef;
+}

@@ -3,8 +3,12 @@ import { createRouter, createWebHistory, type RouteRecordRaw } from 'vue-router'
 export const routes: RouteRecordRaw[] = [
   {
     path: '/',
-    name: 'home',
-    component: () => import('@/views/HomeView.vue'),
+    redirect: '/resources',
+  },
+  {
+    path: '/resources',
+    name: 'resources',
+    component: () => import('@/features/resource/pages/ResourceListView.vue'),
   },
   {
     path: '/:pathMatch(.*)*',
