@@ -55,6 +55,7 @@ function openEdit(child: Resource) {
   editing.value = child
   editDraft.value = {
     title: child.title,
+    type_id: child.type_id,
     date: child.date,
     cover_path: child.cover_path,
     remark: child.remark,
@@ -71,6 +72,7 @@ async function saveEdit(draft: ChildItemDraft) {
   try {
     await updateResource(child.id, {
       title: draft.title,
+      type_id: draft.type_id,
       date: draft.date,
       cover_path: draft.cover_path,
       remark: draft.remark,
@@ -144,10 +146,13 @@ watch(
           ><span class="code">{{ row.code }}</span></template
         >
       </el-table-column>
-      <el-table-column label="标题" min-width="160">
+      <el-table-column label="标题" min-width="140">
         <template #default="{ row }">{{ row.title }}</template>
       </el-table-column>
-      <el-table-column label="文件路径" min-width="220">
+      <el-table-column label="类型" width="110">
+        <template #default="{ row }">{{ row.type_label ?? '—' }}</template>
+      </el-table-column>
+      <el-table-column label="文件路径" min-width="180">
         <template #default="{ row }"
           ><span class="path">{{ row.file_path ?? '—' }}</span></template
         >
@@ -170,7 +175,9 @@ watch(
   <ChildItemDialog
     v-model:visible="editVisible"
     heading="编辑二级资源"
-    :type-id="editing?.type_id ?? parent?.type_id ?? null"
+    :parent-type-id="parent?.type_id ?? editing?.type_id ?? null"
+    :type-id="editing?.type_id ?? null"
+    :type-label="editing?.type_label ?? null"
     :draft="editDraft"
     @save="saveEdit"
   />

@@ -1,4 +1,4 @@
-# 体量基线（2026-10-25，六项迭代 / 版本 2.1.0 之后）
+# 体量基线（2026-10-25，二级资源可选三级类型之后）
 
 用 scripts/degradation_report.py 生成的快照，用于看趋势，不作为硬门禁。
 硬门禁是 scripts/check_size.py（单文件 ≤300 行、单函数 ≤50 行，扫 apps/api/src 与 scripts）和 ESLint 的
@@ -8,12 +8,19 @@ max-lines / max-lines-per-function（前端）。
 
 | 范围 | 文件数 | SLOC | 单文件 p50 | p90 | max | 最大函数 | 重复率 |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| apps | 216 | 12489 | 40 | 148 | 264（apps/api/tests/test_archive_execute.py） | 49（apps/api/src/se_manager/features/archive/application/commands.py 的 _archive_download） | 5.0% |
+| apps | 216 | 12630 | 40 | 148 | 264（apps/api/tests/test_archive_execute.py） | 50（apps/web/tests/resource-children.spec.ts 的 describe） | 5.2% |
 | scripts | 8 | 492 | 49 | 64 | 211（scripts/degradation_report.py，第三方脚本） | 28（main） | 0.0% |
 | packaging | 3 | 258 | 127 | 127 | 127（packaging/icons/make_icons.py） | 29（icons/make_icons.py 的 render） | 0.0% |
 
 回顾：骨架 37 文件/655 SLOC → M1 66/1779 → 封面选择 69/1999 → M2 98/3505 → M3 127/5325 → M4 138/6367 →
-M5 156/7880 → M6 169/8943 → M7 187/10473 → 修复轮 188/10618 → 维护轮 191/10508 → 迭代轮 205/11226 → 迭代 13 206/11628 → 迭代 14 206/11760 → 维护轮 2 207/11743 → 日志格式轮 212/12136 → 六项迭代 216/12489。
+M5 156/7880 → M6 169/8943 → M7 187/10473 → 修复轮 188/10618 → 维护轮 191/10508 → 迭代轮 205/11226 → 迭代 13 206/11628 → 迭代 14 206/11760 → 维护轮 2 207/11743 → 日志格式轮 212/12136 → 六项迭代 216/12489 → 二级类型 216/12630。
+
+二级类型选择轮的变化（2026-10-25）：后端 `resource/application/commands.py` 增加 `_ensure_child_type` /
+`_ensure_child_type_of`，`_resolve_parent` 多一个 `type_id` 参数（文件 300 行内）；前端 `ChildItemDialog.vue`
+增加类型下拉、`ResourceChildrenDialog.vue` 增加类型列，测试重写后文件数不变、净增约 140 行。
+最大函数变成 `apps/web/tests/resource-children.spec.ts` 的 `describe`（50 行，正好压在上限），
+业务代码最长仍是 `_archive_download`（49 行）；重复率 5.0% → 5.2%（新增测试的 mock 与弹窗表单样板），
+超过 5.0% 参考线，后续可把二级弹窗与归档条目弹窗的公共表单段抽成一个字段组件。
 
 迭代轮的变化（2026-10-25）：
 

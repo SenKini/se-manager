@@ -43,7 +43,7 @@ def create_resource(
     _ensure_type(conn, type_id)
     normalized_path = _normalize_path(file_path)
     # 搬文件模式下来源还在别处，等搬进父目录后再校验归属
-    parent = _resolve_parent(conn, parent_id, None if move_file else normalized_path)
+    parent = _resolve_parent(conn, parent_id, None if move_file else normalized_path, type_id)
     resolved_code = code or allocate_code(conn, type_id)
     if move_file:
         normalized_path = placement.place_new_file(conn, normalized_path, resolved_code, parent)
@@ -100,6 +100,8 @@ def update_resource(
     before = queries.get_detail(conn, resource_id)
     extras = cast("list[Mapping[str, Any]] | None", changes.pop("extras", None))
     data = _collect_changes(conn, changes)
+    if "type_id" in data:
+        _ensure_child_type_of(conn, resource_id, data["type_id"])
     repository.update_resource(conn, resource_id, data)
     if extras is not None:
         _replace_extras(conn, resource_id, data.get("type_id", before["type_id"]), extras)
@@ -186,9 +188,12 @@ def _replace_extras(
 
 
 def _resolve_parent(
-    conn: sqlite3.Connection, parent_id: int | None, file_path: str | None
+    conn: sqlite3.Connection,
+    parent_id: int | None,
+    file_path: str | None,
+    type_id: int | None = None,
 ) -> Mapping[str, Any] | None:
-    """二级资源：父级必须存在、最多两级、文件必须落在父目录内（R-004）。"""
+    """二级资源：父级存在、最多两级、文件落在父目录内、类型不越级（R-004/R-016）。"""
     if parent_id is None:
         return None
     parent = repository.get_resource(conn, parent_id)
@@ -198,6 +203,7 @@ def _resolve_parent(
         raise ValidationError("最多两级，二级资源下不能再挂子级")
     resolved = cast("Mapping[str, Any]", parent)
     _ensure_inside_parent(resolved, file_path)
+    _ensure_child_type(conn, resolved["type_id"], type_id)
     return resolved
 
 
@@ -209,6 +215,28 @@ def _ensure_inside_parent(parent: Mapping[str, Any], file_path: str | None) -> N
         Path(file_path).resolve().relative_to(Path(str(parent_path)).resolve())
     except ValueError as exc:
         raise ValidationError(f"二级资源必须位于一级资源目录内: {file_path}") from exc
+
+
+def _ensure_child_type(
+    conn: sqlite3.Connection, parent_type_id: object, type_id: int | None
+) -> None:
+    """二级资源只能沿用上级类型，或选上级类型下的三级类型（如 203 动画 → 606 剧集）。"""
+    if type_id is None or parent_type_id is None:
+        return
+    parent_id = int(str(parent_type_id))
+    if type_id == parent_id or repository.type_parent_id(conn, type_id) == parent_id:
+        return
+    raise ValidationError("二级资源的类型必须是上级类型或其下的二级类型")
+
+
+def _ensure_child_type_of(conn: sqlite3.Connection, resource_id: int, type_id: int | None) -> None:
+    row = repository.get_resource(conn, resource_id)
+    if row is None or row["parent_id"] is None:
+        return
+    parent = repository.get_resource(conn, int(row["parent_id"]))
+    if parent is None:
+        return
+    _ensure_child_type(conn, parent["type_id"], type_id)
 
 
 def _ensure_type(conn: sqlite3.Connection, type_id: int | None) -> None:

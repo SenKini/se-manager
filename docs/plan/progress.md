@@ -1,7 +1,7 @@
 # 进度
 
 > 每次会话结束重写本文件（≤120 行）。事实只写已发生的，计划写进 plan.md。
-> 最后更新：2026-10-25（六项迭代，版本 2.1.0）
+> 最后更新：2026-10-25（二级资源可选三级类型，版本 2.1.0）
 
 ## 里程碑状态
 
@@ -36,6 +36,20 @@
   只保留一套二级字段（标题/日期/封面/备注/扩展字段），归档弹窗不再内联输入标题。
 - 日志日期筛选：日志列表改用与资源一致的单个 `daterange` 控件（m08041）。
 - 版本号：`se_manager/version.py`、两个 `pyproject/package.json` 统一到 2.1.0。
+
+## 本轮（2026-10-25，二级资源可选三级类型，m08179）
+
+- 后端：`resource/application/commands.py` 的 `_resolve_parent` 增加 `type_id` 参数并在其中调用
+  `_ensure_child_type`——二级资源的类型只能是上级类型，或上级类型下一层的三级类型（203 动画 ↔ 606 剧集）；
+  `PATCH /api/resources/{id}` 改 type_id 时用 `_ensure_child_type_of` 按当前父级校验，越级返回 400
+  「二级资源的类型必须是上级类型或其下的二级类型」。
+- 前端：`ChildItemDialog.vue` 增加「类型」下拉（`buildTypeOptions({child:true, parentTypeId, ...})` 复用
+  资源表单的选项构造，默认选中上级类型；切换类型会清空扩展值），资源二级弹窗表格加「类型」列，
+  归档条目弹窗的二级编辑同样可选类型（归档后端本就透传 `child.type_id`）。
+- 验证：`test_resource_api.py::test_child_can_pick_third_level_type`（606 → 201 越级 400 → 回 203）；
+  前端 `resource-children.spec.ts` 覆盖「动画 / 剧集」选项与提交 `type_id:606`；
+  dev 实测二级弹窗显示「动画 / 剧集」并截图 `build/artifacts/child-type-select.png`。
+- 门禁：`pnpm check` 全绿（pytest 140、前端 13 文件 36 例）。
 
 ## 前几轮结论（保留摘要）
 

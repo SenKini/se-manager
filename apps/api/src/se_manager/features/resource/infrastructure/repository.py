@@ -259,6 +259,15 @@ def rows_to_mappings(rows: Sequence[sqlite3.Row]) -> list[dict[str, Any]]:
     return [dict(row) for row in rows]
 
 
+def type_parent_id(conn: sqlite3.Connection, type_id: int) -> int | None:
+    """返回资源类型的父级 id（一级类型 201–205 的父级是 2，三级 606 的父级是 203）。"""
+    row = conn.execute("SELECT parent_id FROM resource_type WHERE id = ?", (type_id,)).fetchone()
+    if row is None:
+        return None
+    value = row["parent_id"]
+    return None if value is None else int(value)
+
+
 def type_belongs_to_resources(conn: sqlite3.Connection, type_id: int) -> bool:
     """沿 parent_id 向上找，判断该类型是否挂在资源类型大类下。"""
     row = conn.execute(

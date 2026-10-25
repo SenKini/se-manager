@@ -69,6 +69,7 @@ function onSelectionChange(rows: { name: string }[]) {
 function draftOf(child: ArchiveChildInput): ChildItemDraft {
   return {
     title: child.title ?? child.name,
+    type_id: child.type_id ?? null,
     date: child.date ?? null,
     cover_path: child.cover_path ?? null,
     remark: child.remark ?? null,
@@ -94,6 +95,7 @@ function saveChild(draft: ChildItemDraft) {
       ...previous,
       name,
       title: draft.title,
+      type_id: draft.type_id,
       date: draft.date,
       cover_path: draft.cover_path,
       remark: draft.remark,
@@ -240,7 +242,8 @@ function save() {
       <ChildItemDialog
         v-model:visible="childVisible"
         :heading="'编辑二级条目 · ' + childName"
-        :type-id="typeId"
+        :parent-type-id="typeId"
+        :type-id="childData[childName]?.type_id ?? null"
         :draft="childDraft"
         @save="saveChild"
       />

@@ -91,6 +91,7 @@ export interface ResourceListParams {
 
 export interface ChildItemDraft {
   title: string
+  type_id: number | null
   date: string | null
   cover_path: string | null
   remark: string | null

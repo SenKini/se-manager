@@ -131,6 +131,33 @@ def test_create_child_under_parent(client: TestClient, tmp_path: Path) -> None:
     assert children["items"][0]["code"] == child["code"]
 
 
+def test_child_can_pick_third_level_type(client: TestClient, tmp_path: Path) -> None:
+    parent_dir = tmp_path / "动画父目录"
+    parent_dir.mkdir()
+    parent = _create(client, type_id=203, file_path=str(parent_dir), title="动画父资源")
+    child_path = parent_dir / "ep01.mkv"
+    child_path.write_bytes(b"x")
+
+    child = _create(
+        client,
+        type_id=606,
+        title="第一集",
+        parent_id=parent["id"],
+        file_path=str(child_path),
+    )
+    assert child["type_id"] == 606
+    assert child["type_label"] == "剧集"
+    assert str(child["code"]).startswith("episode_")
+
+    wrong = client.patch(f"/api/resources/{child['id']}", json={"type_id": COMIC})
+    assert wrong.status_code == 400
+    assert "上级类型" in wrong.json()["message"]
+
+    inherited = client.patch(f"/api/resources/{child['id']}", json={"type_id": 203})
+    assert inherited.status_code == 200
+    assert inherited.json()["type_id"] == 203
+
+
 def test_create_child_outside_parent_directory_rejected(client: TestClient, tmp_path: Path) -> None:
     parent_dir = tmp_path / "父目录"
     parent_dir.mkdir()
