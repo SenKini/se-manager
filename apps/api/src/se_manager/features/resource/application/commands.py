@@ -7,11 +7,11 @@ from collections.abc import Mapping
 from pathlib import Path
 from typing import Any, cast
 
-from se_manager.core.logfmt import block, change, display
 from se_manager.core.values import optional_text
 from se_manager.features.field.application import queries as field_queries
 from se_manager.features.field.domain.models import FieldValidationError, parse_value
 from se_manager.features.log.application.writer import write_log
+from se_manager.features.resource.application import logs as resource_logs
 from se_manager.features.resource.application import queries
 from se_manager.features.resource.application.codes import allocate_code
 from se_manager.features.resource.application.errors import ValidationError
@@ -20,19 +20,6 @@ from se_manager.features.resource.infrastructure import repository
 
 _TEXT_FIELDS = ("alias", "cover_path", "date", "remark")
 _INT_FIELDS = ("type_id", "author_id", "correction_id")
-
-# 变更日志用的字段中文名（R-047：记改前值 → 改后值）。
-_DIFF_LABELS: tuple[tuple[str, str], ...] = (
-    ("title", "标题"),
-    ("alias", "别名"),
-    ("type_id", "类型"),
-    ("author_id", "作者"),
-    ("correction_id", "修正情况"),
-    ("date", "日期"),
-    ("file_path", "文件路径"),
-    ("cover_path", "封面路径"),
-    ("remark", "备注"),
-)
 
 
 def create_resource(
@@ -50,6 +37,7 @@ def create_resource(
     remark: str | None = None,
     extras: list[Mapping[str, Any]] | None = None,
     parent_id: int | None = None,
+    log_source: str = "手动新增",
 ) -> dict[str, Any]:
     _ensure_type(conn, type_id)
     normalized_path = _normalize_path(file_path)
@@ -75,7 +63,7 @@ def create_resource(
     detail = queries.get_detail(conn, resource_id)
     write_log(
         conn,
-        content=block(f"资源新增：{detail['code']}", [f"标题：{detail['title']}"]),
+        content=resource_logs.created(detail, source=log_source, parent=parent),
     )
     return detail
 
@@ -90,11 +78,9 @@ def update_resource(
     if extras is not None:
         _replace_extras(conn, resource_id, data.get("type_id", before["type_id"]), extras)
     after = queries.get_detail(conn, resource_id)
-    parts = _describe_changes(before, after, data)
-    if extras is not None:
-        parts.extend(_describe_extra_changes(before["extras"], after["extras"]))
-    if parts:
-        write_log(conn, content=block(f"编辑资源 {after['code']}", parts))
+    content = resource_logs.updated(before, after, data, extras_changed=extras is not None)
+    if content:
+        write_log(conn, content=content)
     return after
 
 
@@ -117,35 +103,19 @@ def batch_update_resources(
         repository.update_resource(conn, resource_id, data)
         updated.append(resource_id)
     if updated:
-        labels = dict(_DIFF_LABELS)
         sample = queries.get_detail(conn, updated[0])
-        display_names = {
-            "type_id": "type_label",
-            "author_id": "author_name",
-            "correction_id": "correction_label",
-        }
-        parts = [f"条目：{len(updated)} 条"]
-        for name in data:
-            shown = sample.get(display_names.get(name, name))
-            parts.append(f"{labels.get(name, name)}：{display(shown)}")
-        if skipped:
-            parts.append(f"跳过：{len(skipped)} 条")
-        write_log(conn, content=block("批量填写资源", parts))
+        codes = [
+            str(row["code"])
+            for resource_id in updated
+            if (row := repository.get_resource(conn, resource_id)) is not None
+        ]
+        write_log(
+            conn,
+            content=resource_logs.batch(
+                sample, data, total=len(updated), codes=codes, skipped=len(skipped)
+            ),
+        )
     return {"updated": updated, "skipped": skipped}
-
-
-def _describe_changes(
-    before: Mapping[str, Any],
-    after: Mapping[str, Any],
-    changed: Mapping[str, Any],
-) -> list[str]:
-    parts: list[str] = []
-    for name, label in _DIFF_LABELS:
-        if name not in changed:
-            continue
-        if display(before.get(name)) != display(after.get(name)):
-            parts.append(change(label, before.get(name), after.get(name)))
-    return parts
 
 
 def _collect_changes(conn: sqlite3.Connection, changes: Mapping[str, object]) -> dict[str, Any]:
@@ -187,21 +157,6 @@ def _replace_extras(
         except FieldValidationError as exc:
             raise ValidationError(str(exc)) from exc
     repository.replace_extras(conn, resource_id, values)
-
-
-def _describe_extra_changes(before: list[dict[str, Any]], after: list[dict[str, Any]]) -> list[str]:
-    old = {int(item["field_id"]): item for item in before}
-    new = {int(item["field_id"]): item for item in after}
-    parts: list[str] = []
-    for field_id in sorted(old.keys() | new.keys()):
-        previous = old.get(field_id)
-        current = new.get(field_id)
-        label = (current or previous or {})["field_label"]
-        old_value = previous["value"] if previous else None
-        new_value = current["value"] if current else None
-        if display(old_value) != display(new_value):
-            parts.append(change(f"扩展字段 {label}", old_value, new_value))
-    return parts
 
 
 def _resolve_parent(

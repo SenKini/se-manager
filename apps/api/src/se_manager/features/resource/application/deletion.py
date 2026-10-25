@@ -7,7 +7,7 @@ import sqlite3
 from pathlib import Path
 from typing import Any
 
-from se_manager.core.logfmt import block
+from se_manager.core.logfmt import block, note
 from se_manager.core.values import optional_text
 from se_manager.features.config.application import queries as config_queries
 from se_manager.features.config.domain.models import DIR_TYPE_RESOURCE
@@ -49,13 +49,12 @@ def delete_resources(
         repository.delete_resources(conn, [resource_id])
         deleted.append(resource_id)
         cascaded.extend(child_ids)
-        details: list[str] = []
-        if child_ids:
-            details.append(f"二级：{len(child_ids)} 条")
-        if delete_files:
-            removed = len(files_deleted) - files_before
-            missed = len(files_skipped) - skipped_before
-            details.append(f"文件：已删除 {removed} 个，跳过 {missed} 个")
+        details = _detail_rows(
+            children,
+            delete_files=delete_files,
+            removed=files_deleted[files_before:],
+            missed=files_skipped[skipped_before:],
+        )
         write_log(conn, content=block(f"删除资源：{row['code']} {row['title']}", details))
     return {
         "deleted": deleted,
@@ -64,6 +63,24 @@ def delete_resources(
         "files_deleted": files_deleted,
         "files_skipped": files_skipped,
     }
+
+
+def _detail_rows(
+    children: list[Any],
+    *,
+    delete_files: bool,
+    removed: list[str],
+    missed: list[dict[str, Any]],
+) -> list[str]:
+    details: list[str] = []
+    if children:
+        codes = "、".join(str(child["code"]) for child in children)
+        details.append(note("二级资源", f"{len(children)} 条"))
+        details.append(note("二级编号", codes))
+    if delete_files:
+        details.extend(note("已删除文件", path) for path in removed)
+        details.extend(note("跳过文件", f"{item['path']}（{item['reason']}）") for item in missed)
+    return details
 
 
 def _data_dir(conn: sqlite3.Connection) -> Path | None:

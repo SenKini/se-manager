@@ -10,17 +10,15 @@ from pathlib import Path
 from typing import Any
 
 from se_manager.core.db import Database
-from se_manager.core.logfmt import block
+from se_manager.core.logfmt import block, note
 from se_manager.core.values import optional_text
-from se_manager.features.archive.application import context, labels, replacement
+from se_manager.features.archive.application import context, labels, replacement, writer
 from se_manager.features.archive.application.errors import ArchiveInvalidError
 from se_manager.features.archive.domain import models
 from se_manager.features.archive.infrastructure import files, repository
 from se_manager.features.config.domain.models import DIR_TYPE_ARCHIVE, DIR_TYPE_RESOURCE
 from se_manager.features.download.domain.models import STATUS_ARCHIVED, STATUS_DOWNLOADED
 from se_manager.features.log.application.writer import write_log
-from se_manager.features.resource.application.codes import allocate_code
-from se_manager.features.resource.application.commands import create_resource
 from se_manager.features.resource.application.errors import ValidationError
 
 _ARCHIVE_ERRORS = (
@@ -60,11 +58,12 @@ def execute_batch(
         write_log(
             conn,
             content=block(
-                f"归档完成（{labels.source_label(normalized_source)} · {labels.mode_label(normalized_mode)}）",
+                f"归档完成：{labels.source_label(normalized_source)}",
                 [
-                    f"成功：{len(succeeded)} 条",
-                    f"失败：{len(failed)} 条",
-                    f"覆盖删除：{replaced} 条",
+                    note("模式", labels.mode_label(normalized_mode)),
+                    note("成功", f"{len(succeeded)} 条"),
+                    note("失败", f"{len(failed)} 条"),
+                    note("覆盖删除", f"{replaced} 条"),
                 ],
             ),
         )
@@ -122,22 +121,35 @@ def _archive_download(
     source = models.normalize_path(raw_path)
     if not source.exists():
         raise models.ArchiveValidationError(f"源路径不存在: {source}")
-    detail = _archive_one(
+    detail = writer.archive_one(
         conn,
         source,
-        title=models.require_title(item.title, source),
-        type_id=item.type_id or labels.optional_int(record.get("type_id")),
-        author_id=item.author_id,
-        correction_id=item.correction_id,
-        date=item.date or optional_text(record.get("date"), strip=True),
-        remark=item.remark,
-        cover_path=item.cover_path,
-        extras=item.extras,
-        children=(),
-        data_dir=data_dir,
+        writer.Prepared(
+            title=models.require_title(item.title, source),
+            type_id=item.type_id or labels.optional_int(record.get("type_id")),
+            author_id=item.author_id,
+            correction_id=item.correction_id,
+            date=item.date or optional_text(record.get("date"), strip=True),
+            remark=item.remark,
+            cover_path=item.cover_path,
+            extras=item.extras,
+        ),
+        data_dir,
+        labels.source_log_label(models.SOURCE_DOWNLOAD),
     )
     repository.update_download_status(conn, int(record["id"]), STATUS_ARCHIVED)
-    write_log(conn, content=f"归档下载记录：{record['url']} → {detail['code']}")
+    write_log(
+        conn,
+        content=block(
+            f"下载记录已归档：{record['url']}",
+            [
+                note("资源", f"{detail['code']} {detail['title']}"),
+                note("作者", record.get("author")),
+                note("状态", "待归档 → 已归档"),
+                note("已下载路径", record.get("path")),
+            ],
+        ),
+    )
     return {**detail, "download_id": int(record["id"]), "url": str(record["url"])}
 
 
@@ -154,118 +166,23 @@ def _archive_scan(
         raise ArchiveInvalidError(f"扫描来源必须位于归档主目录内: {source}")
     if not source.exists():
         raise models.ArchiveValidationError(f"源路径不存在: {source}")
-    detail = _archive_one(
+    return writer.archive_one(
         conn,
         source,
-        title=models.require_title(item.title, source),
-        type_id=item.type_id,
-        author_id=item.author_id,
-        correction_id=item.correction_id,
-        date=item.date,
-        remark=item.remark,
-        cover_path=item.cover_path,
-        extras=item.extras,
-        children=item.children,
-        data_dir=data_dir,
+        writer.Prepared(
+            title=models.require_title(item.title, source),
+            type_id=item.type_id,
+            author_id=item.author_id,
+            correction_id=item.correction_id,
+            date=item.date,
+            remark=item.remark,
+            cover_path=item.cover_path,
+            extras=item.extras,
+            children=item.children,
+        ),
+        data_dir,
+        labels.source_log_label(models.SOURCE_SCAN),
     )
-    write_log(conn, content=f"归档扫描条目：{source.name} → {detail['code']}")
-    return detail
-
-
-def _archive_one(
-    conn: sqlite3.Connection,
-    source: Path,
-    *,
-    title: str,
-    type_id: int | None,
-    author_id: int | None,
-    correction_id: int | None,
-    date: str | None,
-    remark: str | None,
-    cover_path: str | None,
-    extras: tuple[Mapping[str, Any], ...],
-    children: tuple[models.ArchiveChildInput, ...],
-    data_dir: Path,
-) -> dict[str, Any]:
-    code = allocate_code(conn, type_id)
-    moved = files.move_into(source, data_dir, code)
-    try:
-        parent = create_resource(
-            conn,
-            code=code,
-            title=title,
-            type_id=type_id,
-            author_id=author_id,
-            correction_id=correction_id,
-            date=date,
-            cover_path=cover_path,
-            file_path=str(moved),
-            remark=remark,
-            extras=list(extras) if extras else None,
-        )
-        child_records = _create_children(
-            conn,
-            moved,
-            int(parent["id"]),
-            type_id=type_id,
-            author_id=author_id,
-            date=date,
-            children=children,
-        )
-    except BaseException:
-        files.move_back(moved, source)
-        raise
-    return {
-        "resource_id": int(parent["id"]),
-        "code": str(parent["code"]),
-        "title": str(parent["title"]),
-        "file_path": str(moved),
-        "children": child_records,
-    }
-
-
-def _create_children(
-    conn: sqlite3.Connection,
-    moved: Path,
-    parent_id: int,
-    *,
-    type_id: int | None,
-    author_id: int | None,
-    date: str | None,
-    children: tuple[models.ArchiveChildInput, ...],
-) -> list[dict[str, Any]]:
-    if not children:
-        return []
-    if not moved.is_dir():
-        raise ArchiveInvalidError("单文件一级资源不能包含二级条目")
-    records: list[dict[str, Any]] = []
-    for child in children:
-        child_path = moved / child.name
-        if not child_path.exists():
-            raise models.ArchiveValidationError(f"二级条目不存在: {child.name}")
-        child_type = child.type_id or type_id
-        child_code = allocate_code(conn, child_type)
-        detail = create_resource(
-            conn,
-            code=child_code,
-            title=models.require_title(child.title, child_path),
-            type_id=child_type,
-            author_id=author_id if child.author_id is None else child.author_id,
-            date=child.date or date,
-            cover_path=child.cover_path,
-            file_path=str(child_path),
-            remark=child.remark,
-            extras=list(child.extras) if child.extras else None,
-            parent_id=parent_id,
-        )
-        records.append(
-            {
-                "resource_id": int(detail["id"]),
-                "code": str(detail["code"]),
-                "title": str(detail["title"]),
-            }
-        )
-    return records
 
 
 def _report_failure(
@@ -278,4 +195,14 @@ def _report_failure(
 ) -> None:
     failed.append({"index": index, "title": labels.label(item), "reason": reason})
     with database.transaction() as conn:
-        write_log(conn, type="WARN", content=f"归档失败：{labels.label(item)}；原因：{reason}")
+        write_log(
+            conn,
+            type="WARN",
+            content=block(
+                f"归档失败：{labels.label(item)}",
+                [
+                    note("来源", labels.source_log_label(source)),
+                    note("原因", reason),
+                ],
+            ),
+        )

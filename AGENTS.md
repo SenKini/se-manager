@@ -65,7 +65,7 @@ pytest（`filterwarnings=error`）、前端 typecheck、ESLint、Prettier、Vite
 - 二级资源只挂在父资源目录内（`parent_id`，`level=1`），不占资源列表行；父级删除用 `POST /api/resources/delete`，级联删除二级与扩展值，并删除数据目录（402 主目录）内的文件/目录，返回 `files_deleted` / `files_skipped`（目录外、不存在、失败都跳过并给原因）；导入覆盖删库时传 `delete_files=False`（二级改名同步磁盘文件的入口尚未定义，见 open-questions Q-2）；
 - 下载记录状态只能由操作单向 101 待下载 → 102 待归档（103 已归档由归档流程写），创建/编辑接口不接受 `download_status_id`（422）；转 102 必须绝对路径且磁盘存在；批量推进（`POST /api/downloads/promote`）是整批语义——任一条不合规就整批不改并逐条返回 `rejected`；删记录不删磁盘文件；
 - 归档执行 `POST /api/archive/execute` 的 `mode`：`incremental` 追加、`replace` 先删除所选作者名下全部一级资源再写入（每条都必须有作者）；归档条目可预填资源字段（`cover_path`、`correction_id`、`extras` 等），编号仍由系统分配；前端在执行前必须弹二次确认（`features/archive/confirm.ts` 的 `confirmArchive`）；
-- 主动备份走 `POST /api/backups` / `GET /api/backups`（`VACUUM INTO`，优先 404 备份主目录，否则数据库同目录 `backups/`，不自动清理）；日志文案统一用 `core/logfmt.py` 的 `block`（标题 + 明细行）与 `change`（`标签：旧 → 新`）；
+- 主动备份走 `POST /api/backups` / `GET /api/backups`（`VACUUM INTO`，优先 404 备份主目录，否则数据库同目录 `backups/`，不自动清理）；日志文案统一用 `core/logfmt.py`：首行「动作：对象」（如 `新增资源：COMIC_000001 标题`），明细行「字段：值」，变更行「字段：旧 → 新」，label 带 key 用 `ref()` 渲染成「标签（key）」，空值经 `display()` 输出「无」；不要写嵌套括号解释或直接输出英文 key；
 - 导入导出统一走 `features/impexp`：导出 xlsx（`GET /api/impexp/export?kind=resource|download|author`，按当前筛选）、模板（`GET /api/impexp/template?kind=`）、预检与导入（`POST /api/impexp/preflight` / `POST /api/impexp/import`，base64 xlsx、整批单事务、预检有错不写）；覆盖模式会先把数据库 VACUUM INTO 到 404 备份目录；扩展列的表头是「扩展:字段名」，列识别按表头名而非列序；
 - 资源/作者的批量填写走 `POST /api/resources/batch` 与 `POST /api/authors/batch`（只改传入字段、逐条跳过不存在项、写一条汇总日志），前端用各自 feature 的 `*BatchDialog` 独立弹窗；归档批量填写用 `ArchiveBatchDialog` 只改待提交清单、不发请求；
 - 资源编号前缀取类型 `resource_type.key` 原样（不转大小写）：606 的 key 是 `episode`，子资源编号就是 `episode_000001`；没有 key 时前缀用 `OTHER`；

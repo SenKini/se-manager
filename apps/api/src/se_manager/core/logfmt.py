@@ -15,6 +15,21 @@ def display(value: object) -> str:
     return str(value)
 
 
+def ref(label: object, key: object = None) -> str:
+    """对象引用统一写成「标签（key）」；没有 key 时只写标签。
+
+    日志里凡出现扩展字段、字典项、资源类型，都要带上 key，方便和代码/导入模板对应。
+    """
+    shown = display(label)
+    raw_key = None if key is None else str(key).strip()
+    return f"{shown}（{raw_key}）" if raw_key else shown
+
+
+def note(label: str, value: object) -> str:
+    """一行普通信息：「标签：值」。"""
+    return f"{label}：{display(value)}"
+
+
 def change(label: str, old: object, new: object) -> str:
     """一行字段变更：「标题：旧 → 新」。"""
     return f"{label}：{display(old)}{ARROW}{display(new)}"

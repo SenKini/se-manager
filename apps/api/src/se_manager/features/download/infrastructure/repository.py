@@ -21,7 +21,9 @@ SELECT d.id,
        d.remark,
        d.path,
        s.label AS status_label,
-       t.label AS type_label
+       s.key AS status_key,
+       t.label AS type_label,
+       t.key AS type_key
 FROM download_record AS d
 LEFT JOIN resource_type AS s ON s.id = d.download_status_id
 LEFT JOIN resource_type AS t ON t.id = d.type_id

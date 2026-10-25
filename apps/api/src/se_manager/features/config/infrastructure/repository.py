@@ -8,7 +8,8 @@ from typing import Any, cast
 
 _CONFIG_SQL = """
     SELECT c.*,
-           t.label AS type_label
+           t.label AS type_label,
+           t.key   AS type_key
       FROM config c
       LEFT JOIN resource_type t ON t.id = c.type_id
 """

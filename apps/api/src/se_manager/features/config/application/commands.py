@@ -7,7 +7,7 @@ from collections.abc import Iterable
 from pathlib import Path
 from typing import Any
 
-from se_manager.core.logfmt import block, change, display
+from se_manager.core.logfmt import block, change, display, note, ref
 from se_manager.features.config.application import queries
 from se_manager.features.config.application.errors import (
     ConfigPathMissingError,
@@ -40,9 +40,9 @@ def create_config(
     )
     if is_main:
         repository.set_main(conn, config_id, type_id)
-    rows = [f"类型：{label}"]
+    rows = [note("目录类型", label)]
     if is_main:
-        rows.append("主目录：是")
+        rows.append(note("主目录", "是"))
     write_log(conn, content=block(f"新增目录配置：{normalized}", rows))
     return queries.get_detail(conn, config_id)
 
@@ -79,13 +79,13 @@ def update_config(
         change(label_text, before.get(field), after.get(field))
         for field, label_text in (
             ("path", "路径"),
-            ("type_label", "目录类型"),
+            ("type_id", "目录类型"),
             ("is_main", "主目录"),
         )
         if display(before.get(field)) != display(after.get(field))
     ]
     if parts:
-        write_log(conn, content=block(f"编辑目录配置 {after['path']}", parts))
+        write_log(conn, content=block(f"编辑目录配置：{after['path']}", parts))
     return after
 
 
@@ -95,7 +95,13 @@ def set_main(conn: sqlite3.Connection, config_id: int) -> dict[str, Any]:
     if type_id is None:
         raise ConfigValidationError("目录配置缺少目录类型，不能设为主目录")
     repository.set_main(conn, config_id, int(type_id))
-    write_log(conn, content=block(f"设为主目录：{row['path']}", [f"目录类型：{row['type_label']}"]))
+    write_log(
+        conn,
+        content=block(
+            f"设为主目录：{row['path']}",
+            [note("目录类型", ref(row["type_label"], row["type_key"]))],
+        ),
+    )
     return queries.get_detail(conn, config_id)
 
 
@@ -159,8 +165,8 @@ def _require_directory(value: object) -> str:
 
 def _validate_type(conn: sqlite3.Connection, type_id: int) -> str:
     row = conn.execute(
-        "SELECT parent_id, label FROM resource_type WHERE id = ?", (type_id,)
+        "SELECT parent_id, key, label FROM resource_type WHERE id = ?", (type_id,)
     ).fetchone()
     if row is None or row["parent_id"] != models.CONFIG_TYPE_ROOT_ID:
         raise ConfigValidationError(f"目录类型必须是目录类型大类下的一级项: {type_id}")
-    return str(row["label"])
+    return ref(row["label"], row["key"])

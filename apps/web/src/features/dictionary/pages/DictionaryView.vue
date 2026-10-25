@@ -168,30 +168,30 @@ onMounted(() => {
         <div class="panel-body">
           <el-table :data="rows" height="100%" row-key="id" @selection-change="onPicked">
             <el-table-column type="selection" width="40" />
-            <el-table-column label="key" width="104">
+            <el-table-column label="key" width="118" class-name="mono-cell">
               <template #default="{ row }"
                 ><span class="mono">{{ row.key || '—' }}</span></template
               >
             </el-table-column>
-            <el-table-column label="value" width="104">
+            <el-table-column label="value" width="122" class-name="mono-cell">
               <template #default="{ row }"
                 ><span class="mono">{{ row.value || '—' }}</span></template
               >
             </el-table-column>
-            <el-table-column label="标签" min-width="120">
+            <el-table-column label="标签" min-width="96">
               <template #default="{ row }">{{ row.label }}</template>
             </el-table-column>
-            <el-table-column label="属性" width="72">
+            <el-table-column label="属性" width="56">
               <template #default="{ row }">
                 <el-tag size="small" effect="plain" :type="row.builtin ? 'info' : 'warning'">
                   {{ attribute(row) }}
                 </el-tag>
               </template>
             </el-table-column>
-            <el-table-column label="子项" width="52">
+            <el-table-column label="子项" width="48">
               <template #default="{ row }">{{ row.children.length }}</template>
             </el-table-column>
-            <el-table-column label="操作" width="192" align="right">
+            <el-table-column label="操作" width="200" align="right" class-name="ops-cell">
               <template #default="{ row }">
                 <el-button link type="primary" @click="openEdit(row)">改标签</el-button>
                 <el-button v-if="row.depth < 3" link type="primary" @click="openCreateChild(row)">
@@ -223,6 +223,26 @@ onMounted(() => {
 </template>
 
 <style scoped>
+/* key / value 是定长标识（如 pending_download），单行省略，避免折行把整行文字挤得上下错位。
+   不能用 display: block 改 .mono，否则树形展开箭头会与文字分到两行。 */
+:deep(.mono-cell .cell) {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* 操作列按钮排成一行，避免「新增二级」把「删除」挤到第二行。 */
+:deep(.ops-cell .cell) {
+  display: flex;
+  justify-content: flex-end;
+  gap: 12px;
+  white-space: nowrap;
+}
+
+:deep(.ops-cell .el-button + .el-button) {
+  margin-left: 0;
+}
+
 .skip {
   font-size: 11.5px;
   line-height: 1.7;

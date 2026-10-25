@@ -3,10 +3,10 @@
 from __future__ import annotations
 
 import sqlite3
-from collections.abc import Iterable, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from typing import Any
 
-from se_manager.core.logfmt import block, change, display
+from se_manager.core.logfmt import block, change, display, note, ref
 from se_manager.features.author.application import queries
 from se_manager.features.author.application.errors import AuthorValidationError
 from se_manager.features.author.domain import models
@@ -34,7 +34,7 @@ def create_author(
 ) -> dict[str, Any]:
     normalized_name = models.normalize_name(name)
     normalized_types = models.normalize_type_ids(type_ids or [])
-    labels = _type_labels(conn, normalized_types)
+    labels = _type_refs(conn, normalized_types)
     author_id = repository.insert_author(
         conn,
         {
@@ -46,7 +46,18 @@ def create_author(
     )
     repository.replace_types(conn, author_id, normalized_types)
     types_text = "、".join(labels) if labels else "未设类型"
-    write_log(conn, content=block(f"新增作者：{normalized_name}", [f"类型：{types_text}"]))
+    write_log(
+        conn,
+        content=block(
+            f"新增作者：{normalized_name}",
+            [
+                note("作者类型", types_text),
+                note("收藏状态", _favorite_ref(conn, favorite_status_id)),
+                note("截至日期", deadline),
+                note("备注", remark),
+            ],
+        ),
+    )
     return queries.get_detail(conn, author_id)
 
 
@@ -82,7 +93,7 @@ def update_author(
     after = queries.get_detail(conn, author_id)
     parts = _diff_parts(before, after, data, normalized_types)
     if parts:
-        write_log(conn, content=block(f"编辑作者 {after['name']}", parts))
+        write_log(conn, content=block(f"编辑作者：{after['name']}", parts))
     return after
 
 
@@ -96,7 +107,7 @@ def _batch_fields(
     labels: dict[str, object] = {}
     if favorite_status_id is not UNSET:
         data["favorite_status_id"] = models.normalize_favorite_status(favorite_status_id)
-        labels["收藏状态"] = _favorite_label(conn, data["favorite_status_id"])
+        labels["收藏状态"] = _favorite_ref(conn, data["favorite_status_id"])
     if deadline is not UNSET:
         data["deadline"] = models.normalize_deadline(deadline)
         labels["截至日期"] = data["deadline"]
@@ -105,7 +116,7 @@ def _batch_fields(
     if type_ids is not UNSET:
         raw = type_ids if isinstance(type_ids, Iterable) else []
         normalized_types = models.normalize_type_ids(raw)
-        type_text = "、".join(_type_labels(conn, normalized_types)) or "无"
+        type_text = "、".join(_type_refs(conn, normalized_types)) or "无"
     return data, labels, normalized_types, type_text
 
 
@@ -144,7 +155,7 @@ def batch_update_authors(
             parts.append(f"作者类型：{type_text}")
         if skipped:
             parts.append(f"跳过：{len(skipped)} 位")
-        write_log(conn, content=block("批量填写作者", parts))
+        write_log(conn, content=block(f"批量填写作者：{len(updated)} 条", parts))
     return {"updated": updated, "skipped": skipped}
 
 
@@ -168,19 +179,51 @@ def delete_authors(conn: sqlite3.Connection, ids: Iterable[int]) -> dict[str, An
         root_total += counts["root_resources"]
         child_total += counts["child_resources"]
     if deleted:
-        content = (
-            f"删除作者：{'、'.join(labels)}"
-            f"（连带一级资源 {root_total} 条、二级资源 {child_total} 条）"
-        )
+        rows = [
+            note("一级资源", f"{root_total} 条"),
+            note("二级资源", f"{child_total} 条"),
+        ]
         if skipped:
-            content += f"（跳过 {len(skipped)} 项）"
-        write_log(conn, content=content)
+            rows.append(note("跳过", f"{len(skipped)} 项"))
+            rows.extend(
+                f"跳过：{item['name'] or item['id']}（{item['reason']}）" for item in skipped
+            )
+        write_log(conn, content=block(f"删除作者：{'、'.join(labels)}", rows))
     return {
         "deleted": deleted,
         "skipped": skipped,
         "root_resources": root_total,
         "child_resources": child_total,
     }
+
+
+def _shown(detail: dict[str, Any], name: str) -> object:
+    if name == "favorite_status_id":
+        return ref(detail.get("favorite_status_label"), detail.get("favorite_status_key"))
+    return detail.get(name)
+
+
+def _type_refs_of(types: Iterable[Mapping[str, Any]] | None) -> list[str]:
+    return [
+        ref(item.get("label"), item.get("key")) for item in types or () if isinstance(item, dict)
+    ]
+
+
+def _type_refs(conn: sqlite3.Connection, type_ids: Sequence[int]) -> list[str]:
+    refs: list[str] = []
+    for type_id in type_ids:
+        row = repository.resource_type_row(conn, type_id)
+        if row is None or row["parent_id"] != RESOURCE_TYPE_PARENT_ID:
+            raise AuthorValidationError(f"作者类型必须是资源类型下的一级项: {type_id}")
+        refs.append(ref(row["label"], row["key"]))
+    return refs
+
+
+def _favorite_ref(conn: sqlite3.Connection, status_id: int | None) -> str | None:
+    if status_id is None:
+        return None
+    row = repository.resource_type_row(conn, status_id)
+    return None if row is None else ref(row["label"], row["key"])
 
 
 def _type_labels(conn: sqlite3.Connection, type_ids: Sequence[int]) -> list[str]:
@@ -213,13 +256,13 @@ def _diff_parts(
         "remark": "备注",
     }
     parts = [
-        change(label_text, before.get(field), after.get(field))
+        change(label_text, _shown(before, field), _shown(after, field))
         for field, label_text in labels.items()
-        if field in data and display(before.get(field)) != display(after.get(field))
+        if field in data and display(_shown(before, field)) != display(_shown(after, field))
     ]
     if type_ids is not None:
-        before_types = "、".join(str(item["label"]) for item in before.get("types", [])) or "无"
-        after_types = "、".join(str(item["label"]) for item in after.get("types", [])) or "无"
+        before_types = "、".join(_type_refs_of(before.get("types"))) or "无"
+        after_types = "、".join(_type_refs_of(after.get("types"))) or "无"
         if before_types != after_types:
             parts.append(change("作者类型", before_types, after_types))
     return parts

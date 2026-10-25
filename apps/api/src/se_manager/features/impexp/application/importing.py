@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import Any, cast
 
 from se_manager.core.db import Database
+from se_manager.core.logfmt import block, note
 from se_manager.features.author.application import commands as author_commands
 from se_manager.features.download.application import commands as download_commands
 from se_manager.features.download.application import queries as download_queries
@@ -43,10 +44,14 @@ def execute(
         result = _WRITERS[kind](conn, parsed)
         write_log(
             conn,
-            content=(
-                f"导入{models.KIND_LABELS[kind]}（{models.MODE_LABELS[mode]}）："
-                f"新增 {result['created']} 条，更新 {result['updated']} 条，"
-                f"删除 {result['deleted']} 条"
+            content=block(
+                f"导入{models.KIND_LABELS[kind]}：{models.MODE_LABELS[mode]}",
+                [
+                    note("新增", f"{result['created']} 条"),
+                    note("更新", f"{result['updated']} 条"),
+                    note("删除", f"{result['deleted']} 条"),
+                    *([note("备份文件", backup)] if backup else []),
+                ],
             ),
         )
     return {**parsed.report(), **result, "backup": backup}

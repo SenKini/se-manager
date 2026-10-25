@@ -111,7 +111,7 @@ def test_builtin_item_can_only_change_label(client: TestClient) -> None:
     assert options[0]["label"] == "漫画（改）"
 
     logs = client.get("/api/logs").json()
-    assert any("修改字典项" in item["summary"] for item in logs["items"])
+    assert any("编辑字典项" in item["summary"] for item in logs["items"])
 
 
 def test_batch_delete_skips_referenced_and_builtin(client: TestClient) -> None:

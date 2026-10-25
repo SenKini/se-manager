@@ -42,11 +42,11 @@ def test_create_and_update_append_logs(client: TestClient) -> None:
     latest, first = body["items"]
     assert latest["type"] == "INFO"
     # 列表摘要只取首行（多行日志的标题），完整字段在详情里。
-    assert latest["summary"] == "编辑资源 COMIC_000001"
-    assert first["summary"] == "资源新增：COMIC_000001"
+    assert latest["summary"] == "编辑资源：COMIC_000001 改名"
+    assert first["summary"] == "新增资源：COMIC_000001 测试资源"
 
     detail = client.get(f"/api/logs/{latest['id']}").json()
-    assert detail["content"].splitlines()[0] == "编辑资源 COMIC_000001"
+    assert detail["content"].splitlines()[0] == "编辑资源：COMIC_000001 改名"
     assert "标题：测试资源 → 改名" in detail["content"]
 
 
@@ -55,7 +55,7 @@ def test_filter_by_level_and_keyword(client: TestClient) -> None:
 
     info = client.get("/api/logs", params={"level": "INFO"}).json()
     errors = client.get("/api/logs", params={"level": "ERROR"}).json()
-    keyword = client.get("/api/logs", params={"keyword": "资源新增"}).json()
+    keyword = client.get("/api/logs", params={"keyword": "新增资源"}).json()
 
     assert info["total"] == 1
     assert errors["total"] == 0
@@ -88,7 +88,7 @@ def test_export_logs_as_xlsx_and_reject_mutation(client: TestClient) -> None:
     workbook = load_workbook(BytesIO(response.content), read_only=True)
     rows = list(workbook["操作日志"].iter_rows(values_only=True))
     assert rows[0] == ("时间", "级别", "内容")
-    assert any("资源新增" in str(row[2]) for row in rows[1:])
+    assert any("新增资源" in str(row[2]) for row in rows[1:])
 
     assert client.delete("/api/logs/1").status_code == 405
     assert client.put("/api/logs/1", json={}).status_code == 405

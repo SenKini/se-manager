@@ -6,7 +6,7 @@ import sqlite3
 from collections.abc import Iterable
 from typing import Any
 
-from se_manager.core.logfmt import block, change, display
+from se_manager.core.logfmt import block, change, display, note, ref
 from se_manager.features.field.application.errors import (
     FieldKeyConflictError,
     FieldNotFoundError,
@@ -20,6 +20,9 @@ from se_manager.features.log.application.writer import write_log
 _DIFF_LABELS = (("label", "标签"), ("key", "key"), ("type", "类型"), ("sort_order", "排序"))
 
 ROOT_RESOURCE_TYPE_ID = 2
+
+# 字段值类型的中文名：日志里写成「文本（text）」，与接口下发的值对应。
+TYPE_LABELS = {"text": "文本", "date": "日期", "number": "数字"}
 
 
 def create_field(
@@ -46,8 +49,11 @@ def create_field(
     write_log(
         conn,
         content=block(
-            f"新增扩展字段：{normalized['label']}",
-            [f"类型：{type_id}", f"字段类型：{normalized['type']}"],
+            f"新增扩展字段：{ref(normalized['label'], normalized['key'])}",
+            [
+                note("所属类型", _type_ref(conn, type_id)),
+                note("字段类型", _type_name(normalized["type"])),
+            ],
         ),
     )
     return _detail(conn, field_id)
@@ -63,6 +69,57 @@ def update_field(
     sort_order: object = None,
 ) -> dict[str, Any]:
     before = _require(conn, field_id)
+    data = _collect_updates(
+        conn, field_id, before, key=key, label=label, type=type, sort_order=sort_order
+    )
+    if not data:
+        return dict(before)
+    if data.get("key") is not None and repository.find_key(
+        conn, int(before["type_id"]), str(data["key"]), exclude_id=field_id
+    ):
+        raise FieldKeyConflictError(f"该资源类型下 key 已存在: {data['key']}")
+    repository.update_field(conn, field_id, data)
+    after = _detail(conn, field_id)
+    parts = _change_parts(before, after, data)
+    if parts:
+        header = ref(after["label"], after["key"])
+        write_log(conn, content=block(f"编辑扩展字段：{header}", parts))
+    return after
+
+
+def delete_fields(conn: sqlite3.Connection, ids: Iterable[int]) -> dict[str, Any]:
+    wanted = list(dict.fromkeys(ids))
+    if not wanted:
+        raise FieldValidationFailed("请选择要删除的字段")
+    labels: list[str] = []
+    values = 0
+    for field_id in wanted:
+        row = repository.get_field(conn, field_id)
+        if row is None:
+            raise FieldNotFoundError(f"扩展字段不存在: {field_id}")
+        labels.append(ref(row["label"] or row["key"], row["key"]))
+        values += repository.extra_value_count(conn, field_id)
+    repository.delete_fields(conn, wanted)
+    write_log(
+        conn,
+        content=block(
+            f"删除扩展字段：{'、'.join(labels)}",
+            [note("扩展值", f"{values} 条一并删除")],
+        ),
+    )
+    return {"deleted": wanted}
+
+
+def _collect_updates(
+    conn: sqlite3.Connection,
+    field_id: int,
+    before: sqlite3.Row,
+    *,
+    key: object,
+    label: object,
+    type: object,
+    sort_order: object,
+) -> dict[str, Any]:
     data: dict[str, Any] = {}
     if key is not None:
         data["key"] = models.normalize_key(key)
@@ -75,37 +132,29 @@ def update_field(
         if new_type != before["type"]:
             _ensure_values_parse(conn, field_id, new_type)
         data["type"] = new_type
-    if not data:
-        return dict(before)
-    if data.get("key") is not None and repository.find_key(
-        conn, int(before["type_id"]), str(data["key"]), exclude_id=field_id
-    ):
-        raise FieldKeyConflictError(f"该资源类型下 key 已存在: {data['key']}")
-    repository.update_field(conn, field_id, data)
-    after = _detail(conn, field_id)
-    parts = [
-        change(label_text, before[field], after[field])
-        for field, label_text in _DIFF_LABELS
-        if field in data and display(before[field]) != display(after[field])
-    ]
-    if parts:
-        write_log(conn, content=block(f"修改扩展字段 {after['label']}", parts))
-    return after
+    return data
 
 
-def delete_fields(conn: sqlite3.Connection, ids: Iterable[int]) -> dict[str, Any]:
-    wanted = list(dict.fromkeys(ids))
-    if not wanted:
-        raise FieldValidationFailed("请选择要删除的字段")
-    labels: list[str] = []
-    for field_id in wanted:
-        row = repository.get_field(conn, field_id)
-        if row is None:
-            raise FieldNotFoundError(f"扩展字段不存在: {field_id}")
-        labels.append(str(row["label"] or row["key"]))
-    repository.delete_fields(conn, wanted)
-    write_log(conn, content=block(f"删除扩展字段：{'、'.join(labels)}", ["扩展值：一并删除"]))
-    return {"deleted": wanted}
+def _change_parts(before: sqlite3.Row, after: dict[str, Any], data: dict[str, Any]) -> list[str]:
+    parts: list[str] = []
+    for field, label_text in _DIFF_LABELS:
+        if field not in data or display(before[field]) == display(after[field]):
+            continue
+        if field == "type":
+            parts.append(change(label_text, _type_name(before[field]), _type_name(after[field])))
+        else:
+            parts.append(change(label_text, before[field], after[field]))
+    return parts
+
+
+def _type_ref(conn: sqlite3.Connection, type_id: int) -> str:
+    row = repository.get_type(conn, type_id)
+    return ref(None if row is None else row["label"], None if row is None else row["key"])
+
+
+def _type_name(value: object) -> str:
+    text = str(value)
+    return ref(TYPE_LABELS.get(text, text), text)
 
 
 def _ensure_attachable(conn: sqlite3.Connection, type_id: int) -> None:

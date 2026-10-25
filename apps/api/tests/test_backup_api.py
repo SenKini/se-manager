@@ -46,4 +46,4 @@ def test_backup_writes_log(client: TestClient) -> None:
     client.post("/api/backups")
 
     logs = client.get("/api/logs").json()["items"]
-    assert any(item["summary"] == "备份数据库" for item in logs)
+    assert any(item["summary"].startswith("备份数据库：") for item in logs)

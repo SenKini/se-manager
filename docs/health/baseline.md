@@ -1,4 +1,4 @@
-# 体量基线（2026-10-25，维护轮 2 之后）
+# 体量基线（2026-10-25，日志格式轮之后）
 
 用 scripts/degradation_report.py 生成的快照，用于看趋势，不作为硬门禁。
 硬门禁是 scripts/check_size.py（单文件 ≤300 行、单函数 ≤50 行，扫 apps/api/src 与 scripts）和 ESLint 的
@@ -8,12 +8,12 @@ max-lines / max-lines-per-function（前端）。
 
 | 范围 | 文件数 | SLOC | 单文件 p50 | p90 | max | 最大函数 | 重复率 |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| apps | 207 | 11743 | 40 | 139 | 264（apps/api/tests/test_archive_execute.py） | 50（apps/api/src/se_manager/features/archive/application/commands.py 的 _archive_one） | 4.7% |
+| apps | 212 | 12136 | 40 | 148 | 264（apps/api/tests/test_archive_execute.py） | 49（apps/api/src/se_manager/features/archive/application/commands.py 的 _archive_download） | 4.7% |
 | scripts | 8 | 492 | 49 | 64 | 211（scripts/degradation_report.py，第三方脚本） | 28（main） | 0.0% |
 | packaging | 2 | 103 | 4 | 99 | 99（packaging/nuitka/build.py） | 20（nuitka_command） | 0.0% |
 
 回顾：骨架 37 文件/655 SLOC → M1 66/1779 → 封面选择 69/1999 → M2 98/3505 → M3 127/5325 → M4 138/6367 →
-M5 156/7880 → M6 169/8943 → M7 187/10473 → 修复轮 188/10618 → 维护轮 191/10508 → 迭代轮 205/11226 → 迭代 13 206/11628 → 迭代 14 206/11760 → 维护轮 2 207/11743。
+M5 156/7880 → M6 169/8943 → M7 187/10473 → 修复轮 188/10618 → 维护轮 191/10508 → 迭代轮 205/11226 → 迭代 13 206/11628 → 迭代 14 206/11760 → 维护轮 2 207/11743 → 日志格式轮 212/12136。
 
 迭代轮的变化（2026-10-25）：
 
@@ -25,6 +25,12 @@ M5 156/7880 → M6 169/8943 → M7 187/10473 → 修复轮 188/10618 → 维护�
 - 重复率 4.5% → 5.3%（超过 5.0% 参考线）：主要是列表页的加载/筛选样板与归档弹窗、资源表单两套相近表单；
   分页栏已收敛，下一步若要降重复率可抽 usePagedList，并考虑归档条目复用资源表单的字段组件。
 
+
+日志格式轮的变化（2026-10-25）：日志文案统一后新增 `features/resource/application/logs.py`、
+`features/archive/application/writer.py`（Prepared + archive_one）、`features/download/application/changes.py`
+与配套测试，净增约 390 行；拆分把 `_archive_one`（原 50 行）挪进 writer.py，最大函数回落到 49 行
+（archive/application/commands.py 的 `_archive_download`），apps 最大文件仍是测试文件。重复率保持 4.7%
+（6 行窗口）。前端字典页列宽与 `mono-cell`/`ops-cell` 调整只改样式，未新增重复块。
 
 迭代 14 的变化（2026-10-25）：对账改成「按资源编号匹配 + 只有存在二级资源才进目录」后，文件数没变、
 净增约 130 行（`features/reconcile/application/queries.py` 拆成 `collect` / `_scan` / `_reporter` 与
@@ -42,7 +48,7 @@ M5 156/7880 → M6 169/8943 → M7 187/10473 → 修复轮 188/10618 → 维护�
 
 ## 全仓（含 docs/design/ 设计稿工具）
 
-- 文件 218 / SLOC 13692，单文件 p50=40、p90=143、max=1354。
+- 文件 223 / SLOC 14085，单文件 p50=40、p90=153、max=1354。
 - 超阈值项只有 docs/design/build.mjs（1354 行，函数 52、51 行）——这是原型设计稿附带的生成脚本，
   属于既有设计资产，不纳入工程代码预算；新增业务代码仍受上表与硬门禁约束。
 

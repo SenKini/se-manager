@@ -10,7 +10,8 @@ _ORDER_FIELD = "a.name"
 
 _AUTHOR_SQL = """
     SELECT a.*,
-           s.label AS favorite_status_label
+           s.label AS favorite_status_label,
+           s.key   AS favorite_status_key
       FROM author a
       LEFT JOIN resource_type s ON s.id = a.favorite_status_id
 """
@@ -121,7 +122,9 @@ def replace_types(conn: sqlite3.Connection, author_id: int, type_ids: Sequence[i
 
 
 def resource_type_row(conn: sqlite3.Connection, type_id: int) -> sqlite3.Row | None:
-    row = conn.execute("SELECT id, parent_id, label FROM resource_type WHERE id = ?", (type_id,))
+    row = conn.execute(
+        "SELECT id, parent_id, key, label FROM resource_type WHERE id = ?", (type_id,)
+    )
     return cast("sqlite3.Row | None", row.fetchone())
 
 

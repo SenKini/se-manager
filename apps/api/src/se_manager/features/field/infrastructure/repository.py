@@ -40,6 +40,13 @@ def list_groups(conn: sqlite3.Connection, root_id: int) -> list[sqlite3.Row]:
     return list(rows)
 
 
+def get_type(conn: sqlite3.Connection, type_id: int) -> sqlite3.Row | None:
+    row = conn.execute(
+        "SELECT id, key, label FROM resource_type WHERE id = ?", (type_id,)
+    ).fetchone()
+    return cast("sqlite3.Row | None", row)
+
+
 def get_field(conn: sqlite3.Connection, field_id: int) -> sqlite3.Row | None:
     row = conn.execute(f"{_SELECT_SQL} WHERE id = ?", (field_id,)).fetchone()
     return cast("sqlite3.Row | None", row)

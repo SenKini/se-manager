@@ -1,7 +1,7 @@
 # 进度
 
 > 每次会话结束重写本文件（≤120 行）。事实只写已发生的，计划写进 plan.md。
-> 最后更新：2026-10-25（修正轮：归档确认、编号前缀、字典操作列）
+> 最后更新：2026-10-25（日志格式轮：统一日志文案、字典列宽与树箭头）
 
 ## 里程碑状态
 
@@ -69,10 +69,26 @@
   新增 `test_child_code_prefix_keeps_key_casing`。
 - 字典操作列：列宽改为 40/104/104/120/72/52/192，「改标签 新增二级 删除」单行显示（截图 dict-ops2.png）。
 
+## 日志格式轮（2026-10-25，用户反馈四项）
+
+- 日志文案全面统一（用户要求「格式统一、不要奇形怪状」）：首行一律 `动作：对象`（`新增资源：COMIC_000001 标题`、
+  `编辑资源：…`、`删除资源：…`、`批量填写资源：N 条`、`新增作者：…`、`编辑字典项：标签（key）`、
+  `备份数据库：文件名`、`归档完成：目录扫描`…），明细行 `字段：值`，变更行 `字段：旧 → 新`；
+  涉及字典/资源类型/字段/状态的值一律经 `core/logfmt.py` 的 `ref()` 写成「标签（key）」，
+  空值经 `display()` 输出「无」，不再出现英文 key 直出、嵌套括号解释或 `（二级 N 条）` 这类附加语。
+- 资源日志抽到 `features/resource/application/logs.py`（`created` / `updated` / `batch`），
+  归档逐条写入改由 `create_resource(log_source=…)` 产生标准「新增资源」日志，
+  归档批次只留一条汇总（模式/成功/失败/覆盖删除）；下载记录归档另写「下载记录已归档：URL」。
+- 字典表列宽：selection 40 / key 118 / value 122 / 标签 96 / 属性 56 / 子项 48 / 操作 200，
+  key、value 列 `mono-cell` 单行省略不折行；操作列 `ops-cell` 用 flex + nowrap 保证三按钮同排；
+  树状展开箭头与 key 文字基线对齐（`.mono` 不再设 `display:block`，否则箭头会被挤到上一行）。
+- 体积：归档写入抽成 `features/archive/application/writer.py`（`Prepared` + `archive_one`），
+  下载字段展示抽成 `features/download/application/changes.py`，资源删除明细抽 `_detail_rows`。
+
 ## 已验证的事实
 
 - pnpm check 全绿：ruff format/check、mypy、import-linter（4 契约）、check_size、
-  pytest 126 passed、前端 typecheck / ESLint / Prettier / Vitest（13 文件 35 例）。
+  pytest 128 passed、前端 typecheck / ESLint / Prettier / Vitest（13 文件 35 例）。
 - 开发态 e2e（临时数据目录 8831）：`POST /api/resources/batch` 两条资源同时改类型/作者/日期，
   列表回读 type_label=动画、author_name=批量作者、date=2026-02-01，日志首行「批量填写资源」；
   `POST /api/authors/batch` 两位作者收藏状态改为 602。

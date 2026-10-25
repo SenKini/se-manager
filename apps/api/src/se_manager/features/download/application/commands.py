@@ -6,8 +6,8 @@ import sqlite3
 from collections.abc import Iterable
 from typing import Any
 
-from se_manager.core.logfmt import block, change, display
-from se_manager.features.download.application import queries
+from se_manager.core.logfmt import block, note, ref
+from se_manager.features.download.application import changes, queries
 from se_manager.features.download.application.errors import DownloadValidationError
 from se_manager.features.download.domain import models
 from se_manager.features.download.infrastructure import repository
@@ -42,34 +42,73 @@ def create_download(
     normalized_path = models.normalize_path(path)
     if status == models.STATUS_DOWNLOADED:
         normalized_path = models.validate_downloaded_path(normalized_path)
-    normalized_type = _normalize_type_id(conn, type_id)
     record_id = repository.insert_record(
         conn,
-        {
-            "url": models.normalize_url(url),
-            "author": models.normalize_text(author, limit=models.MAX_AUTHOR_LENGTH, label="作者"),
-            "type_id": normalized_type,
-            "date": models.normalize_date(date),
-            "unzip_code": models.normalize_text(
-                unzip_code, limit=models.MAX_CODE_LENGTH, label="解压码"
-            ),
-            "extraction_code": models.normalize_text(
-                extraction_code, limit=models.MAX_CODE_LENGTH, label="提取码"
-            ),
-            "download_status_id": status,
-            "remark": models.normalize_text(remark, limit=models.MAX_REMARK_LENGTH, label="备注"),
-            "path": normalized_path,
-        },
+        _create_data(
+            conn,
+            url=url,
+            author=author,
+            type_id=type_id,
+            date=date,
+            unzip_code=unzip_code,
+            extraction_code=extraction_code,
+            remark=remark,
+            status=status,
+            path=normalized_path,
+        ),
     )
     record = queries.get_detail(conn, record_id)
+    _log_created(conn, record)
+    return record
+
+
+def _log_created(conn: sqlite3.Connection, record: dict[str, Any]) -> None:
     write_log(
         conn,
         content=block(
             f"新增下载记录：{record['url']}",
-            [f"作者：{display(record['author'])}", f"类型：{display(record['type_label'])}"],
+            [
+                note("作者", record["author"]),
+                note("类型", ref(record["type_label"], record["type_key"])),
+                note("日期", record["date"]),
+                note("状态", ref(record["status_label"], record["status_key"])),
+                note("已下载路径", record["path"]),
+                note("解压码", record["unzip_code"]),
+                note("提取码", record["extraction_code"]),
+                note("备注", record["remark"]),
+            ],
         ),
     )
-    return record
+
+
+def _create_data(
+    conn: sqlite3.Connection,
+    *,
+    url: object,
+    author: object,
+    type_id: object,
+    date: object,
+    unzip_code: object,
+    extraction_code: object,
+    remark: object,
+    status: int,
+    path: str | None,
+) -> dict[str, Any]:
+    return {
+        "url": models.normalize_url(url),
+        "author": models.normalize_text(author, limit=models.MAX_AUTHOR_LENGTH, label="作者"),
+        "type_id": _normalize_type_id(conn, type_id),
+        "date": models.normalize_date(date),
+        "unzip_code": models.normalize_text(
+            unzip_code, limit=models.MAX_CODE_LENGTH, label="解压码"
+        ),
+        "extraction_code": models.normalize_text(
+            extraction_code, limit=models.MAX_CODE_LENGTH, label="提取码"
+        ),
+        "download_status_id": status,
+        "remark": models.normalize_text(remark, limit=models.MAX_REMARK_LENGTH, label="备注"),
+        "path": path,
+    }
 
 
 def update_download(
@@ -111,9 +150,9 @@ def update_download(
     if data:
         repository.update_record(conn, record_id, data)
     after = queries.get_detail(conn, record_id)
-    parts = _diff_parts(before, after, current_status, target_status)
+    parts = changes.diff_parts(before, after, current_status, target_status)
     if parts:
-        write_log(conn, content=block(f"编辑下载记录 {after['url']}", parts))
+        write_log(conn, content=block(f"编辑下载记录：{after['url']}", parts))
     return after
 
 
@@ -157,9 +196,26 @@ def delete_downloads(conn: sqlite3.Connection, ids: Iterable[int]) -> dict[str, 
     wanted = list(dict.fromkeys(ids))
     if not wanted:
         raise DownloadValidationError("请选择要删除的下载记录")
+    labels = {
+        record_id: str(row["url"])
+        for record_id in wanted
+        if (row := repository.get_record(conn, record_id)) is not None
+    }
     deleted = repository.delete_records(conn, wanted)
     if deleted:
-        write_log(conn, content=f"删除下载记录：{len(deleted)} 条")
+        write_log(
+            conn,
+            content=block(
+                f"删除下载记录：{len(deleted)} 条",
+                [
+                    *(
+                        note("链接", labels[record_id])
+                        for record_id in deleted
+                        if record_id in labels
+                    ),
+                ],
+            ),
+        )
     return {
         "deleted": deleted,
         "skipped": [
@@ -194,7 +250,18 @@ def promote_downloads(conn: sqlite3.Connection, ids: Iterable[int]) -> dict[str,
         return {"promoted": 0, "rejected": rejected}
     for record_id in accepted:
         repository.update_record(conn, record_id, {"download_status_id": models.STATUS_DOWNLOADED})
-    write_log(conn, content=block("标记为待归档", [f"记录：{len(accepted)} 条"]))
+    write_log(
+        conn,
+        content=block(
+            f"标记待归档：{len(accepted)} 条",
+            [
+                *(
+                    note("链接", records[record_id]["url"])  # type: ignore[index]
+                    for record_id in accepted
+                ),
+            ],
+        ),
+    )
     return {"promoted": len(accepted), "rejected": []}
 
 
@@ -219,31 +286,3 @@ def _normalize_type_id(conn: sqlite3.Connection, value: object) -> int | None:
     if row is None or row["parent_id"] != RESOURCE_TYPE_PARENT_ID:
         raise DownloadValidationError(f"资源类型必须是资源类型下的一级项: {type_id}")
     return type_id
-
-
-def _diff_parts(
-    before: dict[str, Any],
-    after: dict[str, Any],
-    current_status: int,
-    target_status: int,
-) -> list[str]:
-    labels = {
-        "url": "链接",
-        "author": "作者",
-        "type_id": "类型",
-        "date": "日期",
-        "unzip_code": "解压码",
-        "extraction_code": "提取码",
-        "remark": "备注",
-        "path": "已下载路径",
-    }
-    parts = [
-        change(label_text, before.get(field), after.get(field))
-        for field, label_text in labels.items()
-        if display(before.get(field)) != display(after.get(field))
-    ]
-    if current_status != target_status:
-        before_label = models.STATUS_LABELS.get(current_status, str(current_status))
-        after_label = models.STATUS_LABELS.get(target_status, str(target_status))
-        parts.append(change("状态", before_label, after_label))
-    return parts

@@ -6,7 +6,7 @@ import sqlite3
 from collections.abc import Iterable
 from typing import Any
 
-from se_manager.core.logfmt import block, change, display
+from se_manager.core.logfmt import block, change, display, note, ref
 from se_manager.features.dictionary.application.errors import (
     DictBuiltinError,
     DictKeyConflictError,
@@ -58,7 +58,17 @@ def create_item(
             "label": normalized_label,
         },
     )
-    write_log(conn, content=block(f"新增字典项：{normalized_label}", [f"父级：{parent['label']}"]))
+    write_log(
+        conn,
+        content=block(
+            f"新增字典项：{ref(normalized_label, normalized_key)}",
+            [
+                note("父级", ref(parent["label"], parent["key"])),
+                note("key", normalized_key),
+                note("value", normalized_value),
+            ],
+        ),
+    )
     return _detail(conn, item_id)
 
 
@@ -97,7 +107,8 @@ def update_item(
         if field in data and display(row.get(field)) != display(after.get(field))
     ]
     if parts:
-        write_log(conn, content=block(f"修改字典项 {after['label']}", parts))
+        header = ref(after["label"], after["key"])
+        write_log(conn, content=block(f"编辑字典项：{header}", parts))
     return after
 
 
@@ -120,12 +131,11 @@ def delete_items(conn: sqlite3.Connection, ids: Iterable[int]) -> dict[str, Any]
             continue
         repository.delete_items(conn, [item_id])
         deleted.append(item_id)
-        labels.append(str(row["label"] or ""))
+        labels.append(ref(row["label"], row["key"]))
     if deleted:
-        content = f"删除字典项：{'、'.join(labels)}"
-        if skipped:
-            content += f"（跳过 {len(skipped)} 项）"
-        write_log(conn, content=content)
+        rows = [note("跳过", f"{len(skipped)} 项")] if skipped else []
+        rows.extend(f"跳过：{ref(item['label'], None)}（{item['reason']}）" for item in skipped)
+        write_log(conn, content=block(f"删除字典项：{'、'.join(labels)}", rows))
     return {"deleted": deleted, "skipped": skipped}
 
 
