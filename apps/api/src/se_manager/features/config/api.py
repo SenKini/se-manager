@@ -7,7 +7,7 @@ from typing import Any
 from fastapi import APIRouter, Query, Request, status
 from pydantic import BaseModel, ConfigDict, Field
 
-from se_manager.core.db import Database
+from se_manager.core.web import get_database
 from se_manager.features.config.application import commands, queries
 
 router = APIRouter(prefix="/configs", tags=["config"])
@@ -49,25 +49,25 @@ def list_configs(
     page: int = Query(1, ge=1),
     size: int = Query(20, ge=1, le=200),
 ) -> dict[str, Any]:
-    with _database(request).session() as conn:
+    with get_database(request).session() as conn:
         return queries.list_page(conn, keyword=keyword, type_id=type_id, page=page, size=size)
 
 
 @router.get("/stats")
 def config_stats(request: Request) -> list[dict[str, Any]]:
-    with _database(request).session() as conn:
+    with get_database(request).session() as conn:
         return queries.stats(conn)
 
 
 @router.get("/main")
 def main_dir(request: Request, type_id: int = Query(...)) -> dict[str, Any]:
-    with _database(request).session() as conn:
+    with get_database(request).session() as conn:
         return queries.main_dir(conn, type_id)
 
 
 @router.get("/{config_id}")
 def get_config(request: Request, config_id: int) -> dict[str, Any]:
-    with _database(request).session() as conn:
+    with get_database(request).session() as conn:
         return queries.get_detail(conn, config_id)
 
 
@@ -83,28 +83,23 @@ def ensure_dir(payload: PathPayload) -> dict[str, Any]:
 
 @router.post("", status_code=status.HTTP_201_CREATED)
 def create_config(request: Request, payload: CreateConfigPayload) -> dict[str, Any]:
-    with _database(request).transaction() as conn:
+    with get_database(request).transaction() as conn:
         return commands.create_config(conn, **payload.model_dump())
 
 
 @router.patch("/{config_id}")
 def update_config(request: Request, config_id: int, payload: UpdateConfigPayload) -> dict[str, Any]:
-    with _database(request).transaction() as conn:
+    with get_database(request).transaction() as conn:
         return commands.update_config(conn, config_id, **payload.model_dump(exclude_unset=True))
 
 
 @router.post("/delete")
 def delete_configs(request: Request, payload: DeleteConfigsPayload) -> dict[str, Any]:
-    with _database(request).transaction() as conn:
+    with get_database(request).transaction() as conn:
         return commands.delete_configs(conn, payload.ids)
 
 
 @router.post("/{config_id}/main")
 def set_main(request: Request, config_id: int) -> dict[str, Any]:
-    with _database(request).transaction() as conn:
+    with get_database(request).transaction() as conn:
         return commands.set_main(conn, config_id)
-
-
-def _database(request: Request) -> Database:
-    database: Database = request.app.state.database
-    return database

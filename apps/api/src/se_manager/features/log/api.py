@@ -7,7 +7,7 @@ from typing import Any
 
 from fastapi import APIRouter, Query, Request, Response
 
-from se_manager.core.db import Database
+from se_manager.core.web import get_database
 from se_manager.core.xlsx import simple_sheet
 from se_manager.features.log.application import queries
 
@@ -26,7 +26,7 @@ def list_logs(
     date_from: str | None = Query(None),
     date_to: str | None = Query(None),
 ) -> dict[str, Any]:
-    with _database(request).session() as conn:
+    with get_database(request).session() as conn:
         return queries.list_page(
             conn,
             page=page,
@@ -47,7 +47,7 @@ def export_logs(
     date_to: str | None = Query(None),
 ) -> Response:
     """导出当前筛选结果；日志只追加、不提供编辑或删除接口（R-049）。"""
-    with _database(request).session() as conn:
+    with get_database(request).session() as conn:
         rows = queries.export_rows(
             conn, level=level, keyword=keyword, date_from=date_from, date_to=date_to
         )
@@ -65,10 +65,5 @@ def export_logs(
 
 @router.get("/{log_id}")
 def get_log(request: Request, log_id: int) -> dict[str, Any]:
-    with _database(request).session() as conn:
+    with get_database(request).session() as conn:
         return queries.get_detail(conn, log_id)
-
-
-def _database(request: Request) -> Database:
-    database: Database = request.app.state.database
-    return database

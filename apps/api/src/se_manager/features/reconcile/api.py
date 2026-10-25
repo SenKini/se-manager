@@ -9,7 +9,7 @@ from typing import Any
 from fastapi import APIRouter, Query, Request, Response
 from pydantic import BaseModel, ConfigDict, Field
 
-from se_manager.core.db import Database
+from se_manager.core.web import get_database
 from se_manager.features.config.application import queries as config_queries
 from se_manager.features.reconcile.application import jobs
 from se_manager.features.reconcile.application.errors import ReconcileInvalidError
@@ -34,7 +34,7 @@ def start_job(request: Request, payload: StartPayload) -> dict[str, Any]:
         scope = models.Scope.normalize(payload.dir_type_id, payload.type_ids)
     except models.ReconcileValidationError as error:
         raise ReconcileInvalidError(str(error)) from error
-    database = _database(request)
+    database = get_database(request)
     with database.session() as conn:
         directory = config_queries.main_dir(conn, scope.dir_type_id)
         scope_payload = {
@@ -93,8 +93,3 @@ def export_differences(job_id: str, kind: str) -> Response:
 def _type_label(conn: Any, type_id: int) -> str:
     row = conn.execute("SELECT label FROM resource_type WHERE id = ?", (type_id,)).fetchone()
     return str(row["label"]) if row is not None else str(type_id)
-
-
-def _database(request: Request) -> Database:
-    database: Database = request.app.state.database
-    return database

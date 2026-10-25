@@ -7,7 +7,7 @@ from typing import Any
 from fastapi import APIRouter, Query, Request, status
 from pydantic import BaseModel, ConfigDict, Field
 
-from se_manager.core.db import Database
+from se_manager.core.web import get_database
 from se_manager.features.resource.application import commands, queries
 
 router = APIRouter(prefix="/resources", tags=["resource"])
@@ -52,31 +52,31 @@ def list_resources(
     type_id: int | None = Query(None),
     keyword: str | None = Query(None),
 ) -> dict[str, Any]:
-    with _database(request).session() as conn:
+    with get_database(request).session() as conn:
         return queries.list_page(conn, type_id=type_id, keyword=keyword, page=page, size=size)
 
 
 @router.get("/{resource_id}")
 def get_resource(request: Request, resource_id: int) -> dict[str, Any]:
-    with _database(request).session() as conn:
+    with get_database(request).session() as conn:
         return queries.get_detail(conn, resource_id)
 
 
 @router.get("/{resource_id}/children")
 def list_children(request: Request, resource_id: int) -> dict[str, Any]:
-    with _database(request).session() as conn:
+    with get_database(request).session() as conn:
         return queries.list_children(conn, resource_id)
 
 
 @router.post("", status_code=status.HTTP_201_CREATED)
 def create_resource(request: Request, payload: ResourcePayload) -> dict[str, Any]:
-    with _database(request).transaction() as conn:
+    with get_database(request).transaction() as conn:
         return commands.create_resource(conn, **payload.model_dump(exclude_unset=True))
 
 
 @router.post("/delete")
 def delete_resources(request: Request, payload: IdsPayload) -> dict[str, Any]:
-    with _database(request).transaction() as conn:
+    with get_database(request).transaction() as conn:
         return commands.delete_resources(conn, payload.ids)
 
 
@@ -84,10 +84,5 @@ def delete_resources(request: Request, payload: IdsPayload) -> dict[str, Any]:
 def update_resource(request: Request, resource_id: int, payload: ResourcePayload) -> dict[str, Any]:
     data = payload.model_dump(exclude_unset=True)
     data.pop("parent_id", None)
-    with _database(request).transaction() as conn:
+    with get_database(request).transaction() as conn:
         return commands.update_resource(conn, resource_id, **data)
-
-
-def _database(request: Request) -> Database:
-    database: Database = request.app.state.database
-    return database

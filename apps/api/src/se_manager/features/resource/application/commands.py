@@ -7,6 +7,8 @@ from collections.abc import Mapping
 from pathlib import Path
 from typing import Any, cast
 
+from se_manager.core.logfmt import display
+from se_manager.core.values import optional_text
 from se_manager.features.field.application import queries as field_queries
 from se_manager.features.field.domain.models import FieldValidationError, parse_value
 from se_manager.features.log.application.writer import write_log
@@ -58,14 +60,14 @@ def create_resource(
         "parent_id": parent_id,
         "level": 0 if parent is None else int(parent["level"]) + 1,
         "type_id": type_id,
-        "alias": _optional_text(alias),
-        "cover_path": _optional_text(cover_path),
+        "alias": optional_text(alias, strip=True),
+        "cover_path": optional_text(cover_path, strip=True),
         "author_id": author_id,
         "correction_id": correction_id,
-        "date": _optional_text(date),
+        "date": optional_text(date, strip=True),
         "file_path": normalized_path,
         "file_type_id": _detect_file_type(normalized_path),
-        "remark": _optional_text(remark),
+        "remark": optional_text(remark, strip=True),
     }
     resource_id = repository.insert_resource(conn, data)
     if extras is not None:
@@ -124,17 +126,11 @@ def _describe_changes(
     for name, label in _DIFF_LABELS:
         if name not in changed:
             continue
-        old = _display(before.get(name))
-        new = _display(after.get(name))
+        old = display(before.get(name))
+        new = display(after.get(name))
         if old != new:
             parts.append(f"{label} {old}→{new}")
     return parts
-
-
-def _display(value: object) -> str:
-    if value is None or value == "":
-        return "无"
-    return str(value)
 
 
 def _collect_changes(conn: sqlite3.Connection, changes: Mapping[str, object]) -> dict[str, Any]:
@@ -143,14 +139,14 @@ def _collect_changes(conn: sqlite3.Connection, changes: Mapping[str, object]) ->
         data["title"] = _require_title(changes["title"])
     for name in _TEXT_FIELDS:
         if name in changes:
-            data[name] = _optional_text(changes[name])
+            data[name] = optional_text(changes[name], strip=True)
     for name in _INT_FIELDS:
         if name in changes:
             data[name] = _optional_int(changes[name])
     if "type_id" in changes:
         _ensure_type(conn, data["type_id"])
     if "file_path" in changes:
-        normalized_path = _normalize_path(_optional_text(changes["file_path"]))
+        normalized_path = _normalize_path(optional_text(changes["file_path"], strip=True))
         data["file_path"] = normalized_path
         data["file_type_id"] = _detect_file_type(normalized_path)
     return data
@@ -186,8 +182,8 @@ def _describe_extra_changes(before: list[dict[str, Any]], after: list[dict[str, 
         previous = old.get(field_id)
         current = new.get(field_id)
         label = (current or previous or {})["field_label"]
-        old_value = _display(previous["value"] if previous else None)
-        new_value = _display(current["value"] if current else None)
+        old_value = display(previous["value"] if previous else None)
+        new_value = display(current["value"] if current else None)
         if old_value != new_value:
             parts.append(f"扩展字段 {label} {old_value}→{new_value}")
     return parts
@@ -227,13 +223,6 @@ def _require_title(value: object) -> str:
     return text
 
 
-def _optional_text(value: object) -> str | None:
-    if value is None:
-        return None
-    text = str(value).strip()
-    return text or None
-
-
 def _optional_int(value: object) -> int | None:
     if value is None or value == "":
         return None
@@ -244,7 +233,7 @@ def _optional_int(value: object) -> int | None:
 
 
 def _normalize_path(value: str | None) -> str | None:
-    text = _optional_text(value)
+    text = optional_text(value, strip=True)
     if text is None:
         return None
     return str(Path(text).expanduser().resolve())

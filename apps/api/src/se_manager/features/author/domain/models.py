@@ -8,6 +8,8 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import Any
 
+from se_manager.core.values import optional_int, optional_text
+
 FAVORITE_STATUS_COMPLETE = 601
 FAVORITE_STATUS_PARTIAL = 602
 FAVORITE_STATUS_UNKNOWN = 603
@@ -40,9 +42,9 @@ class Author:
         return cls(
             id=int(data["id"]),
             name=str(data["name"]),
-            favorite_status_id=_optional_int(data.get("favorite_status_id")),
-            deadline=_optional_text(data.get("deadline")),
-            remark=_optional_text(data.get("remark")),
+            favorite_status_id=optional_int(data.get("favorite_status_id")),
+            deadline=optional_text(data.get("deadline")),
+            remark=optional_text(data.get("remark")),
             type_ids=_type_ids(data.get("type_ids")),
         )
 
@@ -90,7 +92,7 @@ def normalize_deadline(value: object) -> str | None:
 
 
 def normalize_favorite_status(value: object) -> int | None:
-    status = _optional_int(value)
+    status = optional_int(value)
     if status is not None and status not in FAVORITE_STATUS_IDS:
         raise AuthorValidationError("收藏状态必须是 601（完全收藏）、602（部分收藏）或 603（未知）")
     return status
@@ -106,16 +108,3 @@ def normalize_type_ids(values: Iterable[object]) -> list[int]:
         if type_id not in result:
             result.append(type_id)
     return result
-
-
-def _optional_text(value: object) -> str | None:
-    if value is None:
-        return None
-    text = str(value)
-    return text if text else None
-
-
-def _optional_int(value: object) -> int | None:
-    if value is None or value == "":
-        return None
-    return int(str(value))

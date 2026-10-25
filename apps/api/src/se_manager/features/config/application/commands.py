@@ -7,6 +7,7 @@ from collections.abc import Iterable
 from pathlib import Path
 from typing import Any
 
+from se_manager.core.logfmt import display
 from se_manager.features.config.application import queries
 from se_manager.features.config.application.errors import (
     ConfigPathMissingError,
@@ -73,13 +74,13 @@ def update_config(
         repository.set_main(conn, config_id, target_type)
     after = queries.get_detail(conn, config_id)
     parts = [
-        f"{label_text} {_display(before.get(field))}→{_display(after.get(field))}"
+        f"{label_text} {display(before.get(field))}→{display(after.get(field))}"
         for field, label_text in (
             ("path", "路径"),
             ("type_label", "目录类型"),
             ("is_main", "主目录"),
         )
-        if _display(before.get(field)) != _display(after.get(field))
+        if display(before.get(field)) != display(after.get(field))
     ]
     if parts:
         write_log(conn, content=f"编辑目录配置 {after['path']}：" + "；".join(parts))
@@ -163,11 +164,3 @@ def _validate_type(conn: sqlite3.Connection, type_id: int) -> str:
     if row is None or row["parent_id"] != models.CONFIG_TYPE_ROOT_ID:
         raise ConfigValidationError(f"目录类型必须是目录类型大类下的一级项: {type_id}")
     return str(row["label"])
-
-
-def _display(value: object) -> str:
-    if value is None or value == "":
-        return "无"
-    if isinstance(value, bool):
-        return "是" if value else "否"
-    return str(value)

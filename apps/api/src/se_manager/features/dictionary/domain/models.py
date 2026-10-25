@@ -11,6 +11,8 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any
 
+from se_manager.core.values import optional_text
+
 # 树的层级：大类 → 字典项 → 二级项（最多三级，R-039）。
 DEPTH_ROOT = 1
 DEPTH_ITEM = 2
@@ -103,8 +105,8 @@ class DictNode:
         return cls(
             id=int(data["id"]),
             parent_id=None if parent_id is None else int(parent_id),
-            key=_optional_text(data.get("key")),
-            value=_optional_text(data.get("value")),
+            key=optional_text(data.get("key"), strip=True),
+            value=optional_text(data.get("value"), strip=True),
             label=str(data.get("label") or ""),
             depth=depth,
         )
@@ -115,7 +117,7 @@ def is_builtin(item_id: int) -> bool:
 
 
 def normalize_key(raw: object) -> str | None:
-    text = _optional_text(raw)
+    text = optional_text(raw, strip=True)
     if text is None:
         return None
     if not _KEY_PATTERN.match(text):
@@ -124,7 +126,7 @@ def normalize_key(raw: object) -> str | None:
 
 
 def normalize_value(raw: object) -> str | None:
-    text = _optional_text(raw)
+    text = optional_text(raw, strip=True)
     if text is None:
         return None
     if len(text) > _VALUE_LIMIT:
@@ -133,16 +135,9 @@ def normalize_value(raw: object) -> str | None:
 
 
 def normalize_label(raw: object) -> str:
-    text = _optional_text(raw)
+    text = optional_text(raw, strip=True)
     if text is None:
         raise DictValidationError("label 不能为空")
     if len(text) > _LABEL_LIMIT:
         raise DictValidationError(f"label 不能超过 {_LABEL_LIMIT} 个字符")
     return text
-
-
-def _optional_text(value: object) -> str | None:
-    if value is None:
-        return None
-    text = str(value).strip()
-    return text or None

@@ -6,6 +6,7 @@ import sqlite3
 from collections.abc import Iterable
 from typing import Any
 
+from se_manager.core.logfmt import display
 from se_manager.features.dictionary.application.errors import (
     DictBuiltinError,
     DictKeyConflictError,
@@ -91,9 +92,9 @@ def update_item(
     repository.update_item(conn, item_id, data)
     after = _detail(conn, item_id)
     parts = [
-        f"{label_text} {_display(row.get(field))}→{_display(after.get(field))}"
+        f"{label_text} {display(row.get(field))}→{display(after.get(field))}"
         for label_text, field in (("标签", "label"), ("key", "key"), ("value", "value"))
-        if field in data and _display(row.get(field)) != _display(after.get(field))
+        if field in data and display(row.get(field)) != display(after.get(field))
     ]
     if parts:
         write_log(conn, content=f"修改字典项 {after['label']}：" + "；".join(parts))
@@ -158,9 +159,3 @@ def _child_depth(conn: sqlite3.Connection, parent: sqlite3.Row) -> int:
 def _detail(conn: sqlite3.Connection, item_id: int) -> dict[str, Any]:
     row = _require_item(conn, item_id)
     return {**dict(row), "builtin": models.is_builtin(item_id)}
-
-
-def _display(value: object) -> str:
-    if value is None or value == "":
-        return "无"
-    return str(value)

@@ -6,6 +6,7 @@ import sqlite3
 from collections.abc import Iterable
 from typing import Any
 
+from se_manager.core.logfmt import display
 from se_manager.features.download.application import queries
 from se_manager.features.download.application.errors import DownloadValidationError
 from se_manager.features.download.domain import models
@@ -229,18 +230,12 @@ def _diff_parts(
         "path": "已下载路径",
     }
     parts = [
-        f"{label_text} {_display(before.get(field))}→{_display(after.get(field))}"
+        f"{label_text} {display(before.get(field))}→{display(after.get(field))}"
         for field, label_text in labels.items()
-        if _display(before.get(field)) != _display(after.get(field))
+        if display(before.get(field)) != display(after.get(field))
     ]
     if current_status != target_status:
         before_label = models.STATUS_LABELS.get(current_status, str(current_status))
         after_label = models.STATUS_LABELS.get(target_status, str(target_status))
         parts.append(f"状态 {before_label}→{after_label}")
     return parts
-
-
-def _display(value: object) -> str:
-    if value is None or value == "":
-        return "无"
-    return str(value)

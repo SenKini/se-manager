@@ -6,6 +6,7 @@ import sqlite3
 from collections.abc import Iterable, Sequence
 from typing import Any
 
+from se_manager.core.logfmt import display
 from se_manager.features.author.application import queries
 from se_manager.features.author.application.errors import AuthorValidationError
 from se_manager.features.author.domain import models
@@ -143,9 +144,9 @@ def _diff_parts(
         "remark": "备注",
     }
     parts = [
-        f"{label_text} {_display(before.get(field))}→{_display(after.get(field))}"
+        f"{label_text} {display(before.get(field))}→{display(after.get(field))}"
         for field, label_text in labels.items()
-        if field in data and _display(before.get(field)) != _display(after.get(field))
+        if field in data and display(before.get(field)) != display(after.get(field))
     ]
     if type_ids is not None:
         before_types = "、".join(str(item["label"]) for item in before.get("types", [])) or "无"
@@ -153,9 +154,3 @@ def _diff_parts(
         if before_types != after_types:
             parts.append(f"作者类型 {before_types}→{after_types}")
     return parts
-
-
-def _display(value: object) -> str:
-    if value is None or value == "":
-        return "无"
-    return str(value)

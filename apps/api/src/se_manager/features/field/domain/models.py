@@ -5,6 +5,8 @@ from __future__ import annotations
 import re
 from datetime import date
 
+from se_manager.core.values import optional_text
+
 FIELD_TYPES: tuple[str, ...] = ("text", "date", "number")
 DEFAULT_FIELD_TYPE = "text"
 
@@ -19,14 +21,14 @@ class FieldValidationError(ValueError):
 
 
 def normalize_type(raw: object) -> str:
-    text = _optional_text(raw) or DEFAULT_FIELD_TYPE
+    text = optional_text(raw, strip=True) or DEFAULT_FIELD_TYPE
     if text not in FIELD_TYPES:
         raise FieldValidationError(f"字段类型只能是 {'/'.join(FIELD_TYPES)}")
     return text
 
 
 def normalize_key(raw: object) -> str:
-    text = _optional_text(raw)
+    text = optional_text(raw, strip=True)
     if text is None:
         raise FieldValidationError("key 不能为空")
     if not _KEY_PATTERN.match(text):
@@ -35,7 +37,7 @@ def normalize_key(raw: object) -> str:
 
 
 def normalize_label(raw: object) -> str:
-    text = _optional_text(raw)
+    text = optional_text(raw, strip=True)
     if text is None:
         raise FieldValidationError("label 不能为空")
     if len(text) > _LABEL_LIMIT:
@@ -57,7 +59,7 @@ def normalize_sort_order(raw: object) -> int:
 
 def parse_value(raw: object, field_type: str) -> str | None:
     """按字段类型解析值；空值视为未填（None），解析失败抛 FieldValidationError。"""
-    text = _optional_text(raw)
+    text = optional_text(raw, strip=True)
     if text is None:
         return None
     if field_type == "number":
@@ -83,10 +85,3 @@ def _format_number(number: float) -> str:
     if number.is_integer():
         return str(int(number))
     return repr(number)
-
-
-def _optional_text(value: object) -> str | None:
-    if value is None:
-        return None
-    text = str(value).strip()
-    return text or None

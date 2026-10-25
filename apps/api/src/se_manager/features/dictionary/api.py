@@ -7,7 +7,7 @@ from typing import Any
 from fastapi import APIRouter, Query, Request, status
 from pydantic import BaseModel, ConfigDict, Field
 
-from se_manager.core.db import Database
+from se_manager.core.web import get_database
 from se_manager.features.dictionary.application import commands, queries
 
 router = APIRouter(prefix="/dictionaries", tags=["dictionary"])
@@ -38,34 +38,29 @@ class DeleteItemsPayload(BaseModel):
 
 @router.get("/tree")
 def get_tree(request: Request) -> dict[str, Any]:
-    with _database(request).session() as conn:
+    with get_database(request).session() as conn:
         return queries.tree(conn)
 
 
 @router.get("/options")
 def list_options(request: Request, root_id: int = Query(...)) -> list[dict[str, Any]]:
-    with _database(request).session() as conn:
+    with get_database(request).session() as conn:
         return queries.list_options(conn, root_id)
 
 
 @router.post("/items", status_code=status.HTTP_201_CREATED)
 def create_item(request: Request, payload: CreateItemPayload) -> dict[str, Any]:
-    with _database(request).transaction() as conn:
+    with get_database(request).transaction() as conn:
         return commands.create_item(conn, **payload.model_dump())
 
 
 @router.patch("/items/{item_id}")
 def update_item(request: Request, item_id: int, payload: UpdateItemPayload) -> dict[str, Any]:
-    with _database(request).transaction() as conn:
+    with get_database(request).transaction() as conn:
         return commands.update_item(conn, item_id, **payload.model_dump(exclude_unset=True))
 
 
 @router.post("/items/delete")
 def delete_items(request: Request, payload: DeleteItemsPayload) -> dict[str, Any]:
-    with _database(request).transaction() as conn:
+    with get_database(request).transaction() as conn:
         return commands.delete_items(conn, payload.ids)
-
-
-def _database(request: Request) -> Database:
-    database: Database = request.app.state.database
-    return database

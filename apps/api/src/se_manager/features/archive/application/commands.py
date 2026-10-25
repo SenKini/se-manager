@@ -10,6 +10,7 @@ from pathlib import Path
 from typing import Any
 
 from se_manager.core.db import Database
+from se_manager.core.values import optional_text
 from se_manager.features.archive.application.errors import ArchiveInvalidError
 from se_manager.features.archive.domain import models
 from se_manager.features.archive.infrastructure import files, repository
@@ -98,7 +99,7 @@ def _archive_download(
         type_id=item.type_id or _optional_int(record.get("type_id")),
         author_id=item.author_id,
         correction_id=item.correction_id,
-        date=item.date or _optional_text(record.get("date")),
+        date=item.date or optional_text(record.get("date"), strip=True),
         remark=item.remark,
         children=(),
         data_dir=data_dir,
@@ -272,10 +273,3 @@ def _optional_int(value: object) -> int | None:
         return int(str(value))
     except ValueError:
         return None
-
-
-def _optional_text(value: object) -> str | None:
-    if value is None:
-        return None
-    text = str(value).strip()
-    return text or None

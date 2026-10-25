@@ -6,6 +6,7 @@ import sqlite3
 from collections.abc import Iterable
 from typing import Any
 
+from se_manager.core.logfmt import display
 from se_manager.features.field.application.errors import (
     FieldKeyConflictError,
     FieldNotFoundError,
@@ -80,9 +81,9 @@ def update_field(
     repository.update_field(conn, field_id, data)
     after = _detail(conn, field_id)
     parts = [
-        f"{label_text} {_display(before[field])}→{_display(after[field])}"
+        f"{label_text} {display(before[field])}→{display(after[field])}"
         for field, label_text in _DIFF_LABELS
-        if field in data and _display(before[field]) != _display(after[field])
+        if field in data and display(before[field]) != display(after[field])
     ]
     if parts:
         write_log(conn, content=f"修改扩展字段 {after['label']}：" + "；".join(parts))
@@ -149,9 +150,3 @@ def _require(conn: sqlite3.Connection, field_id: int) -> sqlite3.Row:
 def _detail(conn: sqlite3.Connection, field_id: int) -> dict[str, Any]:
     row = _require(conn, field_id)
     return {**dict(row), "value_count": repository.extra_value_count(conn, field_id)}
-
-
-def _display(value: object) -> str:
-    if value is None or value == "":
-        return "无"
-    return str(value)

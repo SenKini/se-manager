@@ -8,7 +8,7 @@ from typing import Any
 from fastapi import APIRouter, Request
 from pydantic import BaseModel, ConfigDict, Field
 
-from se_manager.core.db import Database
+from se_manager.core.web import get_database
 from se_manager.features.archive.application import commands, queries
 from se_manager.features.archive.application.errors import ArchiveInvalidError
 from se_manager.features.archive.domain import models
@@ -62,31 +62,31 @@ class ExecutePayload(BaseModel):
 
 @router.get("/preflight")
 def preflight(request: Request) -> dict[str, Any]:
-    with _database(request).session() as conn:
+    with get_database(request).session() as conn:
         return _map_errors(queries.preflight, conn)
 
 
 @router.get("/downloads")
 def list_downloads(request: Request) -> dict[str, Any]:
-    with _database(request).session() as conn:
+    with get_database(request).session() as conn:
         return queries.list_downloads(conn)
 
 
 @router.get("/subdirs")
 def list_subdirs(request: Request) -> dict[str, Any]:
-    with _database(request).session() as conn:
+    with get_database(request).session() as conn:
         return _map_errors(queries.list_subdirs, conn)
 
 
 @router.post("/scan")
 def scan(request: Request, payload: ScanPayload) -> dict[str, Any]:
-    with _database(request).session() as conn:
+    with get_database(request).session() as conn:
         return _map_errors(queries.scan_scope, conn, payload.path)
 
 
 @router.post("/preview-codes")
 def preview_codes(request: Request, payload: PreviewCodesPayload) -> dict[str, Any]:
-    with _database(request).session() as conn:
+    with get_database(request).session() as conn:
         return queries.preview_codes(conn, payload.type_ids)
 
 
@@ -94,7 +94,7 @@ def preview_codes(request: Request, payload: PreviewCodesPayload) -> dict[str, A
 def execute(request: Request, payload: ExecutePayload) -> dict[str, Any]:
     return _map_errors(
         commands.execute_batch,
-        _database(request),
+        get_database(request),
         source=payload.source,
         items=[item.model_dump() for item in payload.items],
     )
@@ -107,8 +107,3 @@ def _map_errors(func: Callable[..., dict[str, Any]], *args: Any, **kwargs: Any) 
         raise
     except Exception as error:
         raise ArchiveInvalidError(str(error)) from error
-
-
-def _database(request: Request) -> Database:
-    database: Database = request.app.state.database
-    return database

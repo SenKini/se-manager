@@ -10,6 +10,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from se_manager.core.values import optional_int, optional_text
+
 CONFIG_TYPE_ROOT_ID = 4
 
 DIR_TYPE_ARCHIVE = 401
@@ -39,9 +41,9 @@ class Config:
         return cls(
             id=int(data["id"]),
             path=str(data["path"]),
-            type_id=_optional_int(data.get("type_id")),
+            type_id=optional_int(data.get("type_id")),
             is_main=bool(data.get("is_main")),
-            type_label=_optional_text(data.get("type_label")),
+            type_label=optional_text(data.get("type_label")),
         )
 
 
@@ -104,19 +106,6 @@ def ensure_directory(value: object) -> Path:
     return path
 
 
-def require_usable(value: object) -> str:
-    """保存前的硬性校验：必须绝对、存在且可写（R-032）。"""
-    normalized = normalize_path(value)
-    path = Path(normalized)
-    if not path.exists():
-        raise PathValidationError(f"目录不存在: {path}")
-    if not path.is_dir():
-        raise PathValidationError(f"路径不是目录: {path}")
-    if not _is_writable(path):
-        raise PathValidationError(f"目录不可写: {path}")
-    return normalized
-
-
 def _is_writable(path: Path) -> bool:
     """真正写一个临时文件判断可写性；os.access 在 Windows 上不可靠。"""
     if not path.is_dir():
@@ -129,16 +118,3 @@ def _is_writable(path: Path) -> bool:
     with contextlib.suppress(OSError):
         os.unlink(name)
     return True
-
-
-def _optional_text(value: object) -> str | None:
-    if value is None:
-        return None
-    text = str(value)
-    return text if text else None
-
-
-def _optional_int(value: object) -> int | None:
-    if value is None or value == "":
-        return None
-    return int(str(value))

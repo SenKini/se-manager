@@ -7,7 +7,7 @@ from typing import Any
 from fastapi import APIRouter, Query, Request, status
 from pydantic import BaseModel, ConfigDict, Field
 
-from se_manager.core.db import Database
+from se_manager.core.web import get_database
 from se_manager.features.field.application import commands, queries
 
 router = APIRouter(prefix="/fields", tags=["field"])
@@ -42,7 +42,7 @@ class DeleteFieldsPayload(BaseModel):
 
 @router.get("")
 def list_fields(request: Request, type_id: int = Query(...)) -> list[dict[str, Any]]:
-    with _database(request).session() as conn:
+    with get_database(request).session() as conn:
         return queries.list_by_type(conn, type_id)
 
 
@@ -50,28 +50,23 @@ def list_fields(request: Request, type_id: int = Query(...)) -> list[dict[str, A
 def list_groups(
     request: Request, root_id: int = Query(RESOURCE_TYPE_ROOT_ID)
 ) -> list[dict[str, Any]]:
-    with _database(request).session() as conn:
+    with get_database(request).session() as conn:
         return queries.list_groups(conn, root_id)
 
 
 @router.post("", status_code=status.HTTP_201_CREATED)
 def create_field(request: Request, payload: CreateFieldPayload) -> dict[str, Any]:
-    with _database(request).transaction() as conn:
+    with get_database(request).transaction() as conn:
         return commands.create_field(conn, **payload.model_dump())
 
 
 @router.patch("/{field_id}")
 def update_field(request: Request, field_id: int, payload: UpdateFieldPayload) -> dict[str, Any]:
-    with _database(request).transaction() as conn:
+    with get_database(request).transaction() as conn:
         return commands.update_field(conn, field_id, **payload.model_dump(exclude_unset=True))
 
 
 @router.post("/delete")
 def delete_fields(request: Request, payload: DeleteFieldsPayload) -> dict[str, Any]:
-    with _database(request).transaction() as conn:
+    with get_database(request).transaction() as conn:
         return commands.delete_fields(conn, payload.ids)
-
-
-def _database(request: Request) -> Database:
-    database: Database = request.app.state.database
-    return database

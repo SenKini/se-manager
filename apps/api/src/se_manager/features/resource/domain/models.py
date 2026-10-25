@@ -6,6 +6,8 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any
 
+from se_manager.core.values import optional_int, optional_text
+
 LEVEL_ROOT = 0
 LEVEL_CHILD = 1
 
@@ -43,28 +45,15 @@ class Resource:
             id=int(data["id"]),
             code=str(data["code"]),
             title=str(data["title"]),
-            alias=_optional_text(data.get("alias")),
-            cover_path=_optional_text(data.get("cover_path")),
-            type_id=_optional_int(data.get("type_id")),
-            author_id=_optional_int(data.get("author_id")),
-            correction_id=_optional_int(data.get("correction_id")),
-            parent_id=_optional_int(data.get("parent_id")),
+            alias=optional_text(data.get("alias")),
+            cover_path=optional_text(data.get("cover_path")),
+            type_id=optional_int(data.get("type_id")),
+            author_id=optional_int(data.get("author_id")),
+            correction_id=optional_int(data.get("correction_id")),
+            parent_id=optional_int(data.get("parent_id")),
             level=int(data.get("level") or LEVEL_ROOT),
-            date=_optional_text(data.get("date")),
-            file_path=_optional_text(data.get("file_path")),
-            file_type_id=_optional_int(data.get("file_type_id")),
-            remark=_optional_text(data.get("remark")),
+            date=optional_text(data.get("date")),
+            file_path=optional_text(data.get("file_path")),
+            file_type_id=optional_int(data.get("file_type_id")),
+            remark=optional_text(data.get("remark")),
         )
-
-
-def _optional_text(value: object) -> str | None:
-    if value is None:
-        return None
-    text = str(value)
-    return text if text else None
-
-
-def _optional_int(value: object) -> int | None:
-    if value is None or value == "":
-        return None
-    return int(str(value))

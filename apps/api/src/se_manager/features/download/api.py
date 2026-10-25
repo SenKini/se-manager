@@ -7,7 +7,7 @@ from typing import Any
 from fastapi import APIRouter, Query, Request, status
 from pydantic import BaseModel, ConfigDict, Field
 
-from se_manager.core.db import Database
+from se_manager.core.web import get_database
 from se_manager.features.download.application import commands, queries
 from se_manager.features.download.application.errors import DownloadValidationError
 from se_manager.features.download.domain import models
@@ -60,7 +60,7 @@ def list_downloads(
     page: int = Query(1, ge=1),
     size: int = Query(20, ge=1, le=200),
 ) -> dict[str, Any]:
-    with _database(request).session() as conn:
+    with get_database(request).session() as conn:
         return queries.list_records(
             conn,
             keyword=keyword,
@@ -75,26 +75,26 @@ def list_downloads(
 
 @router.get("/stats")
 def download_stats(request: Request) -> dict[str, int]:
-    with _database(request).session() as conn:
+    with get_database(request).session() as conn:
         return queries.get_stats(conn)
 
 
 @router.get("/archivable")
 def list_archivable(request: Request) -> dict[str, Any]:
-    with _database(request).session() as conn:
+    with get_database(request).session() as conn:
         return queries.list_archivable(conn)
 
 
 @router.get("/{record_id}")
 def get_download(request: Request, record_id: int) -> dict[str, Any]:
-    with _database(request).session() as conn:
+    with get_database(request).session() as conn:
         return queries.get_detail(conn, record_id)
 
 
 @router.post("", status_code=status.HTTP_201_CREATED)
 def create_download(request: Request, payload: DownloadCreate) -> dict[str, Any]:
     try:
-        with _database(request).transaction() as conn:
+        with get_database(request).transaction() as conn:
             return commands.create_download(conn, **payload.model_dump())
     except models.DownloadValidationError as error:
         raise DownloadValidationError(str(error)) from error
@@ -103,7 +103,7 @@ def create_download(request: Request, payload: DownloadCreate) -> dict[str, Any]
 @router.patch("/{record_id}")
 def update_download(request: Request, record_id: int, payload: DownloadUpdate) -> dict[str, Any]:
     try:
-        with _database(request).transaction() as conn:
+        with get_database(request).transaction() as conn:
             return commands.update_download(
                 conn, record_id, **payload.model_dump(exclude_unset=True)
             )
@@ -113,16 +113,11 @@ def update_download(request: Request, record_id: int, payload: DownloadUpdate) -
 
 @router.post("/delete")
 def delete_downloads(request: Request, payload: IdsPayload) -> dict[str, Any]:
-    with _database(request).transaction() as conn:
+    with get_database(request).transaction() as conn:
         return commands.delete_downloads(conn, payload.ids)
 
 
 @router.post("/promote")
 def promote_downloads(request: Request, payload: IdsPayload) -> dict[str, Any]:
-    with _database(request).transaction() as conn:
+    with get_database(request).transaction() as conn:
         return commands.promote_downloads(conn, payload.ids)
-
-
-def _database(request: Request) -> Database:
-    database: Database = request.app.state.database
-    return database

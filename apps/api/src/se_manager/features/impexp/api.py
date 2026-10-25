@@ -9,7 +9,7 @@ from typing import Any
 from fastapi import APIRouter, Query, Request, Response
 from pydantic import BaseModel, ConfigDict, Field
 
-from se_manager.core.db import Database
+from se_manager.core.web import get_database
 from se_manager.features.impexp.application import exporting, importing, preflight
 from se_manager.features.impexp.application.errors import ImportInvalidError
 from se_manager.features.impexp.domain import models
@@ -45,7 +45,7 @@ def export_objects(
     date_to: str | None = Query(None),
 ) -> Response:
     normalized = _kind(kind)
-    with _database(request).session() as conn:
+    with get_database(request).session() as conn:
         content, filename = exporting.export_file(
             conn,
             normalized,
@@ -63,7 +63,7 @@ def run_preflight(request: Request, payload: ImportPayload) -> dict[str, Any]:
     kind = _kind(payload.kind)
     mode = _mode(payload.mode)
     content = _decode(payload.content)
-    with _database(request).session() as conn:
+    with get_database(request).session() as conn:
         try:
             parsed = preflight.parse(conn, kind, mode, content)
         except models.ImportFileError as error:
@@ -80,11 +80,11 @@ def run_import(request: Request, payload: ImportPayload) -> dict[str, Any]:
     content = _decode(payload.content)
     try:
         return importing.execute(
-            _database(request),
+            get_database(request),
             kind,
             mode,
             content,
-            backup_base=str(_database(request).path.parent),
+            backup_base=str(get_database(request).path.parent),
         )
     except (models.ImportValidationError, models.ImportFileError) as error:
         raise ImportInvalidError(str(error)) from error
@@ -117,8 +117,3 @@ def _xlsx(content: bytes, filename: str) -> Response:
         media_type=XLSX_MEDIA_TYPE,
         headers={"Content-Disposition": f'attachment; filename="{filename}"'},
     )
-
-
-def _database(request: Request) -> Database:
-    database: Database = request.app.state.database
-    return database
