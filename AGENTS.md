@@ -15,7 +15,7 @@
 | 只跑前端测试 | `pnpm --dir apps/web run test` |
 | 构建前端 | `pnpm build:web` |
 | 安装打包依赖（Nuitka + pywebview） | `.venv/Scripts/python -m pip install -e "apps/api[packaging]"` |
-| 打包单文件 exe | `pnpm run package`（产物 `build/nuitka/se-manager.exe`） |
+| 打包单文件 exe | **仅用户本人执行** `pnpm run package`（产物 `build/nuitka/se-manager.exe`）；Agent 不打包 |
 | 免打包预览桌面窗口 | `pnpm build:web` 后 `.venv/Scripts/python -m se_manager.desktop` |
 | 新建 feature 骨架 | `pnpm run new:feature -- <name>` |
 
@@ -86,7 +86,8 @@ pytest（`filterwarnings=error`）、前端 typecheck、ESLint、Prettier、Vite
 - 在仓库里写死本机绝对路径；
 - 为了过检查改 `# noqa`/`# type: ignore`/`eslint-disable` 而不修根因；
 - 在 `core` 或 `api` 层堆业务逻辑；
-- 直接提交未经 `pnpm check` 的改动。
+- 直接提交未经 `pnpm check` 的改动；
+- 由 Agent 运行 `pnpm run package` 或任何 Nuitka 打包命令（打包一律由用户执行）。
 
 ## 文档
 
