@@ -22,6 +22,8 @@
    关窗后停服务。`--serve` 只起服务（默认 :8765）便于排查。
 5. 冻结态数据目录就是 exe 所在目录（便携形态）：数据库 `<exe 目录>/se-manager.db`、日志
    `<exe 目录>/logs/se-manager.log`；开发态写仓库内 `build/data`（2026-10-25 起，不再依赖系统用户目录）。启动失败用 `MessageBoxW` 兜底
+   （exe 目录靠 onefile 父进程路径解析：子进程的 `sys.executable` 指向 `%TEMP%` 解包缓存，
+   直接用会把数据库写进缓存目录，移动 exe 后就「读不到同目录的 db」）
    （没有控制台）。
 6. 编译态路径根改为 `Path(__file__).resolve().parents[2]`：onefile 会把包解到临时目录，
    而 `sys.argv[0]` 指向 exe 所在目录，取不到 `web/` 与 `migrations/`。

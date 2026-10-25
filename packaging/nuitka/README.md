@@ -48,6 +48,9 @@ exe 会被占用，脚本会提示先关闭窗口（或 `taskkill /IM se-manager
   （`--onefile-cache-mode=cached`，命中时只做 CRC 校验，不再解压写盘）→ 挑空闲端口起本地服务
   → 打开 1280×820 窗口；删掉该目录或升级版本号会让下次启动重新解包；
 - 数据：与 exe 同目录的 `se-manager.db`（便携形态，`SE_MANAGER_DATA_DIR` 可覆盖），exe 不可放在只读目录；
+  目录按「真正被双击的 exe」解析——onefile 子进程里的 `sys.executable` 指向解包缓存，
+  直接用会把 db 写进 `%TEMP%`，所以 `core/paths.py` 从 `NUITKA_ONEFILE_PARENT` 取父进程路径；
+  移动 exe 时把 `se-manager.db` 一起挪走即可；
 - 日志：exe 同目录 `logs\se-manager.log`；启动失败会弹窗提示；
 - 排查：`se-manager.exe --serve` 只起服务（默认 8765，`SE_MANAGER_PORT` 可改），用浏览器访问。
 

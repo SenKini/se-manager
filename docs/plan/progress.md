@@ -94,8 +94,11 @@
 - 启动兜底：`desktop.main()` 把 `Settings()` 与 `configure_logging()` 也纳入异常处理
   （exe 放在只读目录时退回内存日志并回写 WARNING），并在启动时记录
   `executable / frozen / data_dir`，避免无控制台时静默退出。
-- 产物：`build/nuitka/se-manager.exe` 33,625,600 字节（32.1 MB）；`--serve` 冒烟 health 200、
-  数据库与 `logs/se-manager.log` 落在数据目录。
+- 产物：`build/nuitka/se-manager.exe` 33,625,600 字节（32.1 MB）；`--serve` 冒烟 health 200。
+- 数据目录修正（用户反馈「移动 exe 后读不到同目录 db」）：onefile 子进程里的 `sys.executable` 指向
+  `%TEMP%` 解包缓存，`executable_dir()` 原先直接用它，导致 db 与日志写进缓存目录。改为优先从
+  `NUITKA_ONEFILE_PARENT` 取父进程路径（`QueryFullProcessImageNameW`），取不到才退回 `sys.executable`；
+  `test_paths.py` 补 3 例（父进程优先、无环境变量、非法 pid）。
 
 ## 已验证的事实
 

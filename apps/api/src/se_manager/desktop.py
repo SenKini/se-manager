@@ -24,7 +24,7 @@ import uvicorn
 from se_manager.app import create_app
 from se_manager.core.config import Settings
 from se_manager.core.logging import configure_logging
-from se_manager.core.paths import is_frozen
+from se_manager.core.paths import executable_dir, is_frozen
 
 WINDOW_TITLE = "se-manager"
 WINDOW_WIDTH = 1280
@@ -159,7 +159,11 @@ def main(argv: Sequence[str] | None = None) -> int:
         logger.warning("日志文件不可写：%s", exc)
 
     logger.info(
-        "启动：executable=%s frozen=%s data_dir=%s", sys.executable, is_frozen(), settings.data_dir
+        "启动：executable=%s frozen=%s exe_dir=%s data_dir=%s",
+        sys.executable,
+        is_frozen(),
+        executable_dir(),
+        settings.data_dir,
     )
 
     try:
