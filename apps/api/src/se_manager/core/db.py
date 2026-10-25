@@ -31,6 +31,19 @@ class Database:
         finally:
             conn.close()
 
+    @contextmanager
+    def transaction(self) -> Iterator[sqlite3.Connection]:
+        """写事务：正常退出提交，异常回滚。"""
+        conn = self.connect()
+        try:
+            yield conn
+            conn.commit()
+        except BaseException:
+            conn.rollback()
+            raise
+        finally:
+            conn.close()
+
     def initialize(self) -> list[str]:
         with self.session() as conn:
             return apply_migrations(conn, self.migrations_dir)

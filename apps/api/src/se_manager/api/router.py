@@ -5,6 +5,8 @@ from __future__ import annotations
 from fastapi import APIRouter
 
 from se_manager.api.health import router as health_router
+from se_manager.features.resource.api import router as resource_router
 
 api_router = APIRouter()
 api_router.include_router(health_router)
+api_router.include_router(resource_router)

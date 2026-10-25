@@ -1,0 +1,114 @@
+"""资源写用例：校验、编号、文件类型自动维护（R-015 / R-017 / R-022）。"""
+
+from __future__ import annotations
+
+import sqlite3
+from pathlib import Path
+from typing import Any
+
+from se_manager.features.resource.application import queries
+from se_manager.features.resource.application.codes import allocate_code
+from se_manager.features.resource.application.errors import ValidationError
+from se_manager.features.resource.domain.models import FILE_TYPE_DIRECTORY, FILE_TYPE_FILE
+from se_manager.features.resource.infrastructure import repository
+
+_TEXT_FIELDS = ("alias", "cover_path", "date", "remark")
+_INT_FIELDS = ("type_id", "author_id", "correction_id")
+
+
+def create_resource(
+    conn: sqlite3.Connection,
+    *,
+    title: str | None = None,
+    type_id: int | None = None,
+    alias: str | None = None,
+    cover_path: str | None = None,
+    author_id: int | None = None,
+    correction_id: int | None = None,
+    date: str | None = None,
+    file_path: str | None = None,
+    remark: str | None = None,
+) -> dict[str, Any]:
+    _ensure_type(conn, type_id)
+    normalized_path = _normalize_path(file_path)
+    data: dict[str, Any] = {
+        "code": allocate_code(conn, type_id),
+        "title": _require_title(title),
+        "type_id": type_id,
+        "alias": _optional_text(alias),
+        "cover_path": _optional_text(cover_path),
+        "author_id": author_id,
+        "correction_id": correction_id,
+        "date": _optional_text(date),
+        "file_path": normalized_path,
+        "file_type_id": _detect_file_type(normalized_path),
+        "remark": _optional_text(remark),
+    }
+    resource_id = repository.insert_resource(conn, data)
+    return queries.get_detail(conn, resource_id)
+
+
+def update_resource(
+    conn: sqlite3.Connection, resource_id: int, **changes: object
+) -> dict[str, Any]:
+    queries.get_detail(conn, resource_id)
+    data: dict[str, Any] = {}
+    if "title" in changes:
+        data["title"] = _require_title(changes["title"])
+    for name in _TEXT_FIELDS:
+        if name in changes:
+            data[name] = _optional_text(changes[name])
+    for name in _INT_FIELDS:
+        if name in changes:
+            data[name] = _optional_int(changes[name])
+    if "type_id" in changes:
+        _ensure_type(conn, data["type_id"])
+    if "file_path" in changes:
+        normalized_path = _normalize_path(_optional_text(changes["file_path"]))
+        data["file_path"] = normalized_path
+        data["file_type_id"] = _detect_file_type(normalized_path)
+    repository.update_resource(conn, resource_id, data)
+    return queries.get_detail(conn, resource_id)
+
+
+def _ensure_type(conn: sqlite3.Connection, type_id: int | None) -> None:
+    if type_id is None:
+        return
+    if not repository.type_belongs_to_resources(conn, type_id):
+        raise ValidationError(f"资源类型不存在: {type_id}")
+
+
+def _require_title(value: object) -> str:
+    text = "" if value is None else str(value).strip()
+    if not text:
+        raise ValidationError("标题不能为空")
+    return text
+
+
+def _optional_text(value: object) -> str | None:
+    if value is None:
+        return None
+    text = str(value).strip()
+    return text or None
+
+
+def _optional_int(value: object) -> int | None:
+    if value is None or value == "":
+        return None
+    try:
+        return int(str(value))
+    except ValueError as exc:
+        raise ValidationError(f"需要整数值: {value}") from exc
+
+
+def _normalize_path(value: str | None) -> str | None:
+    text = _optional_text(value)
+    if text is None:
+        return None
+    return str(Path(text).expanduser().resolve())
+
+
+def _detect_file_type(file_path: str | None) -> int | None:
+    if file_path is None:
+        return None
+    return FILE_TYPE_DIRECTORY if Path(file_path).is_dir() else FILE_TYPE_FILE

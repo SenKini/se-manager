@@ -9,6 +9,12 @@ from typing import Any
 LEVEL_ROOT = 0
 LEVEL_CHILD = 1
 
+# 资源类型树挂在字典大类 2（resource_type）下。
+RESOURCE_TYPE_ROOT_ID = 2
+
+FILE_TYPE_FILE = 301
+FILE_TYPE_DIRECTORY = 302
+
 
 class InvalidCodeError(ValueError):
     """编号无法解析成「前缀 + 流水号」。"""

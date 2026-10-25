@@ -3,15 +3,12 @@
 from __future__ import annotations
 
 import sqlite3
-from typing import Final
 
 from se_manager.features.resource.domain.codes import (
     FALLBACK_PREFIX,
     compose_code,
     split_code,
 )
-
-RESOURCE_TYPE_ROOT_ID: Final = 2
 
 
 def prefix_for_type(conn: sqlite3.Connection, type_id: int | None) -> str:
