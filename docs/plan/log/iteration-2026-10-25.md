@@ -89,6 +89,33 @@
 - 需求条目：R-074。
 
 
+## 迭代 15：目录扫描范围改为懒加载目录树（2026-10-25）
+
+- 需求（用户 m10123 原话）：「目录扫描界面的扫描范围应该是一个懒加载的目录树，可以扫描子目录」。
+- 后端：`GET /api/archive/subdirs` 增加可选 `path` 查询参数，不传时列归档主目录的直接子目录，
+  传了则逐层下钻；返回 `{root, path, items}`，每项含 `name/path/entry_count/has_subdirs`。
+  新增 `archive/domain/models.DirNode` 与 `archive/infrastructure/files.list_dir_nodes`
+  （只列目录、不递归统计大小）；`list_dir_nodes` 与 `scan_directory` 共用 `_sort_key`。
+  路径校验失败（相对路径、空路径、不存在、越界）统一转成 400；单个子目录不可读时跳过，
+  指向归档主目录外的 junction/symlink 不进入目录树。`scan_scope` 规则不变，任意层级子目录都能扫描。
+- 前端：`ArchiveScanView` 把一级子目录按钮列表换成 Element Plus `el-tree` 的 `lazy` + `load`；
+  根节点加载后默认选中并扫描第一个子目录，点击节点切换扫描范围，点展开箭头加载下一层；
+  切换范围先清空旧条目并禁用「下一步」，过期响应不覆盖新范围，加载失败用 `reject` 保留可重试状态；
+  `api.listArchiveSubdirs(path?)`、`types.ArchiveSubdirListing` 与 `ArchiveSubdir.has_subdirs` 同步。
+- 测试：新增 `apps/api/tests/test_archive_scan.py` 8 例（直接子目录、逐层下钻、越界 400、根路径、
+  相对路径 400、文件/不存在 400、不可读子目录跳过、深层范围扫描）；新增
+  `apps/web/tests/archive-scan.spec.ts` 6 例（首屏默认扫描、展开懒加载、切换清空并禁用下一步、
+  过期响应不覆盖、加载失败可重试、空根目录）。
+- 门禁：`pnpm check` 全绿（ruff format 212 files、ruff check、mypy 147 files、import-linter 4 kept、
+  pytest 155 passed、前端 typecheck/ESLint/Prettier、Vitest 14 文件 45 例）。顺带修掉
+  `version.py` 与两个 `package.json` 缺文件尾换行导致的格式门禁红灯。
+- 开发态实测：`GET /api/archive/subdirs` 200 且返回 `path` 与 `has_subdirs`；传
+  `D:/涩涩-待归档/动画` 200 返回下一层目录；`D:/nope` 400「目录必须在归档主目录内」。
+  headless Edge 打开 `/archive/scan`：默认选中并扫描第一个子目录，展开「动画」加载下一层；
+  截图 `build/artifacts/m10123-scan-tree.png`、`build/artifacts/m10123-scan-tree-expanded.png`、
+  `build/artifacts/m10123-scan-child.png`（点选深层子目录后扫描到 4 个条目）。
+- 文档：需求 `R-075`，进度归档段落同步。
+
 ## 维护轮 2：迁移整合、清理与结构基线（2026-10-25）
 
 - 迁移整合：`0003_download_record_path.sql` 的 `path` 列并回 `0001_schema.sql`，`0004_config_log_type.sql`

@@ -51,9 +51,10 @@
 - 目录：归档 401 / 资源 402 / 日志 403 / 备份 404，同类型主目录唯一且不可删。
 - 下载记录：状态 101→102→103 单向推进，编辑接口不接受状态；批量推进逐条返回 rejected；
   `POST /api/downloads/archive` 把 102 标成 103；删记录不删磁盘文件。
-- 归档：`preflight|scan|preview-codes|execute`，来源 download/scan，`mode=incremental|replace`
+- 归档：`preflight|scan|preview-codes|execute|subdirs`，来源 download/scan，`mode=incremental|replace`
   （replace 先删该作者全部一级资源）；归档即预填的资源新增；二级编号按自身类型分配，
-  默认取上级类型下第一个二级类型。
+  默认取上级类型下第一个二级类型。扫描范围用懒加载目录树（`GET /api/archive/subdirs?path=` 逐层取直接子目录），
+  任意层级子目录都可扫描。
 - 对账：文件缺失、未登记文件、重复编号、流水号异常、孤儿扩展值五类，只读、可中断、导出 xlsx。
 - 导入导出：模板/导出/预检/导入（xlsx base64，按表头名识别列，扩展列 `扩展:字段名`）；
   覆盖模式先 `VACUUM INTO` 备份到 404 目录。

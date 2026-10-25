@@ -50,22 +50,22 @@ def list_downloads(conn: sqlite3.Connection) -> dict[str, Any]:
     return download_queries.list_archivable(conn)
 
 
-def list_subdirs(conn: sqlite3.Connection) -> dict[str, Any]:
+def list_subdirs(conn: sqlite3.Connection, raw_path: object = None) -> dict[str, Any]:
+    """列一个目录的直接子目录；不传 path 时列归档主目录，传了则逐层下钻（R-075）。"""
     archive = _require_main_dir(conn, DIR_TYPE_ARCHIVE)
     root = Path(str(archive["path"]))
     if not root.is_dir():
         raise ArchiveInvalidError(f"归档主目录不存在: {root}")
-    items = [
-        {
-            "name": entry.name,
-            "path": entry.path,
-            "entry_count": len(entry.children),
-            "modified_at": entry.modified_at,
-        }
-        for entry in files.scan_directory(root)
-        if entry.is_dir
-    ]
-    return {"root": str(root), "items": items}
+    scope = root if raw_path in (None, "") else models.normalize_path(raw_path)
+    if scope.resolve() != root.resolve() and not models.is_within(scope, root):
+        raise ArchiveInvalidError(f"目录必须在归档主目录内: {scope}")
+    if not scope.is_dir():
+        raise ArchiveInvalidError(f"目录不存在: {scope}")
+    return {
+        "root": str(root),
+        "path": str(scope),
+        "items": [node.to_dict() for node in files.list_dir_nodes(scope)],
+    }
 
 
 def scan_scope(conn: sqlite3.Connection, raw_path: object) -> dict[str, Any]:

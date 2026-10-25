@@ -6,7 +6,7 @@ import type {
   ArchiveMode,
   ArchiveResult,
   ArchiveSource,
-  ArchiveSubdir,
+  ArchiveSubdirListing,
   Preflight,
   PreviewCodeItem,
   PreviewCodes,
@@ -21,8 +21,9 @@ export function listArchiveDownloads(): Promise<{ items: ArchivableDownload[]; t
   return api.get<{ items: ArchivableDownload[]; total: number }>('/archive/downloads')
 }
 
-export function listArchiveSubdirs(): Promise<{ root: string; items: ArchiveSubdir[] }> {
-  return api.get<{ root: string; items: ArchiveSubdir[] }>('/archive/subdirs')
+export function listArchiveSubdirs(path?: string): Promise<ArchiveSubdirListing> {
+  const query = path ? `?path=${encodeURIComponent(path)}` : ''
+  return api.get<ArchiveSubdirListing>('/archive/subdirs' + query)
 }
 
 export function scanScope(path: string): Promise<ScanScope> {

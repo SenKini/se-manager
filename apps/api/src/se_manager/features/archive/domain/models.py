@@ -100,6 +100,24 @@ class ScanEntry:
 
 
 @dataclass(frozen=True, slots=True)
+class DirNode:
+    """目录树节点：只描述一层子目录，供扫描范围逐层懒加载。"""
+
+    name: str
+    path: str
+    entry_count: int
+    has_subdirs: bool
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "name": self.name,
+            "path": self.path,
+            "entry_count": self.entry_count,
+            "has_subdirs": self.has_subdirs,
+        }
+
+
+@dataclass(frozen=True, slots=True)
 class ArchiveChildInput:
     name: str
     title: str | None = None

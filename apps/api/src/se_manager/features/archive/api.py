@@ -96,9 +96,9 @@ def list_downloads(request: Request) -> dict[str, Any]:
 
 
 @router.get("/subdirs")
-def list_subdirs(request: Request) -> dict[str, Any]:
+def list_subdirs(request: Request, path: str | None = None) -> dict[str, Any]:
     with get_database(request).session() as conn:
-        return _map_errors(queries.list_subdirs, conn)
+        return _map_errors(queries.list_subdirs, conn, path)
 
 
 @router.post("/scan")
@@ -112,7 +112,7 @@ def preview_codes(request: Request, payload: PreviewCodesPayload) -> dict[str, A
     with get_database(request).session() as conn:
         items = None if payload.items is None else [item.model_dump() for item in payload.items]
         if items is None and not payload.type_ids:
-            raise models.ArchiveValidationError("缺少要预览的条目")
+            raise ArchiveInvalidError("缺少要预览的条目")
         return queries.preview_codes(conn, payload.type_ids, items)
 
 
@@ -130,7 +130,9 @@ def execute(request: Request, payload: ExecutePayload) -> dict[str, Any]:
 def _map_errors(func: Callable[..., dict[str, Any]], *args: Any, **kwargs: Any) -> dict[str, Any]:
     try:
         return func(*args, **kwargs)
-    except (models.ArchiveValidationError, ArchiveInvalidError):
+    except ArchiveInvalidError:
         raise
+    except models.ArchiveValidationError as error:
+        raise ArchiveInvalidError(str(error)) from error
     except Exception as error:
         raise ArchiveInvalidError(str(error)) from error

@@ -7,7 +7,13 @@ import shutil
 from datetime import datetime
 from pathlib import Path
 
-from se_manager.features.archive.domain.models import ScanEntry, naming_target, same_drive
+from se_manager.features.archive.domain.models import (
+    DirNode,
+    ScanEntry,
+    is_within,
+    naming_target,
+    same_drive,
+)
 
 TIME_FORMAT = "%Y-%m-%d %H:%M:%S"
 
@@ -23,17 +29,40 @@ def scan_directory(scope: Path) -> list[ScanEntry]:
     if not scope.is_dir():
         raise MoveError(f"扫描范围不是目录: {scope}")
     entries: list[ScanEntry] = []
-    for child in sorted(scope.iterdir(), key=lambda item: (not item.is_dir(), item.name.lower())):
+    for child in sorted(scope.iterdir(), key=_sort_key):
         children: tuple[ScanEntry, ...] = ()
         if child.is_dir():
             children = tuple(
                 _make_entry(grandchild, with_children=False)
-                for grandchild in sorted(
-                    child.iterdir(), key=lambda item: (not item.is_dir(), item.name.lower())
-                )
+                for grandchild in sorted(child.iterdir(), key=_sort_key)
             )
         entries.append(_replace_children(_make_entry(child, with_children=False), children))
     return entries
+
+
+def list_dir_nodes(scope: Path) -> list[DirNode]:
+    """只列直接子目录，带上是否有下一层与直接条目数（懒加载目录树用，不递归统计大小）。"""
+    if not scope.is_dir():
+        raise MoveError(f"目录不存在: {scope}")
+    nodes: list[DirNode] = []
+    for child in sorted(scope.iterdir(), key=_sort_key):
+        try:
+            # junction/symlink 指向目录树外时跳过，避免列出点不开、还会泄露外部条目数的节点。
+            if not child.is_dir() or not is_within(child, scope):
+                continue
+            entries = list(child.iterdir())
+        except OSError:
+            # 单个子目录不可读（权限/占用/刚被删）不应让整棵树加载失败。
+            continue
+        nodes.append(
+            DirNode(
+                name=child.name,
+                path=str(child),
+                entry_count=len(entries),
+                has_subdirs=any(entry.is_dir() for entry in entries),
+            )
+        )
+    return nodes
 
 
 def move_into(source: Path, target_dir: Path, code: str) -> Path:
@@ -94,6 +123,10 @@ def _make_entry(path: Path, *, with_children: bool) -> ScanEntry:
         modified_at=datetime.fromtimestamp(stat.st_mtime).strftime(TIME_FORMAT),
         children=children,
     )
+
+
+def _sort_key(path: Path) -> tuple[bool, str]:
+    return (not path.is_dir(), path.name.lower())
 
 
 def _replace_children(entry: ScanEntry, children: tuple[ScanEntry, ...]) -> ScanEntry:

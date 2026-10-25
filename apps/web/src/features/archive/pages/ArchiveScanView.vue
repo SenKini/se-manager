@@ -1,6 +1,8 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { nextTick, ref } from 'vue'
 import { useRouter } from 'vue-router'
+
+import type { LoadFunction, TreeInstance } from 'element-plus'
 
 import AppShell from '@/components/AppShell.vue'
 import { listArchiveSubdirs, scanScope } from '../api'
@@ -8,43 +10,60 @@ import { formatSize, saveBatch } from '../state'
 import type { ArchiveBatchItem, ArchiveSubdir, ScanEntry } from '../types'
 
 const router = useRouter()
+const treeRef = ref<TreeInstance>()
 const root = ref('')
-const subdirs = ref<ArchiveSubdir[]>([])
 const scope = ref('')
 const entries = ref<ScanEntry[]>([])
-const loading = ref(false)
+const scanning = ref(false)
 const error = ref('')
+
+const treeProps = {
+  label: 'name',
+  isLeaf: (data: ArchiveSubdir) => !data.has_subdirs,
+}
 
 function report(cause: unknown) {
   error.value = cause instanceof Error ? cause.message : String(cause)
 }
 
-async function loadSubdirs() {
-  loading.value = true
+async function selectScope(path: string) {
+  scope.value = path
+  scanning.value = true
   error.value = ''
+  entries.value = []
   try {
-    const data = await listArchiveSubdirs()
-    root.value = data.root
-    subdirs.value = data.items
-    if (!scope.value && data.items.length > 0) {
-      await selectScope(data.items[0]!.path)
-    }
+    const data = await scanScope(path)
+    if (scope.value !== path) return
+    entries.value = data.items
   } catch (cause) {
+    if (scope.value !== path) return
+    entries.value = []
     report(cause)
   } finally {
-    loading.value = false
+    if (scope.value === path) scanning.value = false
   }
 }
 
-async function selectScope(path: string) {
-  scope.value = path
+const loadNode: LoadFunction = async (node, resolve, reject) => {
   try {
-    const data = await scanScope(path)
-    entries.value = data.items
+    const parent = node.level === 0 ? undefined : (node.data as ArchiveSubdir).path
+    const data = await listArchiveSubdirs(parent)
+    root.value = data.root
+    resolve(data.items)
+    if (node.level === 0 && !scope.value && data.items.length > 0) {
+      const first = data.items[0]!
+      await nextTick()
+      treeRef.value?.setCurrentKey(first.path)
+      await selectScope(first.path)
+    }
   } catch (cause) {
-    entries.value = []
     report(cause)
+    reject()
   }
+}
+
+function onNodeClick(data: ArchiveSubdir) {
+  void selectScope(data.path)
 }
 
 function rescan() {
@@ -71,8 +90,6 @@ function next() {
   saveBatch({ source: 'scan', items })
   void router.push({ name: 'archive-review' })
 }
-
-onMounted(loadSubdirs)
 </script>
 
 <template>
@@ -89,7 +106,7 @@ onMounted(loadSubdirs)
         <el-button
           type="primary"
           data-test="next-review"
-          :disabled="entries.length === 0"
+          :disabled="scanning || entries.length === 0"
           @click="next"
         >
           下一步 · 确认一级清单
@@ -118,27 +135,34 @@ onMounted(loadSubdirs)
             <h3>扫描范围</h3>
             <span class="count root-path">{{ root }}</span>
           </div>
-          <el-scrollbar>
-            <button
-              v-for="item in subdirs"
-              :key="item.path"
-              type="button"
-              class="side-item"
-              :class="{ active: item.path === scope }"
-              @click="selectScope(item.path)"
+          <el-scrollbar class="tree-scroll">
+            <el-tree
+              ref="treeRef"
+              class="dir-tree"
+              lazy
+              node-key="path"
+              highlight-current
+              :props="treeProps"
+              :load="loadNode"
+              :expand-on-click-node="false"
+              empty-text="归档主目录下还没有子目录"
+              @node-click="onNodeClick"
             >
-              <span class="side-name">{{ item.name }}</span>
-              <span class="side-note">{{ item.entry_count }} 条目</span>
-            </button>
-            <p v-if="subdirs.length === 0" class="empty">归档主目录下还没有子目录</p>
+              <template #default="{ data }">
+                <span class="tree-row">
+                  <span class="tree-name">{{ data.name }}</span>
+                  <span class="tree-note">{{ data.entry_count }} 条目</span>
+                </span>
+              </template>
+            </el-tree>
           </el-scrollbar>
-          <p class="panel-foot hint">仅可选择子目录作为扫描范围</p>
+          <p class="panel-foot hint">点击目录作为扫描范围，展开箭头可继续下钻子目录</p>
         </aside>
 
         <div class="panel">
           <div class="panel-toolbar">
             <span class="dim">范围内每个条目会生成一条一级资源</span>
-            <el-button :loading="loading" @click="rescan">重新扫描</el-button>
+            <el-button :loading="scanning" @click="rescan">重新扫描</el-button>
           </div>
           <div class="panel-body">
             <el-table :data="entries" height="100%" row-key="path">
@@ -193,16 +217,55 @@ onMounted(loadSubdirs)
   white-space: nowrap;
 }
 
-.panel-foot.hint {
-  margin: 0;
-  font-size: 11.5px;
+.tree-scroll {
+  flex: 1;
+  min-height: 0;
+}
+
+.dir-tree {
+  padding: 4px 0;
+  background: transparent;
+}
+
+.tree-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  padding-right: 10px;
+}
+
+.tree-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tree-note {
+  flex: none;
+  font-size: 11px;
   color: var(--mute-2);
 }
 
-.empty {
-  padding: 16px;
+:deep(.el-tree-node__content) {
+  height: 34px;
+  border-bottom: 1px solid var(--line-soft);
+}
+
+:deep(.el-tree-node__content:hover) {
+  background: var(--surface-2);
+}
+
+:deep(.el-tree-node.is-current > .el-tree-node__content) {
+  color: var(--ink);
+  background: var(--brass-wash);
+  box-shadow: inset 2px 0 0 var(--brass);
+}
+
+.panel-foot.hint {
   margin: 0;
-  font-size: 12.5px;
+  font-size: 11.5px;
   color: var(--mute-2);
 }
 </style>

@@ -29,7 +29,13 @@ export interface ArchiveSubdir {
   name: string
   path: string
   entry_count: number
-  modified_at: string
+  has_subdirs: boolean
+}
+
+export interface ArchiveSubdirListing {
+  root: string
+  path: string
+  items: ArchiveSubdir[]
 }
 
 export interface ScanEntry {
