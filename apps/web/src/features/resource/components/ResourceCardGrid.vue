@@ -40,7 +40,8 @@ const DOT_CLASS: Record<string, string> = {
 <style scoped>
 .cards {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  grid-auto-rows: 1fr;
   align-content: start;
   gap: 16px;
   padding: 16px 24px;
@@ -48,10 +49,8 @@ const DOT_CLASS: Record<string, string> = {
 }
 
 .card {
-  align-self: start;
-}
-
-.card {
+  display: flex;
+  flex-direction: column;
   padding: 0;
   border-color: var(--line);
   background: var(--surface);
@@ -59,6 +58,9 @@ const DOT_CLASS: Record<string, string> = {
 }
 
 .card :deep(.el-card__body) {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
   padding: 12px;
 }
 
@@ -70,7 +72,7 @@ const DOT_CLASS: Record<string, string> = {
 .cover {
   display: grid;
   place-items: center;
-  height: 104px;
+  height: 140px;
   margin-bottom: 9px;
   font-family: var(--font-serif);
   font-size: 30px;
@@ -88,11 +90,17 @@ const DOT_CLASS: Record<string, string> = {
 }
 
 .ctitle {
+  display: -webkit-box;
+  overflow: hidden;
   margin: 3px 0 7px;
   font-family: var(--font-serif);
   font-size: 13.5px;
   font-weight: 600;
   line-height: 1.35;
+  word-break: break-word;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
 }
 
 .cmeta {
@@ -134,7 +142,7 @@ const DOT_CLASS: Record<string, string> = {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin-top: 10px;
+  margin-top: auto;
   padding-top: 8px;
   border-top: 1px solid var(--line-soft);
 }

@@ -7,12 +7,14 @@ import AppShell from '@/components/AppShell.vue'
 import PagerFooter from '@/components/PagerFooter.vue'
 
 import ExportButton from '@/components/ExportButton.vue'
+import { listAuthorOptions } from '@/features/author/api'
 import { listOptions } from '@/features/dictionary/api'
 import { exportPath } from '@/features/impexp/api'
 import { RESOURCE_TYPE_ROOT_ID } from '@/features/dictionary/types'
 import { deleteResources, listResources } from '../api'
 import ResourceCardGrid from '../components/ResourceCardGrid.vue'
 import ResourceChildrenDialog from '../components/ResourceChildrenDialog.vue'
+import type { AuthorOption } from '@/features/author/types'
 import type { DictNode } from '@/features/dictionary/types'
 import type { Resource } from '../types'
 
@@ -21,9 +23,12 @@ const PAGE_SIZE = 20
 const router = useRouter()
 const items = ref<Resource[]>([])
 const types = ref<DictNode[]>([])
+const authors = ref<AuthorOption[]>([])
 const total = ref(0)
 const page = ref(1)
 const typeId = ref<number | null>(null)
+const authorId = ref<number | null>(null)
+const dateRange = ref<[string, string] | null>(null)
 const keyword = ref('')
 const view = ref<'table' | 'cards'>('table')
 const loading = ref(false)
@@ -39,6 +44,9 @@ async function load() {
       page: page.value,
       size: PAGE_SIZE,
       type_id: typeId.value ?? undefined,
+      author_id: authorId.value ?? undefined,
+      date_from: dateRange.value?.[0],
+      date_to: dateRange.value?.[1],
       keyword: keyword.value.trim() || undefined,
     })
     items.value = data.items
@@ -52,7 +60,12 @@ async function load() {
 
 async function loadTypes() {
   try {
-    types.value = await listOptions(RESOURCE_TYPE_ROOT_ID)
+    const [typeList, authorList] = await Promise.all([
+      listOptions(RESOURCE_TYPE_ROOT_ID),
+      listAuthorOptions(),
+    ])
+    types.value = typeList
+    authors.value = authorList
   } catch (cause) {
     error.value = cause instanceof Error ? cause.message : String(cause)
   }
@@ -66,6 +79,8 @@ function applyFilter() {
 function reset() {
   keyword.value = ''
   typeId.value = null
+  authorId.value = null
+  dateRange.value = null
   page.value = 1
   void load()
 }
@@ -74,7 +89,7 @@ watch(keyword, () => {
   clearTimeout(timer)
   timer = setTimeout(applyFilter, 250)
 })
-watch([typeId, page], applyFilter)
+watch([typeId, authorId, dateRange, page], applyFilter)
 onMounted(() => {
   void loadTypes()
   void load()
@@ -98,7 +113,7 @@ async function remove(row: Resource) {
         row.code +
         ' ' +
         row.title +
-        '」吗？其二级资源与扩展值会一并删除，磁盘文件保留。',
+        '」吗？其二级资源与扩展值会一并删除，数据目录内的文件也会同步删除。',
       '删除资源',
       { type: 'warning', confirmButtonText: '删除', cancelButtonText: '取消' },
     )
@@ -107,8 +122,11 @@ async function remove(row: Resource) {
   }
   try {
     const result = await deleteResources([row.id])
-    const cascaded = result.cascaded.length
-    ElMessage.success(cascaded ? '已删除，连带 ' + cascaded + ' 条二级' : '已删除')
+    const parts = ['已删除']
+    if (result.cascaded.length) parts.push('连带 ' + result.cascaded.length + ' 条二级')
+    if (result.files_deleted.length) parts.push('删除文件 ' + result.files_deleted.length + ' 个')
+    if (result.files_skipped.length) parts.push('跳过文件 ' + result.files_skipped.length + ' 个')
+    ElMessage.success(parts.join('，'))
     await load()
   } catch (cause) {
     error.value = cause instanceof Error ? cause.message : String(cause)
@@ -130,6 +148,9 @@ async function remove(row: Resource) {
             exportPath('resource', {
               keyword: keyword.trim() || undefined,
               type_id: typeId ?? undefined,
+              author_id: authorId ?? undefined,
+              date_from: dateRange?.[0],
+              date_to: dateRange?.[1],
             })
           "
         />
@@ -139,9 +160,32 @@ async function remove(row: Resource) {
 
     <section class="filters">
       <el-input v-model="keyword" class="search" placeholder="搜索标题 / 别名 / 编号" clearable />
-      <el-select v-model="typeId" style="width: 140px" placeholder="全部类型" clearable>
+      <el-select v-model="typeId" style="width: 128px" placeholder="全部类型" clearable>
         <el-option v-for="type in types" :key="type.id" :label="type.label" :value="type.id" />
       </el-select>
+      <el-select
+        v-model="authorId"
+        style="width: 150px"
+        placeholder="全部作者"
+        filterable
+        clearable
+      >
+        <el-option
+          v-for="author in authors"
+          :key="author.id"
+          :label="author.name"
+          :value="author.id"
+        />
+      </el-select>
+      <el-date-picker
+        v-model="dateRange"
+        type="daterange"
+        value-format="YYYY-MM-DD"
+        start-placeholder="起始日期"
+        end-placeholder="结束日期"
+        style="width: 240px"
+        range-separator="-"
+      />
       <el-button link type="primary" @click="reset">重置</el-button>
       <div class="fright">
         <el-radio-group v-model="view" class="seg" size="small">

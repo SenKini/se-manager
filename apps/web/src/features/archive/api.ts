@@ -3,6 +3,7 @@ import { api } from '@/api/client'
 import type {
   ArchivableDownload,
   ArchiveItemInput,
+  ArchiveMode,
   ArchiveResult,
   ArchiveSource,
   ArchiveSubdir,
@@ -33,6 +34,7 @@ export function previewCodes(typeIds: (number | null)[]): Promise<{ codes: (stri
 export function executeArchive(
   source: ArchiveSource,
   items: ArchiveItemInput[],
+  mode: ArchiveMode = 'incremental',
 ): Promise<ArchiveResult> {
-  return api.post<ArchiveResult>('/archive/execute', { source, items })
+  return api.post<ArchiveResult>('/archive/execute', { source, mode, items })
 }

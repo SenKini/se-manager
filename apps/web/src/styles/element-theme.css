@@ -152,3 +152,9 @@
   font-size: 16px;
   color: var(--ink);
 }
+
+/* 弹窗内容在窗口高度不足时自己滚动，避免底部按钮被裁掉 */
+.el-dialog__body {
+  max-height: calc(100vh - 220px);
+  overflow-y: auto;
+}

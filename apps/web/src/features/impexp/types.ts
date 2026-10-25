@@ -26,6 +26,7 @@ export interface ExportFilters {
   keyword?: string
   type_id?: number
   status_id?: number
+  author_id?: number
   date_from?: string
   date_to?: string
 }

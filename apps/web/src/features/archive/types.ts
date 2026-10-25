@@ -41,6 +41,11 @@ export interface ScanEntry {
   children: ScanEntry[]
 }
 
+export interface ArchiveExtraInput {
+  field_id: number
+  value: string | null
+}
+
 export interface ArchiveChildInput {
   name: string
   title?: string | null
@@ -48,6 +53,8 @@ export interface ArchiveChildInput {
   author_id?: number | null
   date?: string | null
   remark?: string | null
+  cover_path?: string | null
+  extras?: ArchiveExtraInput[]
 }
 
 export interface ArchiveItemInput {
@@ -59,6 +66,8 @@ export interface ArchiveItemInput {
   correction_id?: number | null
   date?: string | null
   remark?: string | null
+  cover_path?: string | null
+  extras?: ArchiveExtraInput[]
   children?: ArchiveChildInput[]
 }
 
@@ -82,6 +91,8 @@ export interface DictOption {
   label: string
   value: string | null
 }
+
+export type ArchiveMode = 'incremental' | 'replace'
 
 export interface ArchiveBatch {
   source: ArchiveSource
@@ -112,6 +123,8 @@ export interface ArchiveErrorItem {
 
 export interface ArchiveResult {
   source: ArchiveSource
+  mode?: ArchiveMode
+  replaced?: number
   succeeded: number
   failed: number
   items: ArchiveResultItem[]

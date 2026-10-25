@@ -292,3 +292,36 @@ def test_replace_mode_requires_author_on_every_item(client: TestClient, tmp_path
 
     assert response.status_code == 400
     assert "作者" in response.json()["message"]
+
+
+def test_execute_scan_keeps_prefilled_resource_fields(client: TestClient, tmp_path: Path) -> None:
+    archive_dir, _data_dir = _configure(client, tmp_path)
+    scope = archive_dir / "某片"
+    scope.mkdir()
+    (scope / "x.mp4").write_text("a", encoding="utf-8")
+
+    response = client.post(
+        "/api/archive/execute",
+        json={
+            "source": "scan",
+            "items": [
+                {
+                    "path": str(scope),
+                    "title": "某片",
+                    "type_id": 204,
+                    "cover_path": "D:/covers/a.jpg",
+                    "remark": "归档备注",
+                    "date": "2025-02-02",
+                    "extras": [{"field_id": 701, "value": "声优A"}],
+                }
+            ],
+        },
+    )
+
+    assert response.status_code == 200, response.text
+    item = response.json()["items"][0]
+    detail = client.get(f"/api/resources/{item['resource_id']}").json()
+    assert detail["cover_path"] == "D:/covers/a.jpg"
+    assert detail["remark"] == "归档备注"
+    assert detail["date"] == "2025-02-02"
+    assert [extra["value"] for extra in detail["extras"]] == ["声优A"]

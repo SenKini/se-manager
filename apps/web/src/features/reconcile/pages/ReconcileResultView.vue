@@ -199,19 +199,19 @@ onMounted(async () => {
               <span v-else class="dim">—</span>
             </template>
           </el-table-column>
-          <el-table-column label="标题" min-width="220" show-overflow-tooltip>
+          <el-table-column label="标题" min-width="220">
             <template #default="{ row }">
               <span v-if="row.title" class="t1">{{ row.title }}</span>
               <span v-else class="dim">—</span>
             </template>
           </el-table-column>
-          <el-table-column label="期望路径" min-width="320" show-overflow-tooltip>
+          <el-table-column label="期望路径" min-width="320">
             <template #default="{ row }">
               <span v-if="row.path" class="t2">{{ row.path }}</span>
               <span v-else class="dim">—</span>
             </template>
           </el-table-column>
-          <el-table-column label="差异" min-width="240" show-overflow-tooltip>
+          <el-table-column label="差异" min-width="240">
             <template #default="{ row }">
               <el-tag v-if="kind === KIND_ALL" class="kind-tag" size="small" effect="plain">
                 {{ kindLabel(row.kind) }}

@@ -8,6 +8,7 @@ import PagerFooter from '@/components/PagerFooter.vue'
 import { listOptions } from '@/features/dictionary/api'
 import { CONFIG_TYPE_ROOT_ID } from '@/features/config/types'
 import { deleteConfigs, fetchConfigStats, listConfigs, setMainConfig } from '../api'
+import BackupDialog from '@/features/backup/components/BackupDialog.vue'
 import ConfigDialog from '../components/ConfigDialog.vue'
 import type { ConfigDeleteResult, ConfigStats, DirConfig } from '../types'
 import type { DictNode } from '@/features/dictionary/types'
@@ -27,6 +28,7 @@ const notice = ref('')
 const selected = ref<DirConfig[]>([])
 const dialogVisible = ref(false)
 const editing = ref<DirConfig | null>(null)
+const backupVisible = ref(false)
 
 let timer: ReturnType<typeof setTimeout> | undefined
 
@@ -161,6 +163,7 @@ onMounted(() => {
       </div>
       <div class="acts">
         <el-button :loading="loading" @click="load">刷新</el-button>
+        <el-button data-test="open-backups" @click="backupVisible = true">数据库备份</el-button>
         <el-button type="primary" @click="openCreate">新增目录</el-button>
       </div>
     </header>
@@ -194,7 +197,7 @@ onMounted(() => {
       <div class="tablewrap">
         <el-table :data="items" height="100%" row-key="id" @selection-change="onSelection">
           <el-table-column type="selection" width="44" />
-          <el-table-column label="路径" min-width="320" show-overflow-tooltip>
+          <el-table-column label="路径" min-width="320">
             <template #default="{ row }">
               <span class="t1 path">{{ row.path }}</span>
             </template>
@@ -231,6 +234,7 @@ onMounted(() => {
     </section>
 
     <ConfigDialog v-model:visible="dialogVisible" :config="editing" :types="types" @saved="load" />
+    <BackupDialog v-model:visible="backupVisible" />
   </AppShell>
 </template>
 

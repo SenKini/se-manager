@@ -1,13 +1,16 @@
 <script setup lang="ts">
 import { ref, watch } from 'vue'
 
-import type { ArchiveBatchItem, ArchiveChildInput, DictOption } from '../types'
+import ExtraFieldSection from '@/features/resource/components/ExtraFieldSection.vue'
+import ResourceCoverField from '@/features/resource/components/ResourceCoverField.vue'
+import type { ArchiveBatchItem, ArchiveChildInput, ArchiveExtraInput, DictOption } from '../types'
 
 const props = defineProps<{
   visible: boolean
   item: ArchiveBatchItem | null
   typeOptions: DictOption[]
   authorOptions: DictOption[]
+  correctionOptions: DictOption[]
 }>()
 
 const emit = defineEmits<{
@@ -18,26 +21,36 @@ const emit = defineEmits<{
 const title = ref('')
 const typeId = ref<number | null>(null)
 const authorId = ref<number | null>(null)
+const correctionId = ref<number | null>(null)
 const date = ref<string | null>(null)
 const remark = ref('')
+const coverPath = ref('')
+const extras = ref<Record<number, string>>({})
 const picked = ref<string[]>([])
 const titles = ref<Record<string, string>>({})
+
+function fill(current: ArchiveBatchItem) {
+  title.value = current.title ?? ''
+  typeId.value = current.type_id ?? null
+  authorId.value = current.author_id ?? null
+  correctionId.value = current.correction_id ?? null
+  date.value = current.date ?? null
+  remark.value = current.remark ?? ''
+  coverPath.value = current.cover_path ?? ''
+  extras.value = Object.fromEntries(
+    (current.extras ?? []).map((item) => [item.field_id, item.value ?? '']),
+  )
+  const existing = current.children ?? []
+  picked.value = existing.map((child) => child.name)
+  titles.value = Object.fromEntries(
+    existing.map((child) => [child.name, child.title ?? child.name]),
+  )
+}
 
 watch(
   () => [props.visible, props.item] as const,
   () => {
-    if (!props.visible || !props.item) return
-    const current = props.item
-    title.value = current.title ?? ''
-    typeId.value = current.type_id ?? null
-    authorId.value = current.author_id ?? null
-    date.value = current.date ?? null
-    remark.value = current.remark ?? ''
-    const existing = current.children ?? []
-    picked.value = existing.map((child) => child.name)
-    titles.value = Object.fromEntries(
-      existing.map((child) => [child.name, child.title ?? child.name]),
-    )
+    if (props.visible && props.item) fill(props.item)
   },
   { immediate: true },
 )
@@ -48,6 +61,13 @@ function close() {
 
 function onSelectionChange(rows: { name: string }[]) {
   picked.value = rows.map((row) => row.name)
+}
+
+function buildExtras(): ArchiveExtraInput[] {
+  return Object.entries(extras.value).map(([fieldId, value]) => ({
+    field_id: Number(fieldId),
+    value: value.trim() ? value.trim() : null,
+  }))
 }
 
 function save() {
@@ -61,8 +81,11 @@ function save() {
     title: title.value.trim(),
     type_id: typeId.value,
     author_id: authorId.value,
+    correction_id: correctionId.value,
     date: date.value,
     remark: remark.value.trim() || null,
+    cover_path: coverPath.value.trim() || null,
+    extras: buildExtras(),
     children,
   })
   close()
@@ -73,16 +96,19 @@ function save() {
   <el-dialog
     :model-value="visible"
     title="编辑归档条目"
-    width="720px"
+    width="760px"
     @update:model-value="emit('update:visible', $event)"
   >
+    <p class="hint">
+      归档就是一次预填写的资源新增：这里填写的内容会原样写进新资源，编号由系统按类型分配。
+    </p>
     <el-form label-position="top" @submit.prevent="save">
       <el-form-item label="标题" required>
         <el-input v-model="title" data-test="item-title" placeholder="资源标题" />
       </el-form-item>
       <div class="grid">
         <el-form-item label="类型">
-          <el-select v-model="typeId" clearable placeholder="选择类型">
+          <el-select v-model="typeId" clearable placeholder="选择类型" filterable>
             <el-option
               v-for="option in typeOptions"
               :key="option.id"
@@ -101,18 +127,34 @@ function save() {
             />
           </el-select>
         </el-form-item>
+        <el-form-item label="修正情况">
+          <el-select v-model="correctionId" clearable placeholder="不填">
+            <el-option
+              v-for="option in correctionOptions"
+              :key="option.id"
+              :label="option.label"
+              :value="option.id"
+            />
+          </el-select>
+        </el-form-item>
         <el-form-item label="日期">
           <el-date-picker
             v-model="date"
             type="date"
             value-format="YYYY-MM-DD"
             placeholder="选择日期"
+            style="width: 100%"
           />
         </el-form-item>
       </div>
+      <el-form-item label="封面路径">
+        <ResourceCoverField v-model="coverPath" />
+      </el-form-item>
       <el-form-item label="备注">
         <el-input v-model="remark" type="textarea" :rows="2" placeholder="补充说明" />
       </el-form-item>
+
+      <ExtraFieldSection v-model="extras" :type-id="typeId" />
 
       <template v-if="item && item.child_options.length > 0">
         <div class="child-head">
@@ -126,7 +168,7 @@ function save() {
           @selection-change="onSelectionChange"
         >
           <el-table-column type="selection" width="44" :selectable="() => true" />
-          <el-table-column prop="name" label="名称" min-width="200" show-overflow-tooltip />
+          <el-table-column prop="name" label="名称" min-width="200" />
           <el-table-column label="形态" width="80">
             <template #default="{ row }">{{ row.is_dir ? '目录' : '文件' }}</template>
           </el-table-column>
@@ -153,9 +195,16 @@ function save() {
 </template>
 
 <style scoped>
+.hint {
+  margin: -4px 0 12px;
+  font-size: 12px;
+  line-height: 1.7;
+  color: var(--mute);
+}
+
 .grid {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 12px;
 }
 
@@ -163,7 +212,7 @@ function save() {
   display: flex;
   align-items: baseline;
   gap: 10px;
-  margin: 4px 0 8px;
+  margin: 14px 0 8px;
   font-size: 13px;
   color: var(--ink-2);
 }

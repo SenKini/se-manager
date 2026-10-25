@@ -17,6 +17,7 @@
 | `features/config` | 目录配置、主目录唯一、路径校验 | 不许在别处硬编码目录路径 |
 | `features/reconcile` | 只读扫描与差异分类、进度与中断 | 不许任何写业务表的动作 |
 | `features/log` | 日志写入（供其它模块调用）与查询/导出 | 不许改/删日志；查询以外不写 |
+| `features/backup` | 主动备份数据库（`VACUUM INTO`）并列出备份文件 | 备份目录优先 404 主目录，否则数据库同目录；日志只记结果 |
 | `features/impexp` | 三类对象的 xlsx 模板、导出、导入预检与写入 | 不许自己造第二套校验（复用各模块 application 校验） |
 
 前端同构：`apps/web/src/features/<name>/{api.ts, routes.ts, pages/, components/}`；跨模块复用的表格、弹窗、字典下拉、扩展字段渲染放 `apps/web/src/components/`，设计 token 只在 `src/styles/tokens.css`。
@@ -29,10 +30,12 @@
 
 需要特别说明的节点：
 - **事务**：`core.db.Database.session()` 的 contextmanager 是用例的事务边界，一个用例一个连接一个事务；仓储不自开事务。
-- **归档**：`archive.application` 调 `resource.application` 分配编号（同一事务内）、`core` 的文件操作、`download.application` 改状态、`log` 写日志。文件移动不可回滚，所以顺序固定为「校验 → 编号 → 移动 → 写库 → 提交」，移动后任何异常都必须把文件移回。
+- **归档**：`archive.application` 调 `resource.application` 分配编号（同一事务内）、`core` 的文件操作、`download.application` 改状态、`log` 写日志。文件移动不可回滚，所以顺序固定为「校验 → 编号 → 移动 → 写库 → 提交」，移动后任何异常都必须把文件移回。`mode=replace` 时先用 `replacement.drop_author_resources` 删掉所选作者名下的全部一级资源（含数据目录内文件），再走同样的编排；归档条目本身可以携带资源字段（`cover_path`、`correction_id`、`extras`），等于「预填写的资源新增」。
 - **对账**：后台线程扫描（不阻塞 HTTP），进度写内存状态，取消用 `threading.Event`；结果只落内存与导出，不写表。
 - **下拉与扩展字段**：所有下拉（资源类型、修正情况、下载状态、作者类型）统一读 `GET /api/dictionaries/options?root_id=`，不再有大类专用端点；资源表单的扩展字段由 `GET /api/fields?type_id=` 动态渲染，保存时整组提交 `extras`，后端按 `applicable_definitions`（自身类型优先、再祖先链）校验字段归属与值类型。
 - **导入导出**：导出走各模块 application 的 `export_rows`/`code_index` 再拼成 xlsx（`core/xlsx.py` 写表）；导入先在只读会话里 `preflight.parse` 逐行校验（引用经 `impexp.application.lookups` 解析），有错整批拒绝，通过后在单事务里按 code/name/url 匹配调用各模块的 create/update，覆盖模式先 `VACUUM INTO` 备份数据库、最后删掉文件中缺失且未被本次触碰的记录。
+- **删除资源**：`resource.application.deletion` 先删扩展值与二级，再删资源行，同时删除数据目录（402 主目录）内的文件/目录；目录外的路径一律跳过并记原因，导入覆盖模式传 `delete_files=False`，避免导入动作搬动磁盘。
+- **备份**：`features/backup` 用 SQLite `VACUUM INTO` 生成一致性快照，优先写「备份」主目录（404），未配置时写数据库同目录的 `backups/`；不改动业务表，只追加一条日志。
 - **前端**：Pinia 只放跨页状态（当前筛选、字典缓存）；每页自己的表单状态留在组件里。
 
 ## 关键实体

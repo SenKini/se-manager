@@ -24,6 +24,8 @@ export interface DeleteResult {
   deleted: number[]
   cascaded: number[]
   skipped: { id: number; reason: string }[]
+  files_deleted: string[]
+  files_skipped: { path: string; reason: string }[]
 }
 
 export interface ResourceChildren {
@@ -70,4 +72,7 @@ export interface ResourceListParams {
   size?: number
   type_id?: number
   keyword?: string
+  author_id?: number
+  date_from?: string
+  date_to?: string
 }

@@ -1,7 +1,7 @@
 # 进度
 
 > 每次会话结束重写本文件（≤120 行）。事实只写已发生的，计划写进 plan.md。
-> 最后更新：2026-10-25
+> 最后更新：2026-10-25（迭代轮）
 
 ## 里程碑状态
 
@@ -17,57 +17,47 @@
 
 ## 当前切片
 
-- 里程碑：M7　切片：S7 汇合与文档　状态：已完成（2026-10-25）
-- M7 落盘：
-  - 后端 features/impexp：core/xlsx.py 通用写表；infrastructure/xlsx.py 读表；
-    domain/models.py（Column、header_map、「扩展:字段名」）；
-    application/{lookups,exporting,preflight,importing,errors}.py 与 api.py
-    （GET template / GET export / POST preflight / POST import）。
-  - 日志：GET /api/logs/export（时间/级别/内容三列），仍然只追加。
-  - 前端 features/impexp（ImportView + 三个面板）与 components/ExportButton.vue，
-    资源 / 下载 / 作者 / 日志四个列表页接入当前筛选导出。
+- 里程碑：M7 之后的迭代轮　状态：已完成（2026-10-25）
+- 入口：`docs/plan/log/iteration-2026-10-25.md`；需求条目 R-058…R-070 追加在 `docs/plan/requirements.md`。
+
+## 迭代轮（2026-10-25）
+
+- 删除资源同步删除文件：`features/resource/application/deletion.py`，只删数据目录（402 主目录）内的路径，
+  目录用 `shutil.rmtree`；数据目录外/不存在/失败写进 `files_skipped` 的中文原因。导入覆盖模式删库时传
+  `delete_files=False`，不搬动磁盘。
+- 归档两种模式：`incremental`（追加）与 `replace`（先删除所选作者名下全部一级资源，再归档）；
+  覆盖模式要求每条都有作者，接口 `POST /api/archive/execute` 带 `mode`。
+- 归档=预填资源新增：条目弹窗补齐标题/类型/作者/修正情况/日期/封面（原生选文件）/备注/扩展字段，
+  值随 `extras`、`cover_path`、`correction_id` 落库。
+- 主动备份：`features/backup`（`POST /api/backups` 201、`GET /api/backups`），用 `VACUUM INTO` 生成
+  `se-manager_YYYYMMDD_HHMMSS.db`，优先写「备份」主目录（404），否则数据库同目录 `backups/`；
+  入口在目录配置页的「数据库备份」。
+- 日志排版：`core/logfmt.py` 的 `block`（首行标题 + 分行明细）与 `change`（`标签：旧 → 新`），所有
+  feature 的新增/编辑/删除日志统一；详情弹窗按行渲染，首行加粗。
+- 下载状态只由操作推进：创建/编辑接口不接受 `download_status_id`（422），编辑已归档记录 400；
+  表单状态改为只读文案。
+- 资源列表支持作者与日期范围筛选（`author_id`、`date_from`、`date_to`），导出沿用当前筛选。
+- 视觉与响应式：卡片等高（封面 140px、标题两行截断）、字典/字段/归档扫描统一 `.workspace` + `.panel`
+  语言、去掉全部 `show-overflow-tooltip`、`body overflow: hidden` 且 1180/900px 两档断点不出现全局滚动条。
 
 ## 已验证的事实
 
 - pnpm check 全绿：ruff format/check、mypy、import-linter（4 契约）、check_size、
-  pytest 108 passed、前端 typecheck / ESLint / Prettier / Vitest（11 文件 29 例）。
-- M7 开发态往返验收（build/data-e2e、端口 8823）：2 条资源导出 5269 字节 xlsx，删 1 条后
-  增量导入回到 2 条（新增 1、更新 1），覆盖导入更新 2 条并生成
-  build/data-e2e/backups/import_resource_20261025_110111.db；日志导出 5288 字节 6 行。
-- M1–M6 结论不变：下拉走 options?root_id=；扩展字段只挂 201–205/606；作者删除手动级联；
-  同类型主目录唯一；下载状态单向 101→102；归档两条来源与二级级联删除已实测；
-  对账 10020 文件 1.2s 且只读。
+  pytest 119 passed、前端 typecheck / ESLint / Prettier / Vitest（12 文件 31 例）。
+- 开发态接口实测：POST /api/backups 201 生成约 1.0 MB 备份；资源删除返回 `files_deleted` 与
+  `files_skipped`；归档覆盖模式 `replaced` 计数正确；下载记录带状态创建返回 422。
+- 截图见 build/artifacts/iter2/（资源列表/卡片、字典、字段、归档入口与扫描、确认清单、条目弹窗、
+  日志详情、目录配置与备份弹窗、新增下载）。
+- M1–M7 结论不变：下拉走 options?root_id=；扩展字段只挂 201–205/606；作者删除手动级联；
+  同类型主目录唯一；下载状态单向 101→102；归档两条来源与二级级联删除已实测；对账只读。
 - 数据目录：开发态 build/data，打包后与 exe 同目录（ADR 0004）。
-
-## 本轮修复（2026-10-25，M7 之后）
-
-- 归档预检不再 500：主目录缺失时返回 `blocked_reason` 中文提示，读盘异常包成可读错误（`features/archive/application/queries.py`）；
-- 二级资源类型不再显示裸 id（606）：新增 `apps/web/src/features/resource/typeOptions.ts`，二级列「上级类型 + 其下三级节点」，编辑存量 606 显示「动画 / 剧集」；
-- 筛选栏日期范围控件不再拉伸整行：`.filters .el-date-editor { flex: none; }`（Element Plus 默认 flex-grow: 1）；
-- `scripts/dev.mjs` 启动前探测 8765，被占用直接报错并提示杀进程，避免复用不挂新路由的旧 uvicorn；
-- 用户报的「对账 405」「模板下载成 .htm」是旧进程造成的假故障，重启后 POST /api/reconcile/jobs 返回 400「主目录不存在: D:\\涩涩-数据」（其目录配置指向不存在的盘），模板下载返回 200 xlsx。
-## 维护轮（2026-10-25，M7 之后）
-
-按审计报告顺序（P3 → P2 → P1 → 基线）执行，每步单独提交：
-
-- P3 死代码：删除 7 个只出现一次的类型/助手（ArchiveSourceMissingError、require_usable、
-  DownloadRecord、urls_by_ids、ScanCancelledError、get_settings、author_from_row）与前端
-  FieldTypeConflict（commit 96f886b）。
-- P2 重复实现：抽出 core/web.py（get_database，替换 10 份 _database）、core/values.py
-  （optional_text(strip=) / optional_int，替换 19 份）、core/logfmt.py（display，替换 6 份）
-  （commit 1677f96）。
-- P1 分页样板：新增 apps/web/src/components/PagerFooter.vue，6 个列表页改用 v-model:page
-  + :page-size + :total（日志页与对账页传 label 覆盖文案），不再各自复制 12 行分页栏（commit 33bb9fb）。
-- P1 表单拆分：封面路径抽成 features/resource/components/ResourceCoverField.vue
-  （v-model + clear-error / error 事件），ResourceFormView.vue 回落进 300 行内（commit 17432f1）。
-- 基线刷新：.structure-baseline.json 重新生成后 --compare 退出码 0（无新增超预算文件）。
 
 ## 结构债
 
-- structure_scan.py 默认 5 行窗口会把 .vue 模板的相邻窗口都算成重复块，--window 8 --min-occurrences 3
-  才能看清真实重复簇；基线已刷新，后续看斜率而不是绝对条数。
 - 各列表页仍各自维护 page / total / load() 三个状态（分页栏已收敛，取数逻辑未抽 composable）。
 - impexp 的 exporting/preflight 各自做了字段到中文表头的映射，新增字段时两处要同步。
+- 归档条目弹窗与资源表单的字段集合已经接近，但仍是两套表单（资源表单多了文件路径等）。
+- structure_scan.py 默认 5 行窗口对 .vue 假阳性多，看重复簇用 --window 8 --min-occurrences 3。
 
 ## 阻塞与风险
 
@@ -80,7 +70,6 @@
 
 ## 下一步
 
-1. 计划内 7 个里程碑全部完成，维护轮（死代码、重复实现、分页组件、表单拆分、基线刷新）也已收口；
-2. 处理 open-questions.md 中 Q-2（二级改名）与 A-4/Q-4 的确认，再决定是否补 R-021；
-3. 若取数样板继续增长，再抽 composables/usePagedList（当前 page/total/load 三处状态仍各页维护）；
-4. 发版时跑 pnpm run package（Nuitka onefile，路径需纯 ASCII），日常以开发态验收。
+1. 处理 open-questions.md 中 Q-2（二级改名）与 A-4/Q-4 的确认，再决定是否补 R-021；
+2. 若取数样板继续增长，抽 composables/usePagedList；
+3. 发版时跑 pnpm run package（Nuitka onefile，路径需纯 ASCII），日常以开发态验收。

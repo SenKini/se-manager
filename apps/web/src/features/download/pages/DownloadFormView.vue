@@ -6,9 +6,8 @@ import { pickDirectory } from '@/api/files'
 import AppShell from '@/components/AppShell.vue'
 
 import { listOptions } from '@/features/dictionary/api'
-import { DOWNLOAD_STATUS_ROOT_ID, RESOURCE_TYPE_ROOT_ID } from '@/features/dictionary/types'
+import { RESOURCE_TYPE_ROOT_ID } from '@/features/dictionary/types'
 import { createDownload, getDownload, updateDownload } from '../api'
-import { STATUS_ARCHIVED, STATUS_DOWNLOADED, STATUS_PENDING } from '../types'
 import type { DownloadInput } from '../types'
 import type { DictNode } from '@/features/dictionary/types'
 
@@ -20,7 +19,6 @@ const form = reactive({
   author: '',
   typeId: null as number | null,
   date: '',
-  statusId: STATUS_PENDING,
   path: '',
   unzipCode: '',
   extractionCode: '',
@@ -28,7 +26,7 @@ const form = reactive({
 })
 
 const types = ref<DictNode[]>([])
-const statuses = ref<DictNode[]>([])
+const statusLabel = ref('待下载')
 const submitting = ref(false)
 const picking = ref(false)
 const error = ref('')
@@ -46,12 +44,7 @@ function blankToNull(value: string): string | null {
 }
 
 async function loadOptions() {
-  const [typeList, statusList] = await Promise.all([
-    listOptions(RESOURCE_TYPE_ROOT_ID),
-    listOptions(DOWNLOAD_STATUS_ROOT_ID),
-  ])
-  types.value = typeList
-  statuses.value = statusList
+  types.value = await listOptions(RESOURCE_TYPE_ROOT_ID)
 }
 
 async function loadExisting(id: number) {
@@ -60,7 +53,7 @@ async function loadExisting(id: number) {
   form.author = data.author ?? ''
   form.typeId = data.type_id
   form.date = data.date ?? ''
-  form.statusId = data.download_status_id
+  statusLabel.value = data.status_label ?? ''
   form.path = data.path ?? ''
   form.unzipCode = data.unzip_code ?? ''
   form.extractionCode = data.extraction_code ?? ''
@@ -69,14 +62,6 @@ async function loadExisting(id: number) {
 
 async function save() {
   if (!canSubmit.value) return
-  if (form.statusId === STATUS_ARCHIVED) {
-    error.value = '归档请走归档流程，不能直接把状态改为已归档'
-    return
-  }
-  if (form.statusId === STATUS_DOWNLOADED && form.path.trim() === '') {
-    error.value = '转为「待归档」时必须填写已下载路径'
-    return
-  }
   submitting.value = true
   error.value = ''
   const payload: DownloadInput = {
@@ -84,7 +69,6 @@ async function save() {
     author: blankToNull(form.author),
     type_id: form.typeId,
     date: blankToNull(form.date),
-    download_status_id: form.statusId,
     path: blankToNull(form.path),
     unzip_code: blankToNull(form.unzipCode),
     extraction_code: blankToNull(form.extractionCode),
@@ -185,14 +169,10 @@ onMounted(async () => {
             />
           </el-form-item>
           <el-form-item label="状态">
-            <el-select data-test="status" v-model="form.statusId">
-              <el-option
-                v-for="status in statuses"
-                :key="status.id"
-                :label="status.label"
-                :value="status.id"
-              />
-            </el-select>
+            <div class="status">
+              <span class="status-text" data-test="status">{{ statusLabel }}</span>
+              <p class="status-hint">状态由「标记待归档」等操作推进，不能手动编辑。</p>
+            </div>
           </el-form-item>
         </div>
 
@@ -242,6 +222,23 @@ onMounted(async () => {
 </template>
 
 <style scoped>
+.status {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.status-text {
+  font-size: 13px;
+  color: var(--ink-2);
+}
+
+.status-hint {
+  margin: 2px 0 0;
+  font-size: 11px;
+  color: var(--mute-2);
+}
+
 .wide {
   grid-column: 1 / -1;
 }

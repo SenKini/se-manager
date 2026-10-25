@@ -26,7 +26,6 @@ export interface DownloadInput {
   date?: string | null
   unzip_code?: string | null
   extraction_code?: string | null
-  download_status_id?: number | null
   remark?: string | null
   path?: string | null
 }

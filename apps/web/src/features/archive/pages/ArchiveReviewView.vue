@@ -5,13 +5,20 @@ import { useRouter } from 'vue-router'
 import AppShell from '@/components/AppShell.vue'
 import { listAuthorOptions } from '@/features/author/api'
 import { listOptions } from '@/features/dictionary/api'
-import { RESOURCE_TYPE_ROOT_ID } from '@/features/dictionary/types'
+import { RESOURCE_CORRECTION_ROOT_ID, RESOURCE_TYPE_ROOT_ID } from '@/features/dictionary/types'
 
+import ArchiveFillBar from '../components/ArchiveFillBar.vue'
 import ArchiveItemDialog from '../components/ArchiveItemDialog.vue'
 import ArchiveResultDialog from '../components/ArchiveResultDialog.vue'
 import { executeArchive, previewCodes } from '../api'
 import { clearBatch, formatSize, loadBatch } from '../state'
-import type { ArchiveBatchItem, ArchiveItemInput, ArchiveResult, DictOption } from '../types'
+import type {
+  ArchiveBatchItem,
+  ArchiveItemInput,
+  ArchiveMode,
+  ArchiveResult,
+  DictOption,
+} from '../types'
 
 const router = useRouter()
 const batch = loadBatch()
@@ -21,6 +28,8 @@ const selected = ref<ArchiveBatchItem[]>([])
 const codes = ref<Record<string, string>>({})
 const typeOptions = ref<DictOption[]>([])
 const authorOptions = ref<DictOption[]>([])
+const correctionOptions = ref<DictOption[]>([])
+const mode = ref<ArchiveMode>('incremental')
 const fillType = ref<number | null>(null)
 const fillAuthor = ref<number | null>(null)
 const editing = ref<ArchiveBatchItem | null>(null)
@@ -35,23 +44,30 @@ const childTotal = computed(() =>
   items.value.reduce((sum, item) => sum + (item.children?.length ?? 0), 0),
 )
 
+function orNull<T>(value: T | null | undefined): T | null {
+  return value ?? null
+}
+
 function toInput(item: ArchiveBatchItem): ArchiveItemInput {
   return {
-    download_id: item.download_id ?? null,
-    path: item.path ?? null,
-    title: item.title ?? null,
-    type_id: item.type_id ?? null,
-    author_id: item.author_id ?? null,
-    correction_id: item.correction_id ?? null,
-    date: item.date ?? null,
-    remark: item.remark ?? null,
-    children: item.children ?? [],
+    download_id: orNull(item.download_id),
+    path: orNull(item.path),
+    title: orNull(item.title),
+    type_id: orNull(item.type_id),
+    author_id: orNull(item.author_id),
+    correction_id: orNull(item.correction_id),
+    date: orNull(item.date),
+    remark: orNull(item.remark),
+    cover_path: orNull(item.cover_path),
+    extras: orNull(item.extras) ?? [],
+    children: orNull(item.children) ?? [],
   }
 }
 
 async function loadOptions() {
   try {
     typeOptions.value = await listOptions(RESOURCE_TYPE_ROOT_ID)
+    correctionOptions.value = await listOptions(RESOURCE_CORRECTION_ROOT_ID)
     authorOptions.value = (await listAuthorOptions()).map((row) => ({
       id: row.id,
       label: row.name,
@@ -115,12 +131,18 @@ function saveItem(row: ArchiveBatchItem) {
 
 async function submit() {
   if (targets.value.length === 0) return
+  const rows = targets.value
+  if (mode.value === 'replace' && rows.some((row) => !row.author_id)) {
+    error.value = '覆盖归档要求每条都选择作者：会先删除该作者名下的全部资源。'
+    return
+  }
   running.value = true
   error.value = ''
   try {
     result.value = await executeArchive(
       source,
-      targets.value.map((item) => toInput(item)),
+      rows.map((item) => toInput(item)),
+      mode.value,
     )
     resultVisible.value = true
     if (result.value.failed === 0) clearBatch()
@@ -188,27 +210,24 @@ onMounted(() => {
         show-icon
       />
 
-      <div class="fillbar">
-        <span class="dim">批量填写已选 {{ selected.length }} 条</span>
-        <el-select v-model="fillType" clearable placeholder="类型" class="w150">
-          <el-option
-            v-for="option in typeOptions"
-            :key="option.id"
-            :label="option.label"
-            :value="option.id"
-          />
-        </el-select>
-        <el-select v-model="fillAuthor" clearable filterable placeholder="作者" class="w180">
-          <el-option
-            v-for="option in authorOptions"
-            :key="option.id"
-            :label="option.label"
-            :value="option.id"
-          />
-        </el-select>
-        <el-button :disabled="selected.length === 0" @click="applyFill">应用到已选</el-button>
-        <span class="dim right">编号在归档时按类型自动分配</span>
-      </div>
+      <ArchiveFillBar
+        v-model:fill-type="fillType"
+        v-model:fill-author="fillAuthor"
+        v-model:mode="mode"
+        :selected-count="selected.length"
+        :type-options="typeOptions"
+        :author-options="authorOptions"
+        @apply="applyFill"
+      />
+
+      <el-alert
+        v-if="mode === 'replace'"
+        class="warn"
+        type="warning"
+        :closable="false"
+        show-icon
+        title="覆盖归档会先删除该条目作者名下的全部资源（含二级与扩展值），再写入本次归档；每条都必须指定作者。"
+      />
 
       <div class="tablewrap">
         <el-table :data="items" height="100%" row-key="key" @selection-change="onSelectionChange">
@@ -218,7 +237,7 @@ onMounted(() => {
               <span class="code">{{ codes[row.key] ?? '保存时生成' }}</span>
             </template>
           </el-table-column>
-          <el-table-column label="标题" min-width="240" show-overflow-tooltip>
+          <el-table-column label="标题" min-width="240">
             <template #default="{ row }">
               <span class="t1">{{ row.title ?? '（未命名）' }}</span>
               <div class="t2">{{ row.display_path }}</div>
@@ -229,7 +248,7 @@ onMounted(() => {
               {{ typeOptions.find((item) => item.id === row.type_id)?.label ?? '—' }}
             </template>
           </el-table-column>
-          <el-table-column label="作者" width="120" show-overflow-tooltip>
+          <el-table-column label="作者" width="120">
             <template #default="{ row }">
               {{ authorOptions.find((item) => item.id === row.author_id)?.label ?? '—' }}
             </template>
@@ -264,6 +283,7 @@ onMounted(() => {
       :item="editing"
       :type-options="typeOptions"
       :author-options="authorOptions"
+      :correction-options="correctionOptions"
       @save="saveItem"
     />
 
@@ -280,25 +300,8 @@ onMounted(() => {
   overflow: hidden;
 }
 
-.fillbar {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 8px 12px;
-  border: 1px solid var(--line-soft);
-  background: var(--surface);
-}
-
-.w150 {
-  width: 150px;
-}
-
-.w180 {
-  width: 180px;
-}
-
-.right {
-  margin-left: auto;
+.warn {
+  margin: 0;
 }
 
 .tablewrap {
@@ -306,10 +309,5 @@ onMounted(() => {
   min-height: 0;
   border: 1px solid var(--line-soft);
   background: var(--surface);
-}
-
-.dim {
-  font-size: 11.5px;
-  color: var(--mute-2);
 }
 </style>

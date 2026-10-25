@@ -239,12 +239,12 @@ onMounted(() => {
       <div class="tablewrap">
         <el-table :data="items" height="100%" row-key="id" @selection-change="selected = $event">
           <el-table-column type="selection" width="44" />
-          <el-table-column label="链接" min-width="240" show-overflow-tooltip>
+          <el-table-column label="链接" min-width="240">
             <template #default="{ row }"
               ><span class="t1">{{ row.url }}</span></template
             >
           </el-table-column>
-          <el-table-column label="作者" width="130" show-overflow-tooltip>
+          <el-table-column label="作者" width="130">
             <template #default="{ row }">{{ row.author ?? '—' }}</template>
           </el-table-column>
           <el-table-column label="类型" width="96">
@@ -266,7 +266,7 @@ onMounted(() => {
               </el-tag>
             </template>
           </el-table-column>
-          <el-table-column label="已下载路径" min-width="200" show-overflow-tooltip>
+          <el-table-column label="已下载路径" min-width="200">
             <template #default="{ row }">
               <span v-if="row.path" class="t2">{{ row.path }}</span>
               <span v-else class="dim">—</span>

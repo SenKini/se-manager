@@ -251,7 +251,7 @@ onMounted(() => {
               ><span class="dt">{{ row.deadline ?? '—' }}</span></template
             >
           </el-table-column>
-          <el-table-column label="备注" min-width="160" show-overflow-tooltip>
+          <el-table-column label="备注" min-width="160">
             <template #default="{ row }">{{ row.remark ?? '—' }}</template>
           </el-table-column>
           <el-table-column label="操作" width="130" align="right">

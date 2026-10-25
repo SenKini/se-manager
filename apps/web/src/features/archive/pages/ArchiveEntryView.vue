@@ -98,46 +98,46 @@ onMounted(load)
       />
 
       <div class="sources">
-        <el-card shadow="never" class="source-card">
-          <template #header>
-            <div class="card-head">
-              <span>从下载记录归档</span>
-              <el-tag size="small" effect="plain">可归档 {{ downloads.length }} 条</el-tag>
-            </div>
-          </template>
-          <p class="desc">
-            以「已下载路径」为依据，一条下载记录生成一条一级资源；归档成功后状态变为「已归档」。
-          </p>
-          <el-button
-            type="primary"
-            data-test="start-download"
-            :disabled="downloads.length === 0 || !preflight?.data_dir"
-            @click="startDownloadArchive"
-          >
-            开始归档（{{ downloadCount }} 条）
-          </el-button>
-        </el-card>
+        <section class="panel">
+          <header class="panel-head">
+            <h3>从下载记录归档</h3>
+            <span class="right count">可归档 {{ downloads.length }} 条</span>
+          </header>
+          <div class="panel-body source-body">
+            <p class="desc">
+              以「已下载路径」为依据，一条下载记录生成一条一级资源；归档成功后状态变为「已归档」。
+            </p>
+            <el-button
+              type="primary"
+              data-test="start-download"
+              :disabled="downloads.length === 0 || !preflight?.data_dir"
+              @click="startDownloadArchive"
+            >
+              开始归档（{{ downloadCount }} 条）
+            </el-button>
+          </div>
+        </section>
 
-        <el-card shadow="never" class="source-card">
-          <template #header>
-            <div class="card-head">
-              <span>从目录扫描归档</span>
-              <el-tag size="small" effect="plain">
-                归档目录 {{ preflight?.archive_subdirs ?? 0 }} 个子目录
-              </el-tag>
-            </div>
-          </template>
-          <p class="desc">
-            在归档主目录下选择扫描范围，范围内每个条目生成一条一级资源，目录内的子条目可按需勾选为二级。
-          </p>
-          <el-button
-            data-test="start-scan"
-            :disabled="!preflight?.archive_dir || !preflight?.data_dir"
-            @click="startScan"
-          >
-            选择扫描范围
-          </el-button>
-        </el-card>
+        <section class="panel">
+          <header class="panel-head">
+            <h3>从目录扫描归档</h3>
+            <span class="right count">
+              归档目录 {{ preflight?.archive_subdirs ?? 0 }} 个子目录
+            </span>
+          </header>
+          <div class="panel-body source-body">
+            <p class="desc">
+              在归档主目录下选择扫描范围，范围内每个条目生成一条一级资源，目录内的子条目可按需勾选为二级。
+            </p>
+            <el-button
+              data-test="start-scan"
+              :disabled="!preflight?.archive_dir || !preflight?.data_dir"
+              @click="startScan"
+            >
+              选择扫描范围
+            </el-button>
+          </div>
+        </section>
       </div>
 
       <div class="section-title">
@@ -152,12 +152,12 @@ onMounted(load)
           @selection-change="selected = $event"
         >
           <el-table-column type="selection" width="44" />
-          <el-table-column label="链接" min-width="240" show-overflow-tooltip>
+          <el-table-column label="链接" min-width="240">
             <template #default="{ row }"
               ><span class="t1">{{ row.url }}</span></template
             >
           </el-table-column>
-          <el-table-column label="作者" width="130" show-overflow-tooltip>
+          <el-table-column label="作者" width="130">
             <template #default="{ row }">{{ row.author ?? '—' }}</template>
           </el-table-column>
           <el-table-column label="类型" width="96">
@@ -168,7 +168,7 @@ onMounted(load)
               ><span class="dt">{{ row.date ?? '—' }}</span></template
             >
           </el-table-column>
-          <el-table-column label="已下载路径" min-width="220" show-overflow-tooltip>
+          <el-table-column label="已下载路径" min-width="220">
             <template #default="{ row }"
               ><span class="t2">{{ row.path ?? '—' }}</span></template
             >
@@ -195,18 +195,13 @@ onMounted(load)
   gap: 14px;
 }
 
-.source-card :deep(.el-card__body) {
+.source-body {
   display: flex;
   flex-direction: column;
   gap: 12px;
   align-items: flex-start;
-}
-
-.card-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  font-weight: 600;
+  padding: 14px 18px 18px;
+  overflow: visible;
 }
 
 .desc {

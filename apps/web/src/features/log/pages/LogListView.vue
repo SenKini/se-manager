@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted, ref, watch } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 
 import AppShell from '@/components/AppShell.vue'
 import PagerFooter from '@/components/PagerFooter.vue'
@@ -30,6 +30,13 @@ const loading = ref(false)
 const error = ref('')
 const detail = ref<LogDetail | null>(null)
 const detailVisible = ref(false)
+
+const detailLines = computed(() =>
+  (detail.value?.content ?? '')
+    .split('\n')
+    .map((line) => line.trim())
+    .filter((line) => line.length > 0),
+)
 
 let timer: ReturnType<typeof setTimeout> | undefined
 
@@ -158,7 +165,7 @@ onMounted(load)
               <el-tag size="small" :type="tagType(row.type)" effect="plain">{{ row.type }}</el-tag>
             </template>
           </el-table-column>
-          <el-table-column label="摘要" min-width="260" show-overflow-tooltip>
+          <el-table-column label="摘要" min-width="260">
             <template #default="{ row }">{{ row.summary }}</template>
           </el-table-column>
           <el-table-column label="操作" width="96" align="right">
@@ -183,7 +190,12 @@ onMounted(load)
         <span class="dt">{{ detail.time }}</span>
         <el-tag size="small" :type="tagType(detail.type)" effect="plain">{{ detail.type }}</el-tag>
       </div>
-      <pre v-if="detail" class="dcontent">{{ detail.content }}</pre>
+      <div v-if="detail" class="dcontent">
+        <p v-if="detailLines.length" class="dtitle">{{ detailLines[0] }}</p>
+        <ul v-if="detailLines.length > 1" class="drows">
+          <li v-for="(line, index) in detailLines.slice(1)" :key="index">{{ line }}</li>
+        </ul>
+      </div>
       <template #footer>
         <el-button @click="detailVisible = false">关闭</el-button>
       </template>
@@ -205,15 +217,36 @@ onMounted(load)
 }
 
 .dcontent {
-  margin: 0;
-  padding: 12px;
-  font-family: var(--font-mono);
-  font-size: 12px;
-  line-height: 1.6;
+  padding: 14px 16px;
+  font-size: 13px;
+  line-height: 1.7;
   color: var(--ink-2);
-  white-space: pre-wrap;
   background: var(--surface-2);
   border: 1px solid var(--line-soft);
   border-radius: var(--radius-sm);
+}
+
+.dtitle {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.drows {
+  margin: 10px 0 0;
+  padding: 10px 0 0 18px;
+  border-top: 1px dashed var(--line-soft);
+}
+
+.drows li {
+  margin: 0 0 4px;
+  font-size: 12.5px;
+  color: var(--mute);
+}
+
+.drows li::marker {
+  color: var(--brass);
 }
 </style>

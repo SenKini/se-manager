@@ -141,8 +141,26 @@ describe('ArchiveReviewView', () => {
     expect(wrapper.text()).toContain('Comic')
     await wrapper.find('[data-test="execute-archive"]').trigger('click')
     await flushPromises()
-    expect(api.executeArchive).toHaveBeenCalledWith('download', [
-      expect.objectContaining({ download_id: 1, title: 'Comic', type_id: 201 }),
-    ])
+    expect(api.executeArchive).toHaveBeenCalledWith(
+      'download',
+      [expect.objectContaining({ download_id: 1, title: 'Comic', type_id: 201 })],
+      'incremental',
+    )
+  })
+
+  it('覆盖模式要求每条都指定作者', async () => {
+    sessionStorage.setItem(
+      'se-manager:archive-batch',
+      JSON.stringify({ source: 'download', items: [batchItem] }),
+    )
+    const { wrapper } = await mountWith(ArchiveReviewView, '/archive/review')
+    const inputs = wrapper.findAll('.el-radio-button input')
+    expect(inputs.length).toBeGreaterThan(1)
+    await inputs[1]?.setValue(true)
+    await flushPromises()
+    await wrapper.find('[data-test="execute-archive"]').trigger('click')
+    await flushPromises()
+    expect(api.executeArchive).not.toHaveBeenCalled()
+    expect(wrapper.text()).toContain('覆盖归档要求每条都选择作者')
   })
 })

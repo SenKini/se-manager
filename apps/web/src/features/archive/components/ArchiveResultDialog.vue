@@ -20,7 +20,12 @@ const emit = defineEmits<{
     @update:model-value="emit('update:visible', $event)"
   >
     <template v-if="result">
-      <p class="summary">成功 {{ result.succeeded }} 条，失败 {{ result.failed }} 条</p>
+      <p class="summary">
+        成功 {{ result.succeeded }} 条，失败 {{ result.failed }} 条
+        <span v-if="result.mode === 'replace'" class="replaced">
+          （覆盖模式：先删除原有 {{ result.replaced ?? 0 }} 条资源）
+        </span>
+      </p>
       <ul class="list">
         <li v-for="item in result.items" :key="item.resource_id">
           {{ item.code }} · {{ item.title }}
@@ -42,6 +47,11 @@ const emit = defineEmits<{
 .summary {
   margin: 0 0 10px;
   font-size: 13px;
+}
+
+.replaced {
+  font-size: 12px;
+  color: var(--mute);
 }
 
 .list {

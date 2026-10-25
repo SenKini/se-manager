@@ -126,20 +126,20 @@ onMounted(() => {
       </div>
     </header>
 
-    <div class="split">
+    <div class="workspace">
       <section class="panel">
-        <div class="panel-h">
+        <div class="panel-head">
           <h3>大类</h3>
-          <span class="cnt">{{ count }}</span>
+          <span class="count">{{ count }}</span>
         </div>
         <DictTree :roots="roots" :selected-id="selectedId" @select="selectNode" />
       </section>
 
       <section class="panel">
-        <div class="panel-h">
+        <div class="panel-head">
           <h3>{{ selected?.label ?? '未选择' }}</h3>
-          <span class="cnt">共 {{ rows.length }} 项</span>
-          <div class="r">
+          <span class="count">共 {{ rows.length }} 项</span>
+          <div class="right">
             <span v-if="!selectedIsRoot && selected" class="hint">三级为叶子，不能再加子项</span>
           </div>
         </div>
@@ -151,7 +151,7 @@ onMounted(() => {
         <div v-if="picked.length" class="batchbar">
           <span>已选 {{ picked.length }} 项</span>
           <span class="hint">删除时逐项校验引用，被引用的项会跳过并提示</span>
-          <div class="r">
+          <div class="right">
             <el-button type="danger" size="small" @click="removeSelected">批量删除</el-button>
             <el-button size="small" @click="picked = []">取消选择</el-button>
           </div>
@@ -165,33 +165,33 @@ onMounted(() => {
           </el-alert>
         </div>
 
-        <div class="tablewrap">
+        <div class="panel-body">
           <el-table :data="rows" height="100%" row-key="id" @selection-change="onPicked">
-            <el-table-column type="selection" width="42" />
-            <el-table-column label="key" width="150">
+            <el-table-column type="selection" width="40" />
+            <el-table-column label="key" width="120">
               <template #default="{ row }"
                 ><span class="mono">{{ row.key || '—' }}</span></template
               >
             </el-table-column>
-            <el-table-column label="value" width="130">
+            <el-table-column label="value" width="110">
               <template #default="{ row }"
                 ><span class="mono">{{ row.value || '—' }}</span></template
               >
             </el-table-column>
-            <el-table-column label="标签" min-width="180">
+            <el-table-column label="标签" min-width="140">
               <template #default="{ row }">{{ row.label }}</template>
             </el-table-column>
-            <el-table-column label="属性" width="100">
+            <el-table-column label="属性" width="86">
               <template #default="{ row }">
                 <el-tag size="small" effect="plain" :type="row.builtin ? 'info' : 'warning'">
                   {{ attribute(row) }}
                 </el-tag>
               </template>
             </el-table-column>
-            <el-table-column label="子项" width="80">
+            <el-table-column label="子项" width="60">
               <template #default="{ row }">{{ row.children.length }}</template>
             </el-table-column>
-            <el-table-column label="操作" width="190" align="right">
+            <el-table-column label="操作" width="168" align="right">
               <template #default="{ row }">
                 <el-button link type="primary" @click="openEdit(row)">改标签</el-button>
                 <el-button v-if="row.depth < 3" link type="primary" @click="openCreateChild(row)">
@@ -204,7 +204,7 @@ onMounted(() => {
           </el-table>
         </div>
 
-        <footer class="panel-f">
+        <footer class="panel-foot">
           <span class="hint">
             被资源、目录配置、下载记录、作者类型引用，或名下仍有扩展字段定义的字典项不可删除。
           </span>
@@ -223,91 +223,6 @@ onMounted(() => {
 </template>
 
 <style scoped>
-.split {
-  flex: 1;
-  min-height: 0;
-  display: grid;
-  grid-template-columns: 296px 1fr;
-  gap: 14px;
-  padding: 0 24px 18px;
-}
-.panel {
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: 6px;
-  display: flex;
-  flex-direction: column;
-  min-height: 0;
-  overflow: hidden;
-  box-shadow: var(--shadow-sm);
-}
-.panel-h {
-  height: 46px;
-  flex: none;
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  padding: 0 16px;
-  border-bottom: 1px solid var(--line-soft);
-}
-.panel-h h3 {
-  margin: 0;
-  font-family: var(--serif);
-  font-size: 13.5px;
-  font-weight: 600;
-  letter-spacing: 0.03em;
-  color: var(--ink);
-}
-.panel-h .cnt {
-  font-family: var(--mono);
-  font-size: 10.5px;
-  color: var(--mute-2);
-}
-.panel-h .r {
-  margin-left: auto;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-.hint {
-  font-size: 11px;
-  color: var(--mute-2);
-}
-.panel-f {
-  height: 46px;
-  flex: none;
-  display: flex;
-  align-items: center;
-  padding: 0 16px;
-  border-top: 1px solid var(--line-soft);
-  background: var(--surface-2);
-}
-.tablewrap {
-  flex: 1;
-  min-height: 0;
-  overflow: hidden;
-}
-.mono {
-  font-family: var(--mono);
-  font-size: 11.5px;
-  color: var(--ink-2);
-}
-.alert-wrap {
-  padding: 10px 16px 0;
-}
-.batchbar {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 10px 16px 0;
-  font-size: 12px;
-  color: var(--ink-2);
-}
-.batchbar .r {
-  margin-left: auto;
-  display: flex;
-  gap: 8px;
-}
 .skip {
   font-size: 11.5px;
   line-height: 1.7;

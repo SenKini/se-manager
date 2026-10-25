@@ -11,6 +11,7 @@ body,
 }
 
 body {
+  overflow: hidden;
   margin: 0;
   background: var(--app);
   color: var(--ink);

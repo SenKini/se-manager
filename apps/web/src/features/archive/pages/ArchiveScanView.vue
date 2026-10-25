@@ -112,37 +112,37 @@ onMounted(loadSubdirs)
         :closable="false"
         show-icon
       />
-      <div class="split">
-        <aside class="scope-list">
-          <div class="scope-head">
-            <span>扫描范围</span>
-            <span class="dim">{{ root }}</span>
+      <div class="workspace flush">
+        <aside class="panel">
+          <div class="panel-head">
+            <h3>扫描范围</h3>
+            <span class="count root-path">{{ root }}</span>
           </div>
           <el-scrollbar>
             <button
               v-for="item in subdirs"
               :key="item.path"
               type="button"
-              class="scope-item"
+              class="side-item"
               :class="{ active: item.path === scope }"
               @click="selectScope(item.path)"
             >
-              <span class="scope-name">{{ item.name }}</span>
-              <span class="dim">{{ item.entry_count }} 条目</span>
+              <span class="side-name">{{ item.name }}</span>
+              <span class="side-note">{{ item.entry_count }} 条目</span>
             </button>
             <p v-if="subdirs.length === 0" class="empty">归档主目录下还没有子目录</p>
           </el-scrollbar>
-          <p class="hint">仅可选择子目录作为扫描范围</p>
+          <p class="panel-foot hint">仅可选择子目录作为扫描范围</p>
         </aside>
 
-        <div class="scope-body">
-          <div class="scope-toolbar">
+        <div class="panel">
+          <div class="panel-toolbar">
             <span class="dim">范围内每个条目会生成一条一级资源</span>
             <el-button :loading="loading" @click="rescan">重新扫描</el-button>
           </div>
-          <div class="tablewrap">
+          <div class="panel-body">
             <el-table :data="entries" height="100%" row-key="path">
-              <el-table-column label="名称" min-width="240" show-overflow-tooltip>
+              <el-table-column label="名称" min-width="240">
                 <template #default="{ row }"
                   ><span class="t1">{{ row.name }}</span></template
                 >
@@ -178,70 +178,22 @@ onMounted(loadSubdirs)
 }
 
 .content {
-  flex: 1;
-  min-height: 0;
-  padding: 14px 24px 18px;
   display: flex;
+  flex: 1;
   flex-direction: column;
   gap: 12px;
-}
-
-.split {
-  flex: 1;
   min-height: 0;
-  display: grid;
-  grid-template-columns: 280px minmax(0, 1fr);
-  gap: 14px;
+  padding: 14px 24px 18px;
 }
 
-.scope-list,
-.scope-body {
-  display: flex;
-  flex-direction: column;
-  min-height: 0;
-  border: 1px solid var(--line-soft);
-  background: var(--surface);
-}
-
-.scope-head {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  padding: 12px 16px;
-  font-size: 12.5px;
-  border-bottom: 1px solid var(--line-soft);
-}
-
-.scope-item {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  width: 100%;
-  padding: 10px 16px;
-  font: inherit;
-  font-size: 13px;
-  color: var(--ink-2);
-  text-align: left;
-  cursor: pointer;
-  background: none;
-  border: 0;
-  border-bottom: 1px solid var(--line-soft);
-}
-
-.scope-item.active {
-  color: var(--ink);
-  background: var(--brass-wash);
-  box-shadow: inset 2px 0 0 var(--brass);
-}
-
-.scope-name {
+.root-path {
   overflow: hidden;
+  margin-left: auto;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.hint {
-  padding: 10px 16px;
+.panel-foot.hint {
   margin: 0;
   font-size: 11.5px;
   color: var(--mute-2);
@@ -251,24 +203,6 @@ onMounted(loadSubdirs)
   padding: 16px;
   margin: 0;
   font-size: 12.5px;
-  color: var(--mute-2);
-}
-
-.scope-toolbar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 8px 16px;
-  border-bottom: 1px solid var(--line-soft);
-}
-
-.tablewrap {
-  flex: 1;
-  min-height: 0;
-}
-
-.dim {
-  font-size: 11.5px;
   color: var(--mute-2);
 }
 </style>

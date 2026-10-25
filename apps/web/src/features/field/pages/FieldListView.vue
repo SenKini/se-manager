@@ -122,13 +122,13 @@ onMounted(() => {
       </div>
     </header>
 
-    <div class="split">
+    <div class="workspace">
       <FieldGroupList :groups="groups" :selected-id="selectedId" @select="selectGroup" />
 
       <section class="panel">
-        <div class="panel-h">
+        <div class="panel-head">
           <h3>{{ selected?.label ?? '未选择' }}</h3>
-          <span class="cnt">共 {{ fields.length }} 个字段</span>
+          <span class="count">共 {{ fields.length }} 个字段</span>
         </div>
 
         <div v-if="error" class="alert-wrap">
@@ -138,7 +138,7 @@ onMounted(() => {
         <div v-if="picked.length" class="batchbar">
           <span>已选 {{ picked.length }} 项</span>
           <span class="hint">删除会级联清空资源上的扩展值</span>
-          <div class="r">
+          <div class="right">
             <el-button type="danger" size="small" @click="remove(picked.map((item) => item.id))">
               批量删除
             </el-button>
@@ -146,7 +146,7 @@ onMounted(() => {
           </div>
         </div>
 
-        <div class="tablewrap">
+        <div class="panel-body">
           <el-table :data="fields" height="100%" row-key="id" @selection-change="onPicked">
             <el-table-column type="selection" width="42" />
             <el-table-column label="key" width="150">
@@ -193,76 +193,3 @@ onMounted(() => {
     />
   </AppShell>
 </template>
-
-<style scoped>
-.split {
-  flex: 1;
-  min-height: 0;
-  display: grid;
-  grid-template-columns: 260px 1fr;
-  gap: 14px;
-  padding: 0 24px 18px;
-}
-.panel {
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: 6px;
-  display: flex;
-  flex-direction: column;
-  min-height: 0;
-  overflow: hidden;
-  box-shadow: var(--shadow-sm);
-}
-.panel-h {
-  height: 46px;
-  flex: none;
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  padding: 0 16px;
-  border-bottom: 1px solid var(--line-soft);
-}
-.panel-h h3 {
-  margin: 0;
-  font-family: var(--serif);
-  font-size: 13.5px;
-  font-weight: 600;
-  letter-spacing: 0.03em;
-  color: var(--ink);
-}
-.panel-h .cnt {
-  font-family: var(--mono);
-  font-size: 10.5px;
-  color: var(--mute-2);
-}
-.tablewrap {
-  flex: 1;
-  min-height: 0;
-  overflow: hidden;
-}
-.mono {
-  font-family: var(--mono);
-  font-size: 11.5px;
-  color: var(--ink-2);
-}
-.hint {
-  font-size: 11px;
-  color: var(--mute-2);
-}
-.alert-wrap {
-  padding: 10px 16px 0;
-}
-.batchbar {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 10px 16px 0;
-  font-size: 12px;
-  color: var(--ink-2);
-}
-.batchbar .r {
-  margin-left: auto;
-  display: flex;
-  gap: 8px;
-}
-</style>

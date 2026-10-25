@@ -39,6 +39,8 @@ def delete_resources(
             continue
         children = repository.list_children(conn, resource_id)
         child_ids = [int(child["id"]) for child in children]
+        files_before = len(files_deleted)
+        skipped_before = len(files_skipped)
         if delete_files:
             for item in [row, *children]:
                 _remove_data_file(item["file_path"], data_dir, files_deleted, files_skipped)
@@ -51,7 +53,9 @@ def delete_resources(
         if child_ids:
             details.append(f"二级：{len(child_ids)} 条")
         if delete_files:
-            details.append(f"文件：已删除 {len(files_deleted)} 个，跳过 {len(files_skipped)} 个")
+            removed = len(files_deleted) - files_before
+            missed = len(files_skipped) - skipped_before
+            details.append(f"文件：已删除 {removed} 个，跳过 {missed} 个")
         write_log(conn, content=block(f"删除资源：{row['code']} {row['title']}", details))
     return {
         "deleted": deleted,
