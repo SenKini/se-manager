@@ -49,8 +49,10 @@ export interface ArchiveExtraInput {
 export interface ArchiveChildInput {
   name: string
   title?: string | null
+  alias?: string | null
   type_id?: number | null
   author_id?: number | null
+  correction_id?: number | null
   date?: string | null
   remark?: string | null
   cover_path?: string | null
@@ -61,6 +63,7 @@ export interface ArchiveItemInput {
   download_id?: number | null
   path?: string | null
   title?: string | null
+  alias?: string | null
   type_id?: number | null
   author_id?: number | null
   correction_id?: number | null

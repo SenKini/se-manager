@@ -9,12 +9,12 @@ import { fetchTree, listOptions } from '@/features/dictionary/api'
 import { RESOURCE_CORRECTION_ROOT_ID } from '@/features/dictionary/types'
 import { createResource, getResource, updateResource } from '../api'
 import ExtraFieldSection from '../components/ExtraFieldSection.vue'
-import ResourceCoverField from '../components/ResourceCoverField.vue'
-import ResourceFilePathField from '../components/ResourceFilePathField.vue'
+import ResourceFields from '../components/ResourceFields.vue'
+import { blankToNull, extrasToInput } from '../form'
 import { buildTypeOptions } from '../typeOptions'
 import type { AuthorOption } from '@/features/author/types'
 import type { DictNode } from '@/features/dictionary/types'
-import type { ExtraInput, Resource, ResourceInput } from '../types'
+import type { Resource, ResourceInput } from '../types'
 
 const route = useRoute()
 const router = useRouter()
@@ -57,11 +57,6 @@ const parentId = computed(() => {
   return typeof raw === 'string' && /^\d+$/.test(raw) ? Number(raw) : null
 })
 
-function blankToNull(value: string): string | null {
-  const text = value.trim()
-  return text ? text : null
-}
-
 const typeOptions = computed(() =>
   buildTypeOptions({
     roots: typeRoots.value,
@@ -71,6 +66,9 @@ const typeOptions = computed(() =>
     currentLabel: currentTypeLabel.value,
   }),
 )
+const authorOptions = computed(() => authors.value.map((row) => ({ id: row.id, label: row.name })))
+const typeHint = computed(() => (isChild.value ? '二级默认继承上级类型' : ''))
+const fileHint = computed(() => (isEdit.value ? '' : '保存后移动到资源主目录并按编号命名'))
 
 async function loadOptions() {
   const [tree, correctionList, authorList] = await Promise.all([
@@ -116,7 +114,7 @@ async function save() {
     cover_path: blankToNull(form.coverPath),
     file_path: blankToNull(form.filePath),
     remark: blankToNull(form.remark),
-    extras: buildExtras(),
+    extras: extrasToInput(extras.value),
     parent_id: isEdit.value ? undefined : (parent.value?.id ?? null),
   }
   try {
@@ -135,13 +133,6 @@ async function save() {
 
 function onTypeChange() {
   extras.value = {}
-}
-
-function buildExtras(): ExtraInput[] {
-  return Object.entries(extras.value).map(([fieldId, value]) => ({
-    field_id: Number(fieldId),
-    value: blankToNull(value),
-  }))
 }
 
 const goBack = () => router.push({ name: 'resources' })
@@ -207,80 +198,24 @@ onMounted(async () => {
           />
         </el-form-item>
 
-        <div class="form-grid">
-          <el-form-item label="标题" required>
-            <el-input data-test="title" v-model="form.title" placeholder="资源标题" clearable />
-          </el-form-item>
-          <el-form-item>
-            <template #label>
-              类型
-              <span v-if="isChild" class="lab-hint">二级默认继承上级类型</span>
-            </template>
-            <el-select
-              data-test="type"
-              v-model="form.typeId"
-              placeholder="选择类型"
-              clearable
-              filterable
-              @change="onTypeChange"
-            >
-              <el-option
-                v-for="type in typeOptions"
-                :key="type.id"
-                :label="type.label"
-                :value="type.id"
-              />
-            </el-select>
-          </el-form-item>
-          <el-form-item label="别名">
-            <el-input v-model="form.alias" placeholder="别名 / 原名" clearable />
-          </el-form-item>
-          <el-form-item label="作者">
-            <el-select v-model="form.authorId" placeholder="选择作者" clearable filterable>
-              <el-option
-                v-for="author in authors"
-                :key="author.id"
-                :label="author.name"
-                :value="author.id"
-              />
-            </el-select>
-          </el-form-item>
-          <el-form-item label="日期">
-            <el-date-picker
-              v-model="form.date"
-              type="date"
-              value-format="YYYY-MM-DD"
-              placeholder="选择日期"
-              style="width: 100%"
-            />
-          </el-form-item>
-          <el-form-item label="封面路径">
-            <ResourceCoverField
-              v-model="form.coverPath"
-              @clear-error="error = ''"
-              @error="error = $event"
-            />
-          </el-form-item>
-          <el-form-item label="修正情况">
-            <el-select v-model="form.correctionId" placeholder="选择修正情况" clearable>
-              <el-option
-                v-for="item in corrections"
-                :key="item.id"
-                :label="item.label"
-                :value="item.id"
-              />
-            </el-select>
-          </el-form-item>
-          <ResourceFilePathField
-            v-model="form.filePath"
-            :hint="isEdit ? '' : '保存后移动到资源主目录并按编号命名'"
-            @error="error = $event"
-          />
-        </div>
-
-        <el-form-item label="备注">
-          <el-input v-model="form.remark" type="textarea" :rows="3" placeholder="补充说明" />
-        </el-form-item>
+        <ResourceFields
+          v-model:title="form.title"
+          v-model:type-id="form.typeId"
+          v-model:alias="form.alias"
+          v-model:author-id="form.authorId"
+          v-model:date="form.date"
+          v-model:cover-path="form.coverPath"
+          v-model:correction-id="form.correctionId"
+          v-model:file-path="form.filePath"
+          v-model:remark="form.remark"
+          :type-options="typeOptions"
+          :author-options="authorOptions"
+          :correction-options="corrections"
+          :type-hint="typeHint"
+          :file-hint="fileHint"
+          @type-change="onTypeChange"
+          @error="error = $event"
+        />
 
         <ExtraFieldSection v-model="extras" :type-id="form.typeId" />
 

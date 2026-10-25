@@ -3,10 +3,11 @@ import { computed, ref, watch } from 'vue'
 
 import type { DictNode } from '@/features/dictionary/types'
 import ChildItemDialog from '@/features/resource/components/ChildItemDialog.vue'
+import { extrasToInput } from '@/features/resource/form'
 import type { ChildItemDraft } from '@/features/resource/types'
 import { defaultChildTypeId } from '@/features/resource/typeOptions'
 
-import type { ArchiveBatchItem, ArchiveExtraInput } from '../types'
+import type { ArchiveBatchItem, ArchiveChildInput } from '../types'
 
 const props = defineProps<{
   visible: boolean
@@ -26,31 +27,29 @@ const current = computed(() =>
 )
 const parentTypeId = computed(() => props.item?.type_id ?? null)
 
+function toDraft(child: ArchiveChildInput): ChildItemDraft {
+  return {
+    title: child.title ?? child.name,
+    alias: child.alias ?? null,
+    type_id: child.type_id ?? defaultChildTypeId(props.typeTree, parentTypeId.value),
+    correction_id: child.correction_id ?? null,
+    date: child.date ?? null,
+    cover_path: child.cover_path ?? null,
+    remark: child.remark ?? null,
+    extras: Object.fromEntries(
+      (child.extras ?? []).map((extra) => [extra.field_id, extra.value ?? '']),
+    ),
+  }
+}
+
 watch(
   () => [props.visible, props.childName] as const,
   () => {
     const child = current.value
-    if (!props.visible || !child) return
-    draft.value = {
-      title: child.title ?? child.name,
-      type_id: child.type_id ?? defaultChildTypeId(props.typeTree, parentTypeId.value),
-      date: child.date ?? null,
-      cover_path: child.cover_path ?? null,
-      remark: child.remark ?? null,
-      extras: Object.fromEntries(
-        (child.extras ?? []).map((extra) => [extra.field_id, extra.value ?? '']),
-      ),
-    }
+    if (props.visible && child) draft.value = toDraft(child)
   },
   { immediate: true },
 )
-
-function toExtras(value: ChildItemDraft): ArchiveExtraInput[] {
-  return Object.entries(value.extras).map(([fieldId, text]) => ({
-    field_id: Number(fieldId),
-    value: text.trim() ? text.trim() : null,
-  }))
-}
 
 function save(value: ChildItemDraft) {
   const item = props.item
@@ -61,11 +60,13 @@ function save(value: ChildItemDraft) {
       ? {
           ...child,
           title: value.title,
+          alias: value.alias,
           type_id: value.type_id,
+          correction_id: value.correction_id,
           date: value.date,
           cover_path: value.cover_path,
           remark: value.remark,
-          extras: toExtras(value),
+          extras: extrasToInput(value.extras),
         }
       : child,
   )

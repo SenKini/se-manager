@@ -40,7 +40,10 @@ function code(child: ArchiveChildInput): string {
         >
       </el-table-column>
       <el-table-column label="标题" min-width="170">
-        <template #default="{ row }">{{ row.title || row.name }}</template>
+        <template #default="{ row }">
+          <div>{{ row.title || row.name }}</div>
+          <div v-if="row.alias" class="alias">{{ row.alias }}</div>
+        </template>
       </el-table-column>
       <el-table-column label="类型" width="110">
         <template #default="{ row }">{{ childType(row) }}</template>
@@ -66,6 +69,11 @@ function code(child: ArchiveChildInput): string {
 </template>
 
 <style scoped>
+.alias {
+  color: var(--mute);
+  font-size: 12px;
+}
+
 .child-wrap {
   padding: 4px 24px 8px 72px;
   background: var(--app);

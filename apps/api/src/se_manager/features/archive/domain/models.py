@@ -105,6 +105,8 @@ class ArchiveChildInput:
     title: str | None = None
     type_id: int | None = None
     author_id: int | None = None
+    correction_id: int | None = None
+    alias: str | None = None
     date: str | None = None
     remark: str | None = None
     cover_path: str | None = None
@@ -120,6 +122,8 @@ class ArchiveChildInput:
             title=_clean_text(data.get("title")),
             type_id=_optional_int(data.get("type_id")),
             author_id=_optional_int(data.get("author_id")),
+            correction_id=_optional_int(data.get("correction_id")),
+            alias=_clean_text(data.get("alias")),
             date=_clean_text(data.get("date")),
             remark=_clean_text(data.get("remark")),
             cover_path=_clean_text(data.get("cover_path")),
@@ -135,6 +139,7 @@ class ArchiveItemInput:
     type_id: int | None = None
     author_id: int | None = None
     correction_id: int | None = None
+    alias: str | None = None
     date: str | None = None
     remark: str | None = None
     cover_path: str | None = None
@@ -153,6 +158,7 @@ class ArchiveItemInput:
             type_id=_optional_int(data.get("type_id")),
             author_id=_optional_int(data.get("author_id")),
             correction_id=_optional_int(data.get("correction_id")),
+            alias=_clean_text(data.get("alias")),
             date=_clean_text(data.get("date")),
             remark=_clean_text(data.get("remark")),
             cover_path=_clean_text(data.get("cover_path")),

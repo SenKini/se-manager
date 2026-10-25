@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { computed, reactive, ref, watch } from 'vue'
 
+import { blankToNull } from '@/lib/text'
+
 import { createAuthor, updateAuthor } from '../api'
 import type { Author, AuthorInput } from '../types'
 import type { DictNode } from '@/features/dictionary/types'
@@ -62,11 +64,6 @@ watch(
   },
   { immediate: true },
 )
-
-function blankToNull(value: string): string | null {
-  const text = value.trim()
-  return text ? text : null
-}
 
 function payload(): AuthorInput {
   return {

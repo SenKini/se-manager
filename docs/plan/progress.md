@@ -17,7 +17,20 @@
 
 计划内里程碑全部完成，之后都是迭代轮，需求条目见 `requirements.md`，逐轮记录见 `log/`。
 
-## 最近一轮（2026-10-25，m09127 + m09431）
+## 最近一轮（2026-10-25，m09762 + m09794 + m09550）
+
+- 修复含二级资源的确认清单勾选级联：`ArchiveReviewTable` 的 `el-table` 加
+  `:tree-props="{ children: '__no_children__' }"`，避免子条目被当成树节点随父行勾选，
+  重新出现「勾一个一级却提交两条」的同源路径报错；补回归测试。
+- 归档子条目的别名与扩展字段：确认后端 writer 与前端 `ArchiveChildEditor → ChildItemDialog` 链路已透传
+  `alias/extras`，补前后端测试；资源表单与二级编辑的别名在开发态实测可保存（PATCH 200 后回读一致）。
+- 排查结论：用户实际运行的是 21:02 打包的旧 `se-manager.exe`，该包早于本轮改动，因此出现旧界面与旧行为；
+  开发态 :8765/:5173 已验证正常，决定重新打包一次覆盖旧包。
+- 维护：`blankToNull` 抽到 `apps/web/src/lib/text.ts`（download/author/resource 共用）；
+  归档选项加载抽成 `useArchiveOptions`，`ArchiveReviewView` 只保留编排。
+- 门禁：pytest 147 passed；前端 13 文件 39 例，typecheck/ESLint/Prettier 全绿。
+
+## 前一轮（2026-10-25，m09127 + m09431）
 
 - 二级资源改为独立页面 `/resources/:id/children`：按父资源加载，支持搜索、类型筛选、批量填写、
   打开/编辑/删除；删除跨父级接口 `GET /api/resources/children` 与对应组件。

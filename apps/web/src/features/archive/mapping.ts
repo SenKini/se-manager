@@ -9,6 +9,7 @@ export function toInput(item: ArchiveBatchItem): ArchiveItemInput {
     download_id: orNull(item.download_id),
     path: orNull(item.path),
     title: orNull(item.title),
+    alias: orNull(item.alias),
     type_id: orNull(item.type_id),
     author_id: orNull(item.author_id),
     correction_id: orNull(item.correction_id),

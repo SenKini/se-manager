@@ -50,6 +50,8 @@ class ChildPayload(BaseModel):
     title: str | None = None
     type_id: int | None = None
     author_id: int | None = None
+    correction_id: int | None = None
+    alias: str | None = None
     date: str | None = None
     remark: str | None = None
     cover_path: str | None = None
@@ -65,6 +67,7 @@ class ItemPayload(BaseModel):
     type_id: int | None = None
     author_id: int | None = None
     correction_id: int | None = None
+    alias: str | None = None
     date: str | None = None
     remark: str | None = None
     cover_path: str | None = None

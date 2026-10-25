@@ -159,9 +159,16 @@ def test_execute_scan_creates_children_with_inherited_fields(
                     "path": str(folder),
                     "title": "某动画",
                     "type_id": ANIME,
+                    "alias": "某动画别名",
                     "date": "2025-01-01",
                     "children": [
-                        {"name": "01.mp4", "title": "第一集"},
+                        {
+                            "name": "01.mp4",
+                            "title": "第一集",
+                            "alias": "第1话",
+                            "correction_id": 601,
+                            "extras": [{"field_id": 706, "value": "01"}],
+                        },
                         {"name": "02.mp4"},
                     ],
                 }
@@ -178,6 +185,10 @@ def test_execute_scan_creates_children_with_inherited_fields(
     assert len(children["items"]) == 2
     assert {child["level"] for child in children["items"]} == {1}
     assert {child["date"] for child in children["items"]} == {"2025-01-01"}
+    first = next(child for child in children["items"] if child["alias"] == "第1话")
+    assert first["correction_id"] == 601
+    detail = client.get(f"/api/resources/{first['id']}").json()
+    assert [extra["value"] for extra in detail["extras"]] == ["01"]
 
 
 def test_execute_reports_failure_per_item_and_writes_warn(
@@ -309,6 +320,8 @@ def test_execute_scan_keeps_prefilled_resource_fields(client: TestClient, tmp_pa
                     "path": str(scope),
                     "title": "某片",
                     "type_id": 204,
+                    "alias": "某片别名",
+                    "correction_id": 601,
                     "cover_path": "D:/covers/a.jpg",
                     "remark": "归档备注",
                     "date": "2025-02-02",
@@ -321,6 +334,8 @@ def test_execute_scan_keeps_prefilled_resource_fields(client: TestClient, tmp_pa
     assert response.status_code == 200, response.text
     item = response.json()["items"][0]
     detail = client.get(f"/api/resources/{item['resource_id']}").json()
+    assert detail["alias"] == "某片别名"
+    assert detail["correction_id"] == 601
     assert detail["cover_path"] == "D:/covers/a.jpg"
     assert detail["remark"] == "归档备注"
     assert detail["date"] == "2025-02-02"

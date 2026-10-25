@@ -10,6 +10,7 @@ import { RESOURCE_CORRECTION_ROOT_ID } from '@/features/dictionary/types'
 import { deleteResources, getResource, listChildren, openResource, updateResource } from '../api'
 import ChildItemDialog from '../components/ChildItemDialog.vue'
 import ResourceBatchDialog from '../components/ResourceBatchDialog.vue'
+import { extrasToInput } from '../form'
 import { flatTypeOptions } from '../typeOptions'
 import type { AuthorOption } from '@/features/author/types'
 import type { DictNode } from '@/features/dictionary/types'
@@ -110,7 +111,9 @@ function openEdit(child: Resource) {
   editing.value = child
   editDraft.value = {
     title: child.title,
+    alias: child.alias,
     type_id: child.type_id,
+    correction_id: child.correction_id,
     date: child.date,
     cover_path: child.cover_path,
     remark: child.remark,
@@ -127,14 +130,13 @@ async function saveEdit(draft: ChildItemDraft) {
   try {
     await updateResource(child.id, {
       title: draft.title,
+      alias: draft.alias,
       type_id: draft.type_id,
+      correction_id: draft.correction_id,
       date: draft.date,
       cover_path: draft.cover_path,
       remark: draft.remark,
-      extras: Object.entries(draft.extras).map(([fieldId, value]) => ({
-        field_id: Number(fieldId),
-        value: value.trim() ? value.trim() : null,
-      })),
+      extras: extrasToInput(draft.extras),
     })
     ElMessage.success('已保存')
     editVisible.value = false

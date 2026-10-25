@@ -1,13 +1,15 @@
 <script setup lang="ts">
 import { computed, reactive, ref, watch } from 'vue'
 
-import { fetchTree } from '@/features/dictionary/api'
+import { fetchTree, listOptions } from '@/features/dictionary/api'
+import { RESOURCE_CORRECTION_ROOT_ID } from '@/features/dictionary/types'
 import type { DictNode } from '@/features/dictionary/types'
 
+import { blankToNull } from '../form'
 import { buildTypeOptions } from '../typeOptions'
 import type { ChildItemDraft } from '../types'
 import ExtraFieldSection from './ExtraFieldSection.vue'
-import ResourceCoverField from './ResourceCoverField.vue'
+import ResourceFields from './ResourceFields.vue'
 
 const props = defineProps<{
   visible: boolean
@@ -25,12 +27,15 @@ const emit = defineEmits<{
 
 const form = reactive({
   title: '',
+  typeId: null as number | null,
+  alias: '',
+  correctionId: null as number | null,
   date: '',
   coverPath: '',
   remark: '',
 })
 const roots = ref<DictNode[]>([])
-const selectedTypeId = ref<number | null>(null)
+const corrections = ref<DictNode[]>([])
 const extras = ref<Record<number, string>>({})
 const error = ref('')
 
@@ -39,21 +44,26 @@ const typeOptions = computed(() =>
     roots: roots.value,
     child: true,
     parentTypeId: props.parentTypeId,
-    currentId: selectedTypeId.value,
+    currentId: form.typeId,
     currentLabel: props.typeLabel ?? null,
   }),
 )
 
-async function loadTypes() {
+async function loadOptions() {
   try {
-    const tree = await fetchTree()
+    const [tree, correctionList] = await Promise.all([
+      fetchTree(),
+      listOptions(RESOURCE_CORRECTION_ROOT_ID),
+    ])
     roots.value = tree.roots
+    corrections.value = correctionList
   } catch {
     roots.value = []
+    corrections.value = []
   }
-  if (!props.draft?.type_id) {
+  if (!form.typeId) {
     const first = typeOptions.value[0]
-    if (first) selectedTypeId.value = first.id
+    if (first) form.typeId = first.id
   }
 }
 
@@ -63,12 +73,14 @@ watch(
     if (!props.visible || !props.draft) return
     error.value = ''
     form.title = props.draft.title
+    form.alias = props.draft.alias ?? ''
+    form.correctionId = props.draft.correction_id ?? null
     form.date = props.draft.date ?? ''
     form.coverPath = props.draft.cover_path ?? ''
     form.remark = props.draft.remark ?? ''
     extras.value = { ...props.draft.extras }
-    selectedTypeId.value = props.draft.type_id ?? props.typeId ?? props.parentTypeId
-    void loadTypes()
+    form.typeId = props.draft.type_id ?? props.typeId ?? props.parentTypeId
+    void loadOptions()
   },
   { immediate: true },
 )
@@ -78,11 +90,6 @@ function onTypeChange() {
   extras.value = {}
 }
 
-function blankToNull(value: string): string | null {
-  const text = value.trim()
-  return text ? text : null
-}
-
 function submit() {
   if (form.title.trim().length === 0) {
     error.value = '标题不能为空'
@@ -90,7 +97,9 @@ function submit() {
   }
   emit('save', {
     title: form.title.trim(),
-    type_id: selectedTypeId.value,
+    alias: blankToNull(form.alias),
+    type_id: form.typeId,
+    correction_id: form.correctionId,
     date: blankToNull(form.date),
     cover_path: blankToNull(form.coverPath),
     remark: blankToNull(form.remark),
@@ -112,45 +121,23 @@ function submit() {
     </p>
     <el-alert v-if="error" class="error" :title="error" type="error" :closable="false" show-icon />
     <el-form label-position="top" @submit.prevent="submit">
-      <el-form-item label="标题" required>
-        <el-input data-test="child-title" v-model="form.title" placeholder="条目标题" clearable />
-      </el-form-item>
-      <el-form-item label="类型">
-        <el-select
-          v-model="selectedTypeId"
-          data-test="child-type"
-          filterable
-          placeholder="选择类型"
-          @change="onTypeChange"
-        >
-          <el-option
-            v-for="option in typeOptions"
-            :key="option.id"
-            :label="option.label"
-            :value="option.id"
-          />
-        </el-select>
-      </el-form-item>
-      <el-form-item label="日期">
-        <el-date-picker
-          v-model="form.date"
-          type="date"
-          value-format="YYYY-MM-DD"
-          placeholder="选择日期"
-          style="width: 100%"
-        />
-      </el-form-item>
-      <el-form-item label="封面路径">
-        <ResourceCoverField
-          v-model="form.coverPath"
-          @clear-error="error = ''"
-          @error="error = $event"
-        />
-      </el-form-item>
-      <el-form-item label="备注">
-        <el-input v-model="form.remark" type="textarea" :rows="2" placeholder="补充说明" />
-      </el-form-item>
-      <ExtraFieldSection v-model="extras" :type-id="selectedTypeId" />
+      <ResourceFields
+        v-model:title="form.title"
+        v-model:type-id="form.typeId"
+        v-model:alias="form.alias"
+        v-model:date="form.date"
+        v-model:cover-path="form.coverPath"
+        v-model:correction-id="form.correctionId"
+        v-model:remark="form.remark"
+        :type-options="typeOptions"
+        :correction-options="corrections"
+        :show-author="false"
+        :show-file-path="false"
+        :remark-rows="2"
+        @type-change="onTypeChange"
+        @error="error = $event"
+      />
+      <ExtraFieldSection v-model="extras" :type-id="form.typeId" />
     </el-form>
     <template #footer>
       <el-button @click="emit('update:visible', false)">取消</el-button>

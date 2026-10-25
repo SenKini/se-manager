@@ -35,6 +35,7 @@ const correctionLabel = (value: number | null | undefined) =>
       :data="items"
       height="100%"
       row-key="key"
+      :tree-props="{ children: '__no_children__' }"
       @selection-change="emit('selection-change', $event)"
     >
       <el-table-column type="selection" width="44" />
@@ -57,6 +58,7 @@ const correctionLabel = (value: number | null | undefined) =>
       <el-table-column label="标题 / 来源路径" min-width="200">
         <template #default="{ row }">
           <div class="t1">{{ row.title ?? '（未命名）' }}</div>
+          <div v-if="row.alias" class="t2">{{ row.alias }}</div>
           <div class="t2">{{ row.display_path }}</div>
         </template>
       </el-table-column>

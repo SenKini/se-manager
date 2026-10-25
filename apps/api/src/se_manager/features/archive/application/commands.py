@@ -124,6 +124,27 @@ def _run_items(
     return succeeded, failed
 
 
+def _prepared(
+    item: models.ArchiveItemInput,
+    source: Path,
+    *,
+    type_id: int | None,
+    date: str | None,
+) -> writer.Prepared:
+    return writer.Prepared(
+        title=models.require_title(item.title, source),
+        type_id=type_id,
+        author_id=item.author_id,
+        correction_id=item.correction_id,
+        alias=item.alias,
+        date=date,
+        remark=item.remark,
+        cover_path=item.cover_path,
+        extras=item.extras,
+        children=item.children,
+    )
+
+
 def _archive_download(
     conn: sqlite3.Connection, item: models.ArchiveItemInput, data_dir: Path
 ) -> dict[str, Any]:
@@ -146,15 +167,11 @@ def _archive_download(
     detail = writer.archive_one(
         conn,
         source,
-        writer.Prepared(
-            title=models.require_title(item.title, source),
+        _prepared(
+            item,
+            source,
             type_id=item.type_id or labels.optional_int(record.get("type_id")),
-            author_id=item.author_id,
-            correction_id=item.correction_id,
             date=item.date or optional_text(record.get("date"), strip=True),
-            remark=item.remark,
-            cover_path=item.cover_path,
-            extras=item.extras,
         ),
         data_dir,
         labels.source_log_label(models.SOURCE_DOWNLOAD),
@@ -192,17 +209,7 @@ def _archive_scan(
     return writer.archive_one(
         conn,
         source,
-        writer.Prepared(
-            title=models.require_title(item.title, source),
-            type_id=item.type_id,
-            author_id=item.author_id,
-            correction_id=item.correction_id,
-            date=item.date,
-            remark=item.remark,
-            cover_path=item.cover_path,
-            extras=item.extras,
-            children=item.children,
-        ),
+        _prepared(item, source, type_id=item.type_id, date=item.date),
         data_dir,
         labels.source_log_label(models.SOURCE_SCAN),
     )

@@ -3,13 +3,6 @@ import { computed, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 
 import AppShell from '@/components/AppShell.vue'
-import { listAuthorOptions } from '@/features/author/api'
-import { fetchTree, listOptions } from '@/features/dictionary/api'
-import {
-  RESOURCE_CORRECTION_ROOT_ID,
-  RESOURCE_TYPE_ROOT_ID,
-  type DictNode,
-} from '@/features/dictionary/types'
 import ArchiveBatchDialog from '../components/ArchiveBatchDialog.vue'
 import ArchiveChildEditor from '../components/ArchiveChildEditor.vue'
 import ArchiveReviewTable from '../components/ArchiveReviewTable.vue'
@@ -19,14 +12,9 @@ import { executeArchive } from '../api'
 import { confirmArchive } from '../confirm'
 import { toInput } from '../mapping'
 import { clearBatch, loadBatch } from '../state'
+import { useArchiveOptions } from '../useArchiveOptions'
 import { usePreviewCodes } from '../usePreviewCodes'
-import type {
-  ArchiveBatchItem,
-  ArchiveFillFields,
-  ArchiveMode,
-  ArchiveResult,
-  DictOption,
-} from '../types'
+import type { ArchiveBatchItem, ArchiveFillFields, ArchiveMode, ArchiveResult } from '../types'
 
 const router = useRouter()
 const batch = loadBatch()
@@ -34,10 +22,13 @@ const items = ref<ArchiveBatchItem[]>(batch?.items ?? [])
 const source = batch?.source ?? 'download'
 const selected = ref<ArchiveBatchItem[]>([])
 const { codes, childCodes, refresh: refreshCodes } = usePreviewCodes()
-const typeTree = ref<DictNode[]>([])
-const typeOptions = ref<DictOption[]>([])
-const authorOptions = ref<DictOption[]>([])
-const correctionOptions = ref<DictOption[]>([])
+const {
+  typeTree,
+  typeOptions,
+  authorOptions,
+  correctionOptions,
+  load: loadArchiveOptions,
+} = useArchiveOptions()
 const mode = ref<ArchiveMode>('incremental')
 const keyword = ref('')
 const typeId = ref<number | null>(null)
@@ -66,6 +57,7 @@ const filtered = computed(() => {
     if (!text) return true
     return (
       (row.title ?? '').toLowerCase().includes(text) ||
+      (row.alias ?? '').toLowerCase().includes(text) ||
       row.display_path.toLowerCase().includes(text)
     )
   })
@@ -77,15 +69,7 @@ const childTotal = computed(() =>
 
 async function loadOptions() {
   try {
-    const tree = await fetchTree()
-    typeTree.value = tree.roots
-    typeOptions.value = tree.roots.find((node) => node.id === RESOURCE_TYPE_ROOT_ID)?.children ?? []
-    correctionOptions.value = await listOptions(RESOURCE_CORRECTION_ROOT_ID)
-    authorOptions.value = (await listAuthorOptions()).map((row) => ({
-      id: row.id,
-      label: row.name,
-      value: null,
-    }))
+    await loadArchiveOptions()
   } catch (cause) {
     error.value = cause instanceof Error ? cause.message : String(cause)
   }

@@ -1,10 +1,12 @@
 <script setup lang="ts">
-import { ref, watch } from 'vue'
+import { reactive, ref, watch } from 'vue'
 
 import ExtraFieldSection from '@/features/resource/components/ExtraFieldSection.vue'
-import ResourceCoverField from '@/features/resource/components/ResourceCoverField.vue'
+import ResourceFields from '@/features/resource/components/ResourceFields.vue'
+import { extrasToInput } from '@/features/resource/form'
+
 import ArchiveChildTable from './ArchiveChildTable.vue'
-import type { ArchiveBatchItem, ArchiveChildInput, ArchiveExtraInput, DictOption } from '../types'
+import type { ArchiveBatchItem, ArchiveChildInput, DictOption } from '../types'
 
 const props = defineProps<{
   visible: boolean
@@ -19,25 +21,29 @@ const emit = defineEmits<{
   save: [item: ArchiveBatchItem]
 }>()
 
-const title = ref('')
-const typeId = ref<number | null>(null)
-const authorId = ref<number | null>(null)
-const correctionId = ref<number | null>(null)
-const date = ref<string | null>(null)
-const remark = ref('')
-const coverPath = ref('')
+const form = reactive({
+  title: '',
+  typeId: null as number | null,
+  alias: '',
+  authorId: null as number | null,
+  date: '',
+  coverPath: '',
+  correctionId: null as number | null,
+  remark: '',
+})
 const extras = ref<Record<number, string>>({})
 const picked = ref<string[]>([])
 const childData = ref<Record<string, ArchiveChildInput>>({})
 
 function fillFields(current: ArchiveBatchItem) {
-  title.value = current.title ?? ''
-  typeId.value = current.type_id ?? null
-  authorId.value = current.author_id ?? null
-  correctionId.value = current.correction_id ?? null
-  date.value = current.date ?? null
-  remark.value = current.remark ?? ''
-  coverPath.value = current.cover_path ?? ''
+  form.title = current.title ?? ''
+  form.typeId = current.type_id ?? null
+  form.alias = current.alias ?? ''
+  form.authorId = current.author_id ?? null
+  form.date = current.date ?? ''
+  form.coverPath = current.cover_path ?? ''
+  form.correctionId = current.correction_id ?? null
+  form.remark = current.remark ?? ''
   extras.value = Object.fromEntries(
     (current.extras ?? []).map((item) => [item.field_id, item.value ?? '']),
   )
@@ -69,11 +75,8 @@ function close() {
   emit('update:visible', false)
 }
 
-function buildExtras(): ArchiveExtraInput[] {
-  return Object.entries(extras.value).map(([fieldId, value]) => ({
-    field_id: Number(fieldId),
-    value: value.trim() ? value.trim() : null,
-  }))
+function onTypeChange() {
+  extras.value = {}
 }
 
 function childTitle(name: string): string {
@@ -81,7 +84,7 @@ function childTitle(name: string): string {
 }
 
 function save() {
-  if (!props.item || !title.value.trim()) return
+  if (!props.item || !form.title.trim()) return
   const children: ArchiveChildInput[] = picked.value.map((name) => ({
     ...childData.value[name],
     name,
@@ -89,14 +92,15 @@ function save() {
   }))
   emit('save', {
     ...props.item,
-    title: title.value.trim(),
-    type_id: typeId.value,
-    author_id: authorId.value,
-    correction_id: correctionId.value,
-    date: date.value,
-    remark: remark.value.trim() || null,
-    cover_path: coverPath.value.trim() || null,
-    extras: buildExtras(),
+    title: form.title.trim(),
+    alias: form.alias,
+    type_id: form.typeId,
+    author_id: form.authorId,
+    correction_id: form.correctionId,
+    date: form.date,
+    remark: form.remark.trim() || null,
+    cover_path: form.coverPath.trim() || null,
+    extras: extrasToInput(extras.value),
     children,
   })
   close()
@@ -114,58 +118,28 @@ function save() {
       归档就是一次预填写的资源新增：这里填写的内容会原样写进新资源，编号由系统按类型分配。
     </p>
     <el-form label-position="top" @submit.prevent="save">
-      <el-form-item label="标题" required>
-        <el-input v-model="title" data-test="item-title" placeholder="资源标题" />
-      </el-form-item>
-      <div class="grid">
-        <el-form-item label="类型">
-          <el-select v-model="typeId" clearable placeholder="选择类型" filterable>
-            <el-option
-              v-for="option in typeOptions"
-              :key="option.id"
-              :label="option.label"
-              :value="option.id"
-            />
-          </el-select>
-        </el-form-item>
-        <el-form-item label="作者">
-          <el-select v-model="authorId" clearable filterable placeholder="暂不指定">
-            <el-option
-              v-for="option in authorOptions"
-              :key="option.id"
-              :label="option.label"
-              :value="option.id"
-            />
-          </el-select>
-        </el-form-item>
-        <el-form-item label="修正情况">
-          <el-select v-model="correctionId" clearable placeholder="不填">
-            <el-option
-              v-for="option in correctionOptions"
-              :key="option.id"
-              :label="option.label"
-              :value="option.id"
-            />
-          </el-select>
-        </el-form-item>
-        <el-form-item label="日期">
-          <el-date-picker
-            v-model="date"
-            type="date"
-            value-format="YYYY-MM-DD"
-            placeholder="选择日期"
-            style="width: 100%"
-          />
-        </el-form-item>
-      </div>
-      <el-form-item label="封面路径">
-        <ResourceCoverField v-model="coverPath" />
-      </el-form-item>
-      <el-form-item label="备注">
-        <el-input v-model="remark" type="textarea" :rows="2" placeholder="补充说明" />
+      <ResourceFields
+        v-model:title="form.title"
+        v-model:type-id="form.typeId"
+        v-model:alias="form.alias"
+        v-model:author-id="form.authorId"
+        v-model:date="form.date"
+        v-model:cover-path="form.coverPath"
+        v-model:correction-id="form.correctionId"
+        v-model:remark="form.remark"
+        :type-options="typeOptions"
+        :author-options="authorOptions"
+        :correction-options="correctionOptions"
+        :show-file-path="false"
+        :remark-rows="2"
+        @type-change="onTypeChange"
+      />
+
+      <el-form-item v-if="item" label="来源路径">
+        <el-input :model-value="item.display_path" readonly />
       </el-form-item>
 
-      <ExtraFieldSection v-model="extras" :type-id="typeId" />
+      <ExtraFieldSection v-model="extras" :type-id="form.typeId" />
 
       <template v-if="item && item.child_options.length > 0">
         <div class="child-head">
@@ -179,7 +153,12 @@ function save() {
 
       <div class="foot">
         <el-button @click="close">取消</el-button>
-        <el-button type="primary" data-test="item-save" :disabled="!title.trim()" @click="save">
+        <el-button
+          type="primary"
+          data-test="item-save"
+          :disabled="!form.title.trim()"
+          @click="save"
+        >
           保存条目
         </el-button>
       </div>
@@ -193,12 +172,6 @@ function save() {
   font-size: 12px;
   line-height: 1.7;
   color: var(--mute);
-}
-
-.grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
 }
 
 .child-head {

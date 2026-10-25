@@ -24,6 +24,7 @@ class Prepared:
     type_id: int | None
     author_id: int | None
     correction_id: int | None
+    alias: str | None
     date: str | None
     remark: str | None
     cover_path: str | None
@@ -69,6 +70,7 @@ def _create_parent(
         type_id=prepared.type_id,
         author_id=prepared.author_id,
         correction_id=prepared.correction_id,
+        alias=prepared.alias,
         date=prepared.date,
         cover_path=prepared.cover_path,
         file_path=str(moved),
@@ -120,6 +122,8 @@ def _create_child(
         title=models.require_title(child.title, child_path),
         type_id=resolved_type,
         author_id=prepared.author_id if child.author_id is None else child.author_id,
+        correction_id=child.correction_id,
+        alias=child.alias,
         date=child.date or prepared.date,
         cover_path=child.cover_path,
         file_path=str(child_path),

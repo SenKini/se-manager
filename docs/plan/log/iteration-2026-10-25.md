@@ -124,3 +124,17 @@
 - 字典操作列换行：`DictionaryView` 的列宽调整为 selection 40 / key 104 / value 104 / 标签 min 120 / 属性 72 / 子项 52 /
   操作 192，「改标签 新增二级 删除」三个按钮同处一行且完整可见（原先 168px 时折行且删除被裁）。
 - 文档：`AGENTS.md` 代码约定补「归档执行前必须二次确认」与「编号前缀取 `resource_type.key` 原样、无 key 用 OTHER」。
+
+## 修正（m09762 / m09794 / m09550）
+
+- 勾选级联：`ArchiveReviewTable` 给 `el-table` 加 `:tree-props="{ children: '__no_children__' }"`。
+  Element Plus 见到 `row-key` 与 `children` 会把子条目当树节点，勾父行级联勾子行，
+  `toInput` 再把子行当一级条目提交，导致同一源路径归档两次。新增回归测试断言「已选 1 项」。
+- 别名与扩展字段：后端 `writer._create_child` 已传 `alias/extras`；前端链路补测试，
+  断言 `executeArchive` 的 `children[0]` 带 `alias='第1话'`、`extras=[{field_id:706,value:'01'}]`。
+  浏览器 CDP 实测资源编辑：`/resources/4760/edit` 改别名保存后 API 回读一致。
+- 根因补充：用户运行的是 21:02 打包的 `C:\Users\SenKini\工具\se-manager\se-manager.exe`，
+  不含本轮改动；开发态服务才是最新代码。本轮结束后重新打包覆盖该 exe。
+- 维护：`blankToNull` 移到 `apps/web/src/lib/text.ts`；新增 `features/archive/useArchiveOptions.ts`，
+  去掉 `ArchiveReviewView` 里的选项加载样板。
+- 门禁：`pnpm check` 全绿（pytest 147、前端 39 例）。

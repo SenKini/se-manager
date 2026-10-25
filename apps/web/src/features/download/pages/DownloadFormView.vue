@@ -4,6 +4,7 @@ import { useRoute, useRouter } from 'vue-router'
 
 import { pickDirectory } from '@/api/files'
 import AppShell from '@/components/AppShell.vue'
+import { blankToNull } from '@/lib/text'
 
 import { listOptions } from '@/features/dictionary/api'
 import { RESOURCE_TYPE_ROOT_ID } from '@/features/dictionary/types'
@@ -37,11 +38,6 @@ const recordId = computed(() => {
 })
 const isEdit = computed(() => recordId.value !== null)
 const canSubmit = computed(() => form.url.trim().length > 0 && !submitting.value)
-
-function blankToNull(value: string): string | null {
-  const text = value.trim()
-  return text ? text : null
-}
 
 async function loadOptions() {
   types.value = await listOptions(RESOURCE_TYPE_ROOT_ID)
