@@ -11,6 +11,16 @@ export const routes: RouteRecordRaw[] = [
     component: () => import('@/features/resource/pages/ResourceListView.vue'),
   },
   {
+    path: '/resources/new',
+    name: 'resource-new',
+    component: () => import('@/features/resource/pages/ResourceFormView.vue'),
+  },
+  {
+    path: '/resources/:id(\\d+)/edit',
+    name: 'resource-edit',
+    component: () => import('@/features/resource/pages/ResourceFormView.vue'),
+  },
+  {
     path: '/:pathMatch(.*)*',
     name: 'not-found',
     component: () => import('@/views/NotFoundView.vue'),

@@ -1,0 +1,98 @@
+import { flushPromises, mount } from '@vue/test-utils'
+import { createMemoryHistory, createRouter, type RouteRecordRaw } from 'vue-router'
+import { describe, expect, it, vi } from 'vitest'
+
+import * as resourceApi from '@/features/resource/api'
+import ResourceFormView from '@/features/resource/pages/ResourceFormView.vue'
+import type { Resource } from '@/features/resource/types'
+
+vi.mock('@/features/resource/api', () => ({
+  listResourceTypes: vi.fn(async () => [{ id: 201, key: 'COMIC', label: '漫画' }]),
+  listFieldDefinitions: vi.fn(async () => []),
+  getResource: vi.fn(),
+  createResource: vi.fn(),
+  updateResource: vi.fn(),
+}))
+
+const api = vi.mocked(resourceApi)
+
+const routes: RouteRecordRaw[] = [
+  { path: '/resources', name: 'resources', component: { template: '<div />' } },
+  { path: '/resources/new', name: 'resource-new', component: ResourceFormView },
+  { path: '/resources/:id(\\d+)/edit', name: 'resource-edit', component: ResourceFormView },
+  { path: '/logs', name: 'logs', component: { template: '<div />' } },
+]
+
+async function mountForm(path: string) {
+  const router = createRouter({ history: createMemoryHistory(), routes })
+  await router.push(path)
+  await router.isReady()
+  const wrapper = mount(ResourceFormView, { global: { plugins: [router] } })
+  await flushPromises()
+  return { wrapper, router }
+}
+
+function resource(overrides: Partial<Resource> = {}): Resource {
+  return {
+    id: 1,
+    code: 'COMIC_000001',
+    title: '旧标题',
+    alias: null,
+    cover_path: null,
+    type_id: 201,
+    type_key: 'COMIC',
+    type_label: '漫画',
+    author_id: null,
+    author_name: null,
+    correction_id: null,
+    correction_label: null,
+    date: null,
+    file_path: null,
+    file_type_id: null,
+    remark: null,
+    ...overrides,
+  }
+}
+
+describe('ResourceFormView', () => {
+  it('标题为空时禁用提交', async () => {
+    const { wrapper } = await mountForm('/resources/new')
+    expect(wrapper.get('[data-test="save"]').attributes('disabled')).toBeDefined()
+
+    await wrapper.get('[data-test="title"]').setValue('新资源')
+    expect(wrapper.get('[data-test="save"]').attributes('disabled')).toBeUndefined()
+  })
+
+  it('保存成功后回到列表', async () => {
+    api.createResource.mockResolvedValue(resource())
+    const { wrapper, router } = await mountForm('/resources/new')
+
+    await wrapper.get('[data-test="title"]').setValue('新资源')
+    await wrapper.get('form').trigger('submit')
+    await flushPromises()
+
+    expect(api.createResource).toHaveBeenCalledWith(expect.objectContaining({ title: '新资源' }))
+    expect(router.currentRoute.value.name).toBe('resources')
+  })
+
+  it('编辑时编号只读且回填', async () => {
+    api.getResource.mockResolvedValue(resource())
+    const { wrapper } = await mountForm('/resources/1/edit')
+
+    const code = wrapper.get('[data-test="code"]')
+    expect((code.element as HTMLInputElement).value).toBe('COMIC_000001')
+    expect(code.attributes('readonly')).toBeDefined()
+    expect((wrapper.get('[data-test="title"]').element as HTMLInputElement).value).toBe('旧标题')
+  })
+
+  it('接口报错时显示错误信息', async () => {
+    api.createResource.mockRejectedValue(new Error('标题不能为空'))
+    const { wrapper } = await mountForm('/resources/new')
+
+    await wrapper.get('[data-test="title"]').setValue('x')
+    await wrapper.get('form').trigger('submit')
+    await flushPromises()
+
+    expect(wrapper.get('.error').text()).toContain('标题不能为空')
+  })
+})
