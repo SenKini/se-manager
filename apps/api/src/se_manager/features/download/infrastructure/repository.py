@@ -60,6 +60,27 @@ def list_records(
     return rows_to_dicts(rows), total
 
 
+def list_all_records(
+    conn: sqlite3.Connection,
+    *,
+    keyword: str | None = None,
+    status_id: int | None = None,
+    type_id: int | None = None,
+    date_from: str | None = None,
+    date_to: str | None = None,
+) -> list[dict[str, Any]]:
+    """导出用：不分页，筛选条件与列表页一致（R-051）。"""
+    where, params = _filters(
+        keyword=keyword,
+        status_id=status_id,
+        type_id=type_id,
+        date_from=date_from,
+        date_to=date_to,
+    )
+    rows = conn.execute(f"{_SELECT}{where} {_ORDER}", params).fetchall()
+    return rows_to_dicts(rows)
+
+
 def archivable_ids(conn: sqlite3.Connection) -> list[int]:
     """可归档池：状态为 102 且已下载路径在磁盘上存在（R-012 / M5 取用）。"""
     rows = conn.execute(

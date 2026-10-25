@@ -36,6 +36,22 @@ def list_logs(
     return list(rows), total
 
 
+def list_all_logs(
+    conn: sqlite3.Connection,
+    *,
+    level: str | None = None,
+    keyword: str | None = None,
+    date_from: str | None = None,
+    date_to: str | None = None,
+) -> list[sqlite3.Row]:
+    """导出用：当前筛选条件下的全部日志，不分页（R-048）。"""
+    clause, params = _where(level, keyword, date_from, date_to)
+    rows = conn.execute(
+        f"{_SELECT_SQL} WHERE {clause} ORDER BY time DESC, id DESC", params
+    ).fetchall()
+    return list(rows)
+
+
 def get_log(conn: sqlite3.Connection, log_id: int) -> sqlite3.Row | None:
     from typing import cast
 

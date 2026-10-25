@@ -42,6 +42,23 @@ def list_page(
     return {"items": items, "total": total, "page": page, "size": size}
 
 
+def export_rows(
+    conn: sqlite3.Connection,
+    *,
+    level: str | None = None,
+    keyword: str | None = None,
+    date_from: str | None = None,
+    date_to: str | None = None,
+) -> list[dict[str, Any]]:
+    """导出用：时间/级别/完整内容，顺序与列表一致（R-048）。"""
+    return [
+        {"time": row["time"], "level": row["type"], "content": row["content"]}
+        for row in repository.list_all_logs(
+            conn, level=level, keyword=keyword, date_from=date_from, date_to=date_to
+        )
+    ]
+
+
 def get_detail(conn: sqlite3.Connection, log_id: int) -> dict[str, Any]:
     row = repository.get_log(conn, log_id)
     if row is None:

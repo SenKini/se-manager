@@ -44,3 +44,33 @@ def list_children(conn: sqlite3.Connection, parent_id: int) -> dict[str, Any]:
         raise ResourceNotFoundError(f"资源不存在: {parent_id}")
     rows = repository.list_children(conn, parent_id)
     return {"items": repository.rows_to_mappings(rows), "total": len(rows)}
+
+
+def type_options(conn: sqlite3.Connection) -> list[dict[str, Any]]:
+    """资源类型（含三级）的 id/key/label，供导入导出按中文名解析。"""
+    return [dict(row) for row in repository.list_type_rows(conn)]
+
+
+def code_index(conn: sqlite3.Connection) -> dict[str, dict[str, Any]]:
+    """导入用：编号 → 资源行，用于增量更新与父级解析（R-053）。"""
+    return {str(row["code"]): dict(row) for row in repository.list_all_resources(conn)}
+
+
+def export_rows(
+    conn: sqlite3.Connection,
+    *,
+    type_id: int | None = None,
+    keyword: str | None = None,
+) -> list[dict[str, Any]]:
+    """导出用：一级 + 二级资源，并带上父编号与扩展值（R-055）。"""
+    rows = repository.list_all_resources(conn, type_id=type_id, keyword=keyword)
+    codes = {int(row["id"]): str(row["code"]) for row in rows}
+    extras = repository.extras_by_resource(conn, [int(row["id"]) for row in rows])
+    items: list[dict[str, Any]] = []
+    for row in rows:
+        item = dict(row)
+        parent_id = item.get("parent_id")
+        item["parent_code"] = codes.get(int(parent_id)) if parent_id is not None else None
+        item["extras"] = extras.get(int(row["id"]), [])
+        items.append(item)
+    return items

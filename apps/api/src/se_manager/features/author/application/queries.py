@@ -58,3 +58,21 @@ def delete_preview(conn: sqlite3.Connection, author_id: int) -> dict[str, Any]:
 
 def author_from_row(row: sqlite3.Row, type_ids: list[int]) -> Author:
     return Author.from_mapping({**dict(row), "type_ids": type_ids})
+
+
+def export_rows(
+    conn: sqlite3.Connection,
+    *,
+    keyword: str | None = None,
+    favorite_status_id: int | None = None,
+    type_id: int | None = None,
+) -> list[dict[str, Any]]:
+    """导出用：作者 + 作者类型标签，不分页（R-051）。"""
+    rows = repository.list_all_authors(
+        conn,
+        keyword=keyword,
+        favorite_status_id=favorite_status_id,
+        type_id=type_id,
+    )
+    types = repository.list_types(conn, [int(row["id"]) for row in rows])
+    return [{**dict(row), "types": types.get(int(row["id"]), [])} for row in rows]

@@ -36,6 +36,22 @@ def list_authors(
     return list(rows), total
 
 
+def list_all_authors(
+    conn: sqlite3.Connection,
+    *,
+    keyword: str | None = None,
+    favorite_status_id: int | None = None,
+    type_id: int | None = None,
+) -> list[sqlite3.Row]:
+    """导出用：不分页，筛选条件与列表页一致（R-051）。"""
+    clause, params = _where(keyword, favorite_status_id, type_id)
+    rows = conn.execute(
+        f"{_AUTHOR_SQL} WHERE {clause} ORDER BY {_ORDER_FIELD} COLLATE NOCASE ASC, a.id ASC",
+        params,
+    ).fetchall()
+    return list(rows)
+
+
 def get_author(conn: sqlite3.Connection, author_id: int) -> sqlite3.Row | None:
     row = conn.execute(f"{_AUTHOR_SQL} WHERE a.id = ?", (author_id,)).fetchone()
     return cast("sqlite3.Row | None", row)

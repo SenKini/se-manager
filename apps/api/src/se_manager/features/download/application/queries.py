@@ -48,3 +48,23 @@ def list_archivable(conn: sqlite3.Connection) -> dict[str, Any]:
     ids = repository.archivable_ids(conn)
     items = [item for item in (repository.get_record(conn, i) for i in ids) if item is not None]
     return {"items": items, "total": len(items)}
+
+
+def export_rows(
+    conn: sqlite3.Connection,
+    *,
+    keyword: str | None = None,
+    status_id: int | None = None,
+    type_id: int | None = None,
+    date_from: str | None = None,
+    date_to: str | None = None,
+) -> list[dict[str, Any]]:
+    """导出用：完整字段（含类型/状态标签），不分页（R-051）。"""
+    return repository.list_all_records(
+        conn,
+        keyword=(keyword or "").strip() or None,
+        status_id=status_id,
+        type_id=type_id,
+        date_from=date_from or None,
+        date_to=date_to or None,
+    )

@@ -155,6 +155,73 @@ def _where(type_id: int | None, keyword: str | None) -> tuple[str, list[Any]]:
     return " AND ".join(clauses), params
 
 
+def list_type_rows(conn: sqlite3.Connection) -> list[sqlite3.Row]:
+    """资源类型树（挂在大类 2 下的全部层级），供导入导出按 label 解析。"""
+    rows = conn.execute(
+        """
+        WITH RECURSIVE chain(id, parent_id) AS (
+            SELECT id, parent_id FROM resource_type WHERE id = ?
+            UNION ALL
+            SELECT t.id, t.parent_id FROM resource_type t JOIN chain ON t.parent_id = chain.id
+        )
+        SELECT rt.id, rt.parent_id, rt.key, rt.label
+          FROM resource_type rt
+          JOIN chain ON chain.id = rt.id
+         WHERE rt.id != ?
+         ORDER BY rt.id
+        """,
+        (RESOURCE_TYPE_ROOT_ID, RESOURCE_TYPE_ROOT_ID),
+    ).fetchall()
+    return list(rows)
+
+
+def list_all_resources(
+    conn: sqlite3.Connection,
+    *,
+    type_id: int | None = None,
+    keyword: str | None = None,
+) -> list[sqlite3.Row]:
+    """导出用：一级与二级全部资源，筛选条件与列表页一致。"""
+    clauses = ["1 = 1"]
+    params: list[Any] = []
+    if type_id is not None:
+        clauses.append("r.type_id = ?")
+        params.append(type_id)
+    if keyword:
+        clauses.append("(r.title LIKE ? OR r.alias LIKE ? OR r.code LIKE ?)")
+        params.extend([f"%{keyword}%"] * 3)
+    rows = conn.execute(
+        f"{_SELECT_SQL} WHERE {' AND '.join(clauses)} ORDER BY r.id",
+        params,
+    ).fetchall()
+    return list(rows)
+
+
+def extras_by_resource(
+    conn: sqlite3.Connection, resource_ids: Sequence[int]
+) -> dict[int, list[dict[str, Any]]]:
+    """一次取回多个资源的扩展值，按 sort_order 排序。"""
+    ids = list(dict.fromkeys(resource_ids))
+    if not ids:
+        return {}
+    placeholders = ", ".join("?" for _ in ids)
+    rows = conn.execute(
+        f"""
+        SELECT e.resource_id, e.field_id, e.value,
+               f.label AS field_label, f.type AS field_type
+          FROM resource_extra e
+          JOIN resource_type_field f ON f.id = e.field_id
+         WHERE e.resource_id IN ({placeholders})
+         ORDER BY f.sort_order, f.id
+        """,
+        ids,
+    ).fetchall()
+    grouped: dict[int, list[dict[str, Any]]] = {}
+    for row in rows:
+        grouped.setdefault(int(row["resource_id"]), []).append(dict(row))
+    return grouped
+
+
 def rows_to_mappings(rows: Sequence[sqlite3.Row]) -> list[dict[str, Any]]:
     return [dict(row) for row in rows]
 

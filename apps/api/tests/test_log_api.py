@@ -3,9 +3,11 @@
 from __future__ import annotations
 
 from collections.abc import Iterator
+from io import BytesIO
 
 import pytest
 from fastapi.testclient import TestClient
+from openpyxl import load_workbook
 
 from se_manager import create_app
 from se_manager.core.config import Settings
@@ -75,3 +77,17 @@ def test_missing_log_returns_404(client: TestClient) -> None:
     response = client.get("/api/logs/999999")
     assert response.status_code == 404
     assert response.json()["code"] == "log_not_found"
+
+
+def test_export_logs_as_xlsx_and_reject_mutation(client: TestClient) -> None:
+    _create(client)
+    response = client.get("/api/logs/export", params={"level": "INFO"})
+    assert response.status_code == 200
+    assert "spreadsheetml" in response.headers["content-type"]
+    workbook = load_workbook(BytesIO(response.content), read_only=True)
+    rows = list(workbook["操作日志"].iter_rows(values_only=True))
+    assert rows[0] == ("时间", "级别", "内容")
+    assert any("资源新增" in str(row[2]) for row in rows[1:])
+
+    assert client.delete("/api/logs/1").status_code == 405
+    assert client.put("/api/logs/1", json={}).status_code == 405
