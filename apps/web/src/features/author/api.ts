@@ -2,6 +2,8 @@ import { api } from '@/api/client'
 
 import type {
   Author,
+  AuthorBatchFields,
+  AuthorBatchResult,
   AuthorDeletePreview,
   AuthorDeleteResult,
   AuthorInput,
@@ -36,6 +38,13 @@ export function listAuthorOptions(): Promise<AuthorOption[]> {
 
 export function getAuthor(id: number): Promise<Author> {
   return api.get<Author>(`/authors/${id}`)
+}
+
+export function batchUpdateAuthors(
+  ids: number[],
+  fields: AuthorBatchFields,
+): Promise<AuthorBatchResult> {
+  return api.post<AuthorBatchResult>('/authors/batch', { ids, ...fields })
 }
 
 export function createAuthor(payload: AuthorInput): Promise<Author> {

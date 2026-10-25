@@ -10,6 +10,7 @@ import { listOptions } from '@/features/dictionary/api'
 import { exportPath } from '@/features/impexp/api'
 import { FAVORITE_STATUS_ROOT_ID, RESOURCE_TYPE_ROOT_ID } from '@/features/dictionary/types'
 import { deleteAuthors, fetchAuthorStats, listAuthors } from '../api'
+import AuthorBatchDialog from '../components/AuthorBatchDialog.vue'
 import AuthorDeleteDialog from '../components/AuthorDeleteDialog.vue'
 import AuthorDialog from '../components/AuthorDialog.vue'
 import type { Author, AuthorDeleteResult, AuthorStats } from '../types'
@@ -32,6 +33,7 @@ const notice = ref('')
 const selected = ref<Author[]>([])
 
 const dialogVisible = ref(false)
+const batchFillVisible = ref(false)
 const editing = ref<Author | null>(null)
 const deleteVisible = ref(false)
 const deleting = ref<{ id: number; name: string } | null>(null)
@@ -116,6 +118,11 @@ function reportSkipped(result: AuthorDeleteResult) {
 async function onDeleted(result: AuthorDeleteResult) {
   reportSkipped(result)
   ElMessage.success(`已删除 ${result.deleted.length} 位作者`)
+  await load()
+}
+
+async function onBatchApplied() {
+  selected.value = []
   await load()
 }
 
@@ -267,6 +274,15 @@ onMounted(() => {
       <div v-if="selected.length > 0" class="batchbar">
         <span>已选 {{ selected.length }} 项</span>
         <el-button link @click="selected = []">取消选择</el-button>
+        <el-button
+          size="small"
+          type="primary"
+          plain
+          data-test="open-author-batch"
+          @click="batchFillVisible = true"
+        >
+          批量填写
+        </el-button>
         <el-button size="small" type="danger" @click="batchDelete">批量删除</el-button>
         <span class="dim">删除作者会连带删除名下资源</span>
       </div>
@@ -282,6 +298,13 @@ onMounted(() => {
       @saved="load"
     />
     <AuthorDeleteDialog v-model:visible="deleteVisible" :author="deleting" @deleted="onDeleted" />
+    <AuthorBatchDialog
+      v-model:visible="batchFillVisible"
+      :ids="selected.map((row) => row.id)"
+      :types="types"
+      :statuses="statuses"
+      @applied="onBatchApplied"
+    />
   </AppShell>
 </template>
 

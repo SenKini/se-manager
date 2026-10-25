@@ -195,3 +195,25 @@ def test_reconcile_exports_current_kind(
 
     bad_kind = client.get(f"/api/reconcile/jobs/{job_id}/export", params={"kind": "nope"})
     assert bad_kind.status_code == 400
+
+
+def test_reconcile_scans_at_most_two_levels(client: TestClient, tmp_path: Path) -> None:
+    media = _main_dir(client, tmp_path)
+    (media / "series").mkdir()
+    (media / "series" / "vol1").mkdir()
+    (media / "series" / "top.cbz").write_text("x", encoding="utf-8")
+    (media / "series" / "vol1" / "deep.cbz").write_text("x", encoding="utf-8")
+
+    response = client.post("/api/reconcile/jobs", json={"dir_type_id": RESOURCE_DIR})
+    job_id = str(response.json()["job_id"])
+    summary = _wait(client, job_id)
+    assert summary["status"] == "done"
+
+    data = client.get(
+        f"/api/reconcile/jobs/{job_id}/differences",
+        params={"kind": "unregistered_file", "offset": 0, "limit": 200},
+    ).json()
+    paths = {str(item["path"]) for item in data["items"]}
+    assert any(path.endswith("top.cbz") for path in paths)
+    assert any(path.endswith("vol1") for path in paths)
+    assert not any(path.endswith("deep.cbz") for path in paths)

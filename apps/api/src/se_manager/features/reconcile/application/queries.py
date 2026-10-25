@@ -14,6 +14,9 @@ from typing import Any
 from se_manager.features.reconcile.domain import models
 from se_manager.features.reconcile.infrastructure import repository, scanner
 
+# 资源最多两级：一级资源目录 + 其直接子项，第三层不再扫描。
+SCAN_MAX_DEPTH = 2
+
 
 def collect(
     conn: sqlite3.Connection,
@@ -27,7 +30,12 @@ def collect(
     resources = repository.list_resources(conn, scope)
     resources_by_id = {int(row["id"]): row for row in resources}
 
-    scan = scanner.scan_tree(root, on_progress=on_progress, is_cancelled=is_cancelled)
+    scan = scanner.scan_tree(
+        root,
+        on_progress=on_progress,
+        is_cancelled=is_cancelled,
+        max_depth=SCAN_MAX_DEPTH,
+    )
     entries = scan.entries
 
     diffs: dict[str, list[models.DiffItem]] = {kind: [] for kind in models.KINDS}

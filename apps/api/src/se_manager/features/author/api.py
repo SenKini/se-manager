@@ -39,6 +39,17 @@ class DeleteAuthorsPayload(BaseModel):
     ids: list[int] = Field(min_length=1, max_length=200)
 
 
+class BatchAuthorPayload(BaseModel):
+    """批量填写：未出现的字段不改。"""
+
+    model_config = ConfigDict(extra="forbid")
+
+    ids: list[int] = Field(min_length=1, max_length=200)
+    favorite_status_id: int | None = None
+    deadline: str | None = None
+    type_ids: list[int] | None = Field(default=None, max_length=20)
+
+
 @router.get("")
 def list_authors(
     request: Request,
@@ -93,6 +104,14 @@ def create_author(request: Request, payload: CreateAuthorPayload) -> dict[str, A
 def update_author(request: Request, author_id: int, payload: UpdateAuthorPayload) -> dict[str, Any]:
     with get_database(request).transaction() as conn:
         return commands.update_author(conn, author_id, **payload.model_dump(exclude_unset=True))
+
+
+@router.post("/batch")
+def batch_update_authors(request: Request, payload: BatchAuthorPayload) -> dict[str, Any]:
+    data = payload.model_dump(exclude_unset=True)
+    ids = data.pop("ids")
+    with get_database(request).transaction() as conn:
+        return commands.batch_update_authors(conn, ids, **data)
 
 
 @router.post("/delete")

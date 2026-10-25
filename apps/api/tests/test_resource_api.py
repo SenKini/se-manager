@@ -206,3 +206,46 @@ def test_list_filters_by_author_and_date(client: TestClient) -> None:
     assert {item["title"] for item in by_author["items"]} == {"命中", "太早"}
     assert {item["title"] for item in by_date["items"]} == {"命中", "别家"}
     assert [item["title"] for item in both["items"]] == ["命中"]
+
+
+def test_batch_fill_updates_only_given_fields(client: TestClient) -> None:
+    author = client.post("/api/authors", json={"name": "批量作者"}).json()
+    first = _create(client, type_id=COMIC, title="第一条")
+    second = _create(client, type_id=COMIC, title="第二条")
+
+    response = client.post(
+        "/api/resources/batch",
+        json={
+            "ids": [first["id"], second["id"], 9999],
+            "type_id": 203,
+            "author_id": author["id"],
+            "date": "2026-02-01",
+        },
+    )
+
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["updated"] == [first["id"], second["id"]]
+    assert body["skipped"] == [{"id": 9999, "reason": "资源不存在"}]
+
+    detail = client.get(f"/api/resources/{first['id']}").json()
+    assert detail["type_label"] == "动画"
+    assert detail["author_name"] == "批量作者"
+    assert detail["date"] == "2026-02-01"
+    assert detail["title"] == "第一条"
+
+    logs = client.get("/api/logs", params={"keyword": "批量填写资源"}).json()["items"]
+    assert logs[0]["summary"] == "批量填写资源"
+    content = client.get(f"/api/logs/{logs[0]['id']}").json()["content"]
+    assert "条目：2 条" in content
+    assert "类型：动画" in content
+    assert "作者：批量作者" in content
+    assert "跳过：1 条" in content
+
+
+def test_batch_fill_requires_at_least_one_field(client: TestClient) -> None:
+    created = _create(client, type_id=COMIC)
+    response = client.post("/api/resources/batch", json={"ids": [created["id"]]})
+
+    assert response.status_code == 400
+    assert response.json()["message"] == "请选择要填写的字段"

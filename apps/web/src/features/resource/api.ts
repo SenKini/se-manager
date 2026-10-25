@@ -1,8 +1,10 @@
 import { api } from '@/api/client'
 
 import type {
+  BatchFillResult,
   DeleteResult,
   Resource,
+  ResourceBatchFields,
   ResourceChildren,
   ResourceInput,
   ResourceListParams,
@@ -36,6 +38,13 @@ export function listChildren(parentId: number): Promise<ResourceChildren> {
 
 export function deleteResources(ids: number[]): Promise<DeleteResult> {
   return api.post<DeleteResult>('/resources/delete', { ids })
+}
+
+export function batchUpdateResources(
+  ids: number[],
+  fields: ResourceBatchFields,
+): Promise<BatchFillResult> {
+  return api.post<BatchFillResult>('/resources/batch', { ids, ...fields })
 }
 
 export function createResource(payload: ResourceInput): Promise<Resource> {

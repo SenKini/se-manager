@@ -92,6 +92,14 @@ export interface DictOption {
   value: string | null
 }
 
+export interface ArchiveFillFields {
+  type_id?: number
+  author_id?: number
+  correction_id?: number
+  date?: string
+  remark?: string
+}
+
 export type ArchiveMode = 'incremental' | 'replace'
 
 export interface ArchiveBatch {

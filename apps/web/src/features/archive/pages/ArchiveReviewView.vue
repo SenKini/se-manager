@@ -7,6 +7,7 @@ import { listAuthorOptions } from '@/features/author/api'
 import { listOptions } from '@/features/dictionary/api'
 import { RESOURCE_CORRECTION_ROOT_ID, RESOURCE_TYPE_ROOT_ID } from '@/features/dictionary/types'
 
+import ArchiveBatchDialog from '../components/ArchiveBatchDialog.vue'
 import ArchiveFillBar from '../components/ArchiveFillBar.vue'
 import ArchiveItemDialog from '../components/ArchiveItemDialog.vue'
 import ArchiveResultDialog from '../components/ArchiveResultDialog.vue'
@@ -14,6 +15,7 @@ import { executeArchive, previewCodes } from '../api'
 import { clearBatch, formatSize, loadBatch } from '../state'
 import type {
   ArchiveBatchItem,
+  ArchiveFillFields,
   ArchiveItemInput,
   ArchiveMode,
   ArchiveResult,
@@ -30,8 +32,7 @@ const typeOptions = ref<DictOption[]>([])
 const authorOptions = ref<DictOption[]>([])
 const correctionOptions = ref<DictOption[]>([])
 const mode = ref<ArchiveMode>('incremental')
-const fillType = ref<number | null>(null)
-const fillAuthor = ref<number | null>(null)
+const batchVisible = ref(false)
 const editing = ref<ArchiveBatchItem | null>(null)
 const dialogVisible = ref(false)
 const running = ref(false)
@@ -102,12 +103,15 @@ function onSelectionChange(rows: ArchiveBatchItem[]) {
   void refreshCodes()
 }
 
-function applyFill() {
+function applyFill(fields: ArchiveFillFields) {
   if (selected.value.length === 0) return
   selected.value = selected.value.map((row) => ({
     ...row,
-    type_id: fillType.value ?? row.type_id,
-    author_id: fillAuthor.value ?? row.author_id,
+    type_id: fields.type_id ?? row.type_id,
+    author_id: fields.author_id ?? row.author_id,
+    correction_id: fields.correction_id ?? row.correction_id,
+    date: fields.date ?? row.date,
+    remark: fields.remark ?? row.remark,
   }))
   syncItems(selected.value)
   void refreshCodes()
@@ -211,13 +215,9 @@ onMounted(() => {
       />
 
       <ArchiveFillBar
-        v-model:fill-type="fillType"
-        v-model:fill-author="fillAuthor"
         v-model:mode="mode"
         :selected-count="selected.length"
-        :type-options="typeOptions"
-        :author-options="authorOptions"
-        @apply="applyFill"
+        @open-batch="batchVisible = true"
       />
 
       <el-alert
@@ -277,6 +277,15 @@ onMounted(() => {
         </el-table>
       </div>
     </section>
+
+    <ArchiveBatchDialog
+      v-model:visible="batchVisible"
+      :count="selected.length"
+      :type-options="typeOptions"
+      :author-options="authorOptions"
+      :correction-options="correctionOptions"
+      @apply="applyFill"
+    />
 
     <ArchiveItemDialog
       v-model:visible="dialogVisible"

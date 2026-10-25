@@ -44,6 +44,18 @@ class IdsPayload(BaseModel):
     ids: list[int] = Field(min_length=1, max_length=200)
 
 
+class BatchFillPayload(BaseModel):
+    """批量填写：未出现的字段不改，出现的空值清空。"""
+
+    model_config = ConfigDict(extra="forbid")
+
+    ids: list[int] = Field(min_length=1, max_length=200)
+    type_id: int | None = None
+    author_id: int | None = None
+    correction_id: int | None = None
+    date: str | None = None
+
+
 @router.get("")
 def list_resources(
     request: Request,
@@ -84,6 +96,14 @@ def list_children(request: Request, resource_id: int) -> dict[str, Any]:
 def create_resource(request: Request, payload: ResourcePayload) -> dict[str, Any]:
     with get_database(request).transaction() as conn:
         return commands.create_resource(conn, **payload.model_dump(exclude_unset=True))
+
+
+@router.post("/batch")
+def batch_update_resources(request: Request, payload: BatchFillPayload) -> dict[str, Any]:
+    data = payload.model_dump(exclude_unset=True)
+    ids = data.pop("ids")
+    with get_database(request).transaction() as conn:
+        return commands.batch_update_resources(conn, ids, **data)
 
 
 @router.post("/delete")

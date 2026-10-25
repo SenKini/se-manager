@@ -10,8 +10,9 @@ import ExportButton from '@/components/ExportButton.vue'
 import { listAuthorOptions } from '@/features/author/api'
 import { listOptions } from '@/features/dictionary/api'
 import { exportPath } from '@/features/impexp/api'
-import { RESOURCE_TYPE_ROOT_ID } from '@/features/dictionary/types'
+import { RESOURCE_CORRECTION_ROOT_ID, RESOURCE_TYPE_ROOT_ID } from '@/features/dictionary/types'
 import { deleteResources, listResources } from '../api'
+import ResourceBatchDialog from '../components/ResourceBatchDialog.vue'
 import ResourceCardGrid from '../components/ResourceCardGrid.vue'
 import ResourceChildrenDialog from '../components/ResourceChildrenDialog.vue'
 import type { AuthorOption } from '@/features/author/types'
@@ -23,6 +24,7 @@ const PAGE_SIZE = 20
 const router = useRouter()
 const items = ref<Resource[]>([])
 const types = ref<DictNode[]>([])
+const corrections = ref<DictNode[]>([])
 const authors = ref<AuthorOption[]>([])
 const total = ref(0)
 const page = ref(1)
@@ -33,6 +35,8 @@ const keyword = ref('')
 const view = ref<'table' | 'cards'>('table')
 const loading = ref(false)
 const error = ref('')
+const selected = ref<Resource[]>([])
+const batchVisible = ref(false)
 
 let timer: ReturnType<typeof setTimeout> | undefined
 
@@ -60,11 +64,13 @@ async function load() {
 
 async function loadTypes() {
   try {
-    const [typeList, authorList] = await Promise.all([
+    const [typeList, correctionList, authorList] = await Promise.all([
       listOptions(RESOURCE_TYPE_ROOT_ID),
+      listOptions(RESOURCE_CORRECTION_ROOT_ID),
       listAuthorOptions(),
     ])
     types.value = typeList
+    corrections.value = correctionList
     authors.value = authorList
   } catch (cause) {
     error.value = cause instanceof Error ? cause.message : String(cause)
@@ -104,6 +110,20 @@ const goEdit = (id: number) => router.push({ name: 'resource-edit', params: { id
 function openChildren(row: Resource) {
   childrenParent.value = row
   childrenVisible.value = true
+}
+
+function onSelection(rows: Resource[]) {
+  selected.value = rows
+}
+
+function openBatchFill() {
+  if (selected.value.length === 0) return
+  batchVisible.value = true
+}
+
+function onBatchApplied() {
+  selected.value = []
+  void load()
 }
 
 async function remove(row: Resource) {
@@ -205,13 +225,14 @@ async function remove(row: Resource) {
         show-icon
       />
       <div v-else-if="view === 'table'" class="tablewrap">
-        <el-table :data="items" height="100%" row-key="id">
-          <el-table-column label="编号" width="150">
+        <el-table :data="items" height="100%" row-key="id" @selection-change="onSelection">
+          <el-table-column type="selection" width="44" />
+          <el-table-column label="编号" width="140">
             <template #default="{ row }"
               ><span class="code">{{ row.code }}</span></template
             >
           </el-table-column>
-          <el-table-column label="标题 / 别名" min-width="220">
+          <el-table-column label="标题 / 别名" min-width="200">
             <template #default="{ row }">
               <div class="t1">{{ row.title }}</div>
               <div v-if="row.alias" class="t2">{{ row.alias }}</div>
@@ -231,7 +252,7 @@ async function remove(row: Resource) {
               ><span class="dt">{{ row.date ?? '—' }}</span></template
             >
           </el-table-column>
-          <el-table-column label="操作" width="170" align="right">
+          <el-table-column label="操作" width="160" align="right">
             <template #default="{ row }">
               <el-button link type="primary" @click="goEdit(row.id)">编辑</el-button>
               <el-button link type="primary" @click="openChildren(row)">二级</el-button>
@@ -243,6 +264,21 @@ async function remove(row: Resource) {
       </div>
       <ResourceCardGrid v-else class="cards-view" :items="items" @open="goEdit" />
 
+      <div v-if="view === 'table' && selected.length > 0" class="batchbar">
+        <span>已选 {{ selected.length }} 项</span>
+        <el-button link @click="selected = []">取消选择</el-button>
+        <el-button
+          size="small"
+          type="primary"
+          plain
+          data-test="open-resource-batch"
+          @click="openBatchFill"
+        >
+          批量填写
+        </el-button>
+        <span class="dim">只写入填写的字段，留空项保持原值</span>
+      </div>
+
       <PagerFooter v-model:page="page" :page-size="PAGE_SIZE" :total="total" />
     </section>
 
@@ -250,6 +286,15 @@ async function remove(row: Resource) {
       v-model:visible="childrenVisible"
       :parent="childrenParent"
       @changed="load"
+    />
+
+    <ResourceBatchDialog
+      v-model:visible="batchVisible"
+      :ids="selected.map((row) => row.id)"
+      :type-options="types"
+      :author-options="authors"
+      :correction-options="corrections"
+      @applied="onBatchApplied"
     />
   </AppShell>
 </template>

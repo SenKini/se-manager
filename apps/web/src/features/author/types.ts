@@ -22,6 +22,17 @@ export interface AuthorInput {
   type_ids?: number[]
 }
 
+export interface AuthorBatchFields {
+  favorite_status_id?: number | null
+  deadline?: string | null
+  type_ids?: number[] | null
+}
+
+export interface AuthorBatchResult {
+  updated: number[]
+  skipped: AuthorSkippedItem[]
+}
+
 export interface AuthorListParams {
   keyword?: string
   favorite_status_id?: number

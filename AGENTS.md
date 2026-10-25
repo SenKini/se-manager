@@ -53,7 +53,7 @@ pytest（`filterwarnings=error`）、前端 typecheck、ESLint、Prettier、Vite
 - Python：ruff format（行宽 100）、ruff check（E/F/W/I/UP/B/SIM/C4/RUF/C90）、mypy strict；公共 API 要类型标注；
 - 前端：TypeScript strict（含 `noUncheckedIndexedAccess`）、Vue 3 `<script setup lang="ts">`、Prettier（无分号、单引号、100 列）；
 - 界面一律用 Element Plus（`el-table`/`el-form`/`el-dialog`/`el-menu` 等），主题变量只在 `apps/web/src/styles/element-theme.css` 映射到设计 token，不在页面里手写等价控件；
-- 双栏/卡片页复用 `apps/web/src/styles/layout.css` 的 `.workspace` + `.panel`（标题栏/内容/底注）与其中 1180px、900px 断点，`body` 不出现全局滚动条；表格列不要再用 `show-overflow-tooltip`；
+- 双栏/卡片页复用 `apps/web/src/styles/layout.css` 的 `.workspace` + `.panel`（标题栏/内容/底注）与其中 1180px、900px 断点；页面骨架 `.app` 固定视口高度、内容区自己滚动，弹窗用 `.el-dialog` 的 `max-height` + body 内部滚动，任何窗口高度下都不能出现全局滚动条；表格列不要再用 `show-overflow-tooltip`；
 - HTTP 错误统一抛 `se_manager.core.errors.AppError(code, status_code, message)`（需要带冲突清单时传 `details=`），由全局处理器转成 JSON；
 - 需要用户挑本地文件或目录时调 `POST /api/files/pick` / `POST /api/files/pick-dir`（后端 `core/filedialog.py` 弹 Windows 原生对话框，取消返回 `{"path": null}`，非 Windows 返回 501），前端用 `@/api/files` 的 `pickFile()` / `pickDirectory()`；
 - 下拉选项一律走字典：`GET /api/dictionaries/options?root_id=`（资源类型 2、修正情况 5…），前端用 `features/dictionary/api.ts` 的 `listOptions(rootId)`，不要新增大类专用的选项端点；
@@ -67,7 +67,8 @@ pytest（`filterwarnings=error`）、前端 typecheck、ESLint、Prettier、Vite
 - 归档执行 `POST /api/archive/execute` 的 `mode`：`incremental` 追加、`replace` 先删除所选作者名下全部一级资源再写入（每条都必须有作者）；归档条目可预填资源字段（`cover_path`、`correction_id`、`extras` 等），编号仍由系统分配；
 - 主动备份走 `POST /api/backups` / `GET /api/backups`（`VACUUM INTO`，优先 404 备份主目录，否则数据库同目录 `backups/`，不自动清理）；日志文案统一用 `core/logfmt.py` 的 `block`（标题 + 明细行）与 `change`（`标签：旧 → 新`）；
 - 导入导出统一走 `features/impexp`：导出 xlsx（`GET /api/impexp/export?kind=resource|download|author`，按当前筛选）、模板（`GET /api/impexp/template?kind=`）、预检与导入（`POST /api/impexp/preflight` / `POST /api/impexp/import`，base64 xlsx、整批单事务、预检有错不写）；覆盖模式会先把数据库 VACUUM INTO 到 404 备份目录；扩展列的表头是「扩展:字段名」，列识别按表头名而非列序；
-- 对账只读：`POST /api/reconcile/jobs` 起后台任务（结果只在内存、只保留最近 20 个），轮询 summary、`/cancel` 中断，差异固定五类并支持 `kind=all` 合成；比对路径里禁止写库，xlsx 导出集中在 `features/reconcile/infrastructure/xlsx.py`；
+- 资源/作者的批量填写走 `POST /api/resources/batch` 与 `POST /api/authors/batch`（只改传入字段、逐条跳过不存在项、写一条汇总日志），前端用各自 feature 的 `*BatchDialog` 独立弹窗；归档批量填写用 `ArchiveBatchDialog` 只改待提交清单、不发请求；
+- 对账只读：`POST /api/reconcile/jobs` 起后台任务（结果只在内存、只保留最近 20 个），轮询 summary、`/cancel` 中断，差异固定五类并支持 `kind=all` 合成；比对路径里禁止写库，xlsx 导出集中在 `features/reconcile/infrastructure/xlsx.py`；扫描最多两层目录（`queries.py` 的 `SCAN_MAX_DEPTH=2`），更深的目录不进入；
 - 数据库连接必须经由 `core/db.py` 的 `Database`（已开启 `PRAGMA foreign_keys=ON` 与 WAL），不要自己 `sqlite3.connect`；feature 的 `api.py` 用 `core/web.py` 的 `get_database(request)` 取库，不要再写本地 `_database`；
 - 字段值归一化用 `core/values.py` 的 `optional_text`（`strip=True` 表示先去掉首尾空白）/ `optional_int`，日志里的新旧值用 `core/logfmt.py` 的 `display`；前端分页栏用 `apps/web/src/components/PagerFooter.vue`；
 - 时间一律存 `YYYY-MM-DD HH:MM:SS` 文本（本地时区），排序即时间序。

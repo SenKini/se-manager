@@ -1,7 +1,7 @@
 # 进度
 
 > 每次会话结束重写本文件（≤120 行）。事实只写已发生的，计划写进 plan.md。
-> 最后更新：2026-10-25（迭代轮）
+> 最后更新：2026-10-25（迭代 13）
 
 ## 里程碑状态
 
@@ -17,8 +17,9 @@
 
 ## 当前切片
 
-- 里程碑：M7 之后的迭代轮　状态：已完成（2026-10-25）
-- 入口：`docs/plan/log/iteration-2026-10-25.md`；需求条目 R-058…R-070 追加在 `docs/plan/requirements.md`。
+- 里程碑：M7 之后的迭代 13　状态：已完成（2026-10-25）
+- 入口：`docs/plan/log/iteration-2026-10-25.md`；需求条目 R-058…R-070（迭代轮）、R-071…R-073（迭代 13）
+  追加在 `docs/plan/requirements.md`。
 
 ## 迭代轮（2026-10-25）
 
@@ -40,10 +41,25 @@
 - 视觉与响应式：卡片等高（封面 140px、标题两行截断）、字典/字段/归档扫描统一 `.workspace` + `.panel`
   语言、去掉全部 `show-overflow-tooltip`、`body overflow: hidden` 且 1180/900px 两档断点不出现全局滚动条。
 
+## 迭代 13（2026-10-25，第二轮）
+
+- 高度适配：`.app` 固定 `height:100vh` + `grid-template-rows:minmax(0,1fr)`，`.main` 与分页栏
+  不再被裁；`.el-dialog` 改为 flex 纵向 + `max-height:calc(100vh - 32px)`，内容区内部滚动，
+  1280x620 / 1000x600 实测无全局滚动条，翻页栏与弹窗按钮始终可见。
+- 三处独立批量填写弹窗：资源（类型/作者/修正/日期，`POST /api/resources/batch`）、作者
+  （收藏状态/截至日期/作者类型，`POST /api/authors/batch`）、归档（类型/作者/修正/日期/备注，
+  只改待提交清单）；留空字段不修改，空提交前端拦截，后端单条汇总日志。
+- 对账最多扫两层：`scan_tree(max_depth=2)`，`SCAN_MAX_DEPTH=2`，第三层目录不进入也不计条目。
+
 ## 已验证的事实
 
 - pnpm check 全绿：ruff format/check、mypy、import-linter（4 契约）、check_size、
-  pytest 119 passed、前端 typecheck / ESLint / Prettier / Vitest（12 文件 31 例）。
+  pytest 124 passed、前端 typecheck / ESLint / Prettier / Vitest（13 文件 35 例）。
+- 开发态 e2e（临时数据目录 8831）：`POST /api/resources/batch` 两条资源同时改类型/作者/日期，
+  列表回读 type_label=动画、author_name=批量作者、date=2026-02-01，日志首行「批量填写资源」；
+  `POST /api/authors/batch` 两位作者收藏状态改为 602。
+- CDP 实测弹窗：1280x620 下资源批量弹窗 520x311（top 16、bottom 327），归档条目弹窗 496 高、
+  内容区 423 高滚动 685，均未触发全局滚动。
 - 开发态接口实测：POST /api/backups 201 生成约 1.0 MB 备份；资源删除返回 `files_deleted` 与
   `files_skipped`；归档覆盖模式 `replaced` 计数正确；下载记录带状态创建返回 422。
 - 截图见 build/artifacts/iter2/（资源列表/卡片、字典、字段、归档入口与扫描、确认清单、条目弹窗、
@@ -62,7 +78,7 @@
 ## 阻塞与风险
 
 - R-021（二级改名同时改磁盘文件名）未实现：需求未定义入口，open-questions.md Q-2 仍为 ⚠。
-- A-4（扫描是否递归）、Q-4（只扫主目录）仍为未确认假设，M6 已按默认实现。
+- A-4/Q-4（扫描深度）已由 R-073 明确为最多两层，假设关闭。
 - 对账任务结果只在内存，进程重启即丢失（需求未要求持久化）。
 - 大文件导入上限 20000 行、预检与写入之间无二次校验，属已知边界。
 - 本机沙箱下桌面窗口要求 ASCII 路径（.NET Framework 限制），验收统一用开发态。
@@ -70,6 +86,6 @@
 
 ## 下一步
 
-1. 处理 open-questions.md 中 Q-2（二级改名）与 A-4/Q-4 的确认，再决定是否补 R-021；
+1. 处理 open-questions.md 中 Q-2（二级改名）的确认，再决定是否补 R-021；
 2. 若取数样板继续增长，抽 composables/usePagedList；
 3. 发版时跑 pnpm run package（Nuitka onefile，路径需纯 ASCII），日常以开发态验收。

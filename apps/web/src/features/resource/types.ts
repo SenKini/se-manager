@@ -67,6 +67,18 @@ export interface ResourceInput {
   parent_id?: number | null
 }
 
+export interface ResourceBatchFields {
+  type_id?: number | null
+  author_id?: number | null
+  correction_id?: number | null
+  date?: string | null
+}
+
+export interface BatchFillResult {
+  updated: number[]
+  skipped: { id: number; reason: string }[]
+}
+
 export interface ResourceListParams {
   page?: number
   size?: number

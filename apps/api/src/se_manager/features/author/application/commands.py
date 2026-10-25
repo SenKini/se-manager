@@ -86,6 +86,68 @@ def update_author(
     return after
 
 
+def _batch_fields(
+    conn: sqlite3.Connection,
+    favorite_status_id: object,
+    deadline: object,
+    type_ids: object,
+) -> tuple[dict[str, Any], dict[str, object], list[int] | None, str | None]:
+    data: dict[str, Any] = {}
+    labels: dict[str, object] = {}
+    if favorite_status_id is not UNSET:
+        data["favorite_status_id"] = models.normalize_favorite_status(favorite_status_id)
+        labels["收藏状态"] = _favorite_label(conn, data["favorite_status_id"])
+    if deadline is not UNSET:
+        data["deadline"] = models.normalize_deadline(deadline)
+        labels["截至日期"] = data["deadline"]
+    normalized_types: list[int] | None = None
+    type_text: str | None = None
+    if type_ids is not UNSET:
+        raw = type_ids if isinstance(type_ids, Iterable) else []
+        normalized_types = models.normalize_type_ids(raw)
+        type_text = "、".join(_type_labels(conn, normalized_types)) or "无"
+    return data, labels, normalized_types, type_text
+
+
+def batch_update_authors(
+    conn: sqlite3.Connection,
+    author_ids: list[int],
+    *,
+    favorite_status_id: object = UNSET,
+    deadline: object = UNSET,
+    type_ids: object = UNSET,
+) -> dict[str, Any]:
+    """批量填写作者字段：只改传入的字段。"""
+    data, labels, normalized_types, type_text = _batch_fields(
+        conn, favorite_status_id, deadline, type_ids
+    )
+    if not data and normalized_types is None:
+        raise AuthorValidationError("请选择要填写的字段")
+    wanted = list(dict.fromkeys(author_ids))
+    if not wanted:
+        raise AuthorValidationError("请选择要填写的作者")
+    updated: list[int] = []
+    skipped: list[dict[str, Any]] = []
+    for author_id in wanted:
+        if repository.get_author(conn, author_id) is None:
+            skipped.append({"id": author_id, "name": "", "reason": "作者不存在"})
+            continue
+        if data:
+            repository.update_author(conn, author_id, data)
+        if normalized_types is not None:
+            repository.replace_types(conn, author_id, normalized_types)
+        updated.append(author_id)
+    if updated:
+        parts = [f"条目：{len(updated)} 位"]
+        parts.extend(f"{label}：{display(value)}" for label, value in labels.items())
+        if type_text is not None:
+            parts.append(f"作者类型：{type_text}")
+        if skipped:
+            parts.append(f"跳过：{len(skipped)} 位")
+        write_log(conn, content=block("批量填写作者", parts))
+    return {"updated": updated, "skipped": skipped}
+
+
 def delete_authors(conn: sqlite3.Connection, ids: Iterable[int]) -> dict[str, Any]:
     wanted = list(dict.fromkeys(ids))
     if not wanted:
@@ -129,6 +191,13 @@ def _type_labels(conn: sqlite3.Connection, type_ids: Sequence[int]) -> list[str]
             raise AuthorValidationError(f"作者类型必须是资源类型下的一级项: {type_id}")
         labels.append(str(row["label"]))
     return labels
+
+
+def _favorite_label(conn: sqlite3.Connection, status_id: int | None) -> str | None:
+    if status_id is None:
+        return None
+    row = repository.resource_type_row(conn, status_id)
+    return None if row is None else str(row["label"])
 
 
 def _diff_parts(

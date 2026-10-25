@@ -159,3 +159,45 @@ def test_delete_author_cascades_resources_children_and_extras(
         ).fetchone()
     assert extras["total"] == 0
     assert types["total"] == 0
+
+
+def test_batch_fill_updates_only_given_fields(client: TestClient) -> None:
+    first = _create(client, name="甲", type_ids=[COMIC])
+    second = _create(client, name="乙")
+
+    response = client.post(
+        "/api/authors/batch",
+        json={
+            "ids": [first["id"], second["id"], 9999],
+            "favorite_status_id": 602,
+            "deadline": "2026-06-30",
+            "type_ids": [ANIME],
+        },
+    )
+
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["updated"] == [first["id"], second["id"]]
+    assert body["skipped"] == [{"id": 9999, "name": "", "reason": "作者不存在"}]
+
+    detail = client.get(f"/api/authors/{first['id']}").json()
+    assert detail["favorite_status_label"] == "部分"
+    assert detail["deadline"] == "2026-06-30"
+    assert [item["id"] for item in detail["types"]] == [ANIME]
+    assert detail["name"] == "甲"
+
+    logs = client.get("/api/logs", params={"keyword": "批量填写作者"}).json()["items"]
+    assert logs[0]["summary"] == "批量填写作者"
+    content = client.get(f"/api/logs/{logs[0]['id']}").json()["content"]
+    assert "条目：2 位" in content
+    assert "收藏状态：部分" in content
+    assert "作者类型：动画" in content
+    assert "跳过：1 位" in content
+
+
+def test_batch_fill_requires_at_least_one_field(client: TestClient) -> None:
+    created = _create(client, name="丙")
+    response = client.post("/api/authors/batch", json={"ids": [created["id"]]})
+
+    assert response.status_code == 400
+    assert response.json()["message"] == "请选择要填写的字段"

@@ -98,6 +98,42 @@ def update_resource(
     return after
 
 
+def batch_update_resources(
+    conn: sqlite3.Connection, resource_ids: list[int], **changes: object
+) -> dict[str, Any]:
+    """批量填写资源字段：只改传入的字段，空值表示清空，与单条编辑同语义。"""
+    data = _collect_changes(conn, changes)
+    if not data:
+        raise ValidationError("请选择要填写的字段")
+    wanted = list(dict.fromkeys(resource_ids))
+    if not wanted:
+        raise ValidationError("请选择要填写的资源")
+    updated: list[int] = []
+    skipped: list[dict[str, Any]] = []
+    for resource_id in wanted:
+        if repository.get_resource(conn, resource_id) is None:
+            skipped.append({"id": resource_id, "reason": "资源不存在"})
+            continue
+        repository.update_resource(conn, resource_id, data)
+        updated.append(resource_id)
+    if updated:
+        labels = dict(_DIFF_LABELS)
+        sample = queries.get_detail(conn, updated[0])
+        display_names = {
+            "type_id": "type_label",
+            "author_id": "author_name",
+            "correction_id": "correction_label",
+        }
+        parts = [f"条目：{len(updated)} 条"]
+        for name in data:
+            shown = sample.get(display_names.get(name, name))
+            parts.append(f"{labels.get(name, name)}：{display(shown)}")
+        if skipped:
+            parts.append(f"跳过：{len(skipped)} 条")
+        write_log(conn, content=block("批量填写资源", parts))
+    return {"updated": updated, "skipped": skipped}
+
+
 def _describe_changes(
     before: Mapping[str, Any],
     after: Mapping[str, Any],

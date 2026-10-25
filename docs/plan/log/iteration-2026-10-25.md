@@ -50,3 +50,23 @@
   数据目录内的文件。
 - 备份文件不会自动清理。
 - 归档条目弹窗与资源表单仍是两套实现，字段新增时两边都要改。
+
+## 迭代 13：高度适配、批量填写弹窗、对账两层扫描（2026-10-25）
+
+- 布局：`apps/web/src/styles/layout.css` 的 `.app` 改为 `height:100vh` +
+  `grid-template-rows:minmax(0,1fr)` + `overflow:hidden`，`.rail`/`.main` 加 `min-height:0`，
+  分页栏 `.pager` 加 `flex:none`；`apps/web/src/styles/element-theme.css` 的 `.el-dialog` 改 flex 纵向、
+  `max-height:calc(100vh - 32px)`、`max-width:calc(100vw - 32px)`，header/footer 不收缩，body 内部滚动。
+- 批量填写后端：resource/author 的 `application/commands.py` 各加 `batch_update_*`（只改传入字段、
+  逐条跳过不存在项、单条 `block` 汇总日志），`api.py` 加 `POST /api/resources/batch` 与
+  `POST /api/authors/batch`；`author/commands.py` 的字段归一化抽成 `_batch_fields` 压 C901。
+- 批量填写前端：新增 `ResourceBatchDialog.vue`、`AuthorBatchDialog.vue`、`ArchiveBatchDialog.vue`；
+  `ArchiveFillBar.vue` 只留模式 radio + 「批量填写」按钮；资源列表加 selection 列与 batchbar，
+  作者 batchbar 加按钮；三者都是独立弹窗，留空不修改。
+- 对账：`reconcile/infrastructure/scanner.py` 的 `scan_tree` 加 `max_depth`，`queries.py` 固定
+  `SCAN_MAX_DEPTH=2`，第三层目录既不进入也不计入条目。
+- 测试：后端加 resource/author 批量填写各 2 例、对账两层扫描 1 例（pytest 124 passed）；
+  前端加 `tests/batch-dialogs.spec.ts` 4 例（13 文件 35 例）。`pnpm check` 全绿。
+- 验收：1280x620 与 1000x600 截图无全局滚动、翻页栏可见；CDP 量到资源批量弹窗 520x311、
+  归档条目弹窗 496 高且内容区滚动；开发态 e2e 批量填写资源与作者成功，日志为「批量填写资源/作者」。
+
