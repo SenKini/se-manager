@@ -30,7 +30,7 @@
 ## 已验证的事实
 
 - pnpm check 全绿：ruff format/check、mypy、import-linter（4 契约）、check_size、
-  pytest 107 passed、前端 typecheck / ESLint / Prettier / Vitest（11 文件 28 例）。
+  pytest 108 passed、前端 typecheck / ESLint / Prettier / Vitest（11 文件 29 例）。
 - M7 开发态往返验收（build/data-e2e、端口 8823）：2 条资源导出 5269 字节 xlsx，删 1 条后
   增量导入回到 2 条（新增 1、更新 1），覆盖导入更新 2 条并生成
   build/data-e2e/backups/import_resource_20261025_110111.db；日志导出 5288 字节 6 行。
@@ -39,6 +39,13 @@
   对账 10020 文件 1.2s 且只读。
 - 数据目录：开发态 build/data，打包后与 exe 同目录（ADR 0004）。
 
+## 本轮修复（2026-10-25，M7 之后）
+
+- 归档预检不再 500：主目录缺失时返回 `blocked_reason` 中文提示，读盘异常包成可读错误（`features/archive/application/queries.py`）；
+- 二级资源类型不再显示裸 id（606）：新增 `apps/web/src/features/resource/typeOptions.ts`，二级列「上级类型 + 其下三级节点」，编辑存量 606 显示「动画 / 剧集」；
+- 筛选栏日期范围控件不再拉伸整行：`.filters .el-date-editor { flex: none; }`（Element Plus 默认 flex-grow: 1）；
+- `scripts/dev.mjs` 启动前探测 8765，被占用直接报错并提示杀进程，避免复用不挂新路由的旧 uvicorn；
+- 用户报的「对账 405」「模板下载成 .htm」是旧进程造成的假故障，重启后 POST /api/reconcile/jobs 返回 400「主目录不存在: D:\\涩涩-数据」（其目录配置指向不存在的盘），模板下载返回 200 xlsx。
 ## 结构债
 
 - structure_scan.py --compare .structure-baseline.json：无新增 >800 行文件（仍只有 docs/design/build.mjs）；

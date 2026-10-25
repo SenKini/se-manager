@@ -5,10 +5,11 @@ import { useRoute, useRouter } from 'vue-router'
 import AppShell from '@/components/AppShell.vue'
 
 import { listAuthorOptions } from '@/features/author/api'
-import { listOptions } from '@/features/dictionary/api'
-import { RESOURCE_CORRECTION_ROOT_ID, RESOURCE_TYPE_ROOT_ID } from '@/features/dictionary/types'
+import { fetchTree, listOptions } from '@/features/dictionary/api'
+import { RESOURCE_CORRECTION_ROOT_ID } from '@/features/dictionary/types'
 import { createResource, getResource, pickFile, updateResource } from '../api'
 import ExtraFieldSection from '../components/ExtraFieldSection.vue'
+import { buildTypeOptions } from '../typeOptions'
 import type { AuthorOption } from '@/features/author/types'
 import type { DictNode } from '@/features/dictionary/types'
 import type { ExtraInput, Resource, ResourceInput } from '../types'
@@ -31,7 +32,8 @@ const form = reactive({
 const parent = ref<Resource | null>(null)
 const extras = ref<Record<number, string>>({})
 const code = ref('')
-const types = ref<DictNode[]>([])
+const typeRoots = ref<DictNode[]>([])
+const currentTypeLabel = ref('')
 const corrections = ref<DictNode[]>([])
 const authors = ref<AuthorOption[]>([])
 const submitting = ref(false)
@@ -59,13 +61,23 @@ function blankToNull(value: string): string | null {
   return text ? text : null
 }
 
+const typeOptions = computed(() =>
+  buildTypeOptions({
+    roots: typeRoots.value,
+    child: isChild.value,
+    parentTypeId: parent.value?.type_id ?? null,
+    currentId: form.typeId,
+    currentLabel: currentTypeLabel.value,
+  }),
+)
+
 async function loadOptions() {
-  const [typeList, correctionList, authorList] = await Promise.all([
-    listOptions(RESOURCE_TYPE_ROOT_ID),
+  const [tree, correctionList, authorList] = await Promise.all([
+    fetchTree(),
     listOptions(RESOURCE_CORRECTION_ROOT_ID),
     listAuthorOptions(),
   ])
-  types.value = typeList
+  typeRoots.value = tree.roots
   corrections.value = correctionList
   authors.value = authorList
 }
@@ -75,6 +87,7 @@ async function loadExisting(id: number) {
   code.value = data.code
   form.title = data.title
   form.typeId = data.type_id
+  currentTypeLabel.value = data.type_label ?? ''
   form.authorId = data.author_id
   form.correctionId = data.correction_id
   form.alias = data.alias ?? ''
@@ -156,6 +169,7 @@ async function loadParentContext() {
   const data = await getResource(id)
   parent.value = data
   form.typeId = data.type_id
+  currentTypeLabel.value = data.type_label ?? ''
 }
 
 onMounted(async () => {
@@ -214,17 +228,21 @@ onMounted(async () => {
           <el-form-item label="标题" required>
             <el-input data-test="title" v-model="form.title" placeholder="资源标题" clearable />
           </el-form-item>
-          <el-form-item label="类型">
+          <el-form-item>
+            <template #label>
+              类型
+              <span v-if="isChild" class="lab-hint">二级默认继承上级类型</span>
+            </template>
             <el-select
               data-test="type"
               v-model="form.typeId"
               placeholder="选择类型"
-              :disabled="isChild"
               clearable
+              filterable
               @change="onTypeChange"
             >
               <el-option
-                v-for="type in types"
+                v-for="type in typeOptions"
                 :key="type.id"
                 :label="type.label"
                 :value="type.id"

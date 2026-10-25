@@ -94,6 +94,11 @@
   width: 228px;
 }
 
+/* Element Plus 的日期范围控件默认 flex-grow: 1，会在筛选栏里吃掉剩余宽度 */
+.filters .el-date-editor {
+  flex: none;
+}
+
 .fright {
   margin-left: auto;
 }

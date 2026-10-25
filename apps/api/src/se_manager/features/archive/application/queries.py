@@ -17,22 +17,30 @@ from se_manager.features.resource.application.codes import peek_code
 
 
 def preflight(conn: sqlite3.Connection) -> dict[str, Any]:
-    """入口页需要的两侧主目录与可归档数量；缺任一侧只给原因，不抛错。"""
+    """入口页需要的两侧主目录与可归档数量；缺任一侧或目录不可用只给原因，不抛错。"""
     archive = _main_dir(conn, DIR_TYPE_ARCHIVE)
     data = _main_dir(conn, DIR_TYPE_RESOURCE)
     archivable = download_queries.list_archivable(conn)
     blocked: str | None = None
+    subdirs = 0
     if archive is None:
         blocked = "还没有设置归档目录主目录，请先到目录配置里指定"
+    elif not Path(str(archive["path"])).is_dir():
+        blocked = f"归档主目录不存在或不是目录：{archive['path']}，请到目录配置里检查"
     elif data is None:
         blocked = "还没有设置数据目录主目录，无法归档"
+    elif not Path(str(data["path"])).is_dir():
+        blocked = f"数据目录主目录不存在或不是目录：{data['path']}，请到目录配置里检查"
+    else:
+        try:
+            subdirs = len(files.scan_directory(Path(str(archive["path"]))))
+        except (files.MoveError, OSError):
+            blocked = f"归档主目录无法读取：{archive['path']}，请检查磁盘或权限"
     return {
         "archive_dir": archive,
         "data_dir": data,
         "archivable_downloads": archivable["total"],
-        "archive_subdirs": 0
-        if archive is None
-        else len(files.scan_directory(Path(archive["path"]))),
+        "archive_subdirs": subdirs,
         "blocked_reason": blocked,
     }
 

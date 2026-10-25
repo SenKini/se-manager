@@ -74,6 +74,18 @@ def test_preflight_counts_downloads_and_subdirs(client: TestClient, tmp_path: Pa
     assert body["blocked_reason"] is None
 
 
+def test_preflight_survives_missing_archive_directory(client: TestClient, tmp_path: Path) -> None:
+    archive_dir, _data_dir = _configure(client, tmp_path)
+    archive_dir.rmdir()
+
+    response = client.get("/api/archive/preflight")
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["archive_subdirs"] == 0
+    assert "归档主目录不存在" in body["blocked_reason"]
+
+
 def test_scan_rejects_scope_outside_archive_main_dir(client: TestClient, tmp_path: Path) -> None:
     archive_dir, _data_dir = _configure(client, tmp_path)
     (archive_dir / "2025冬番").mkdir()

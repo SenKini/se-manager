@@ -36,6 +36,12 @@
   max-width: 220px;
 }
 
+.lab-hint {
+  margin-left: 8px;
+  font-size: 11px;
+  color: var(--mute);
+}
+
 .form-foot {
   display: flex;
   justify-content: flex-end;

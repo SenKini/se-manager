@@ -31,6 +31,7 @@ pytest（`filterwarnings=error`）、前端 typecheck、ESLint、Prettier、Vite
 - 数据目录随 exe 走（便携形态）：冻结态 `default_data_dir()` 返回 exe 所在目录，数据库与 `logs/` 都落在那里；
   开发态数据目录是仓库内 `build/data`（不写系统用户目录，受限环境也能直接跑），别把冻结态的路径改回去；
 - 不要在代码里打开外部浏览器或写死监听端口；
+- `pnpm dev` 启动前会检查 8765，被占用直接报错退出：uvicorn --reload 不会挂载新增路由，复用旧进程会看到 405 或假故障；
 - 发行/解包路径必须纯 ASCII（.NET Framework 限制，中文路径会让窗口起不来，`--serve` 不受影响）。
 
 ## 目录边界（import-linter 强制）

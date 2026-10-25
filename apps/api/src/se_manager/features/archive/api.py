@@ -63,7 +63,7 @@ class ExecutePayload(BaseModel):
 @router.get("/preflight")
 def preflight(request: Request) -> dict[str, Any]:
     with _database(request).session() as conn:
-        return queries.preflight(conn)
+        return _map_errors(queries.preflight, conn)
 
 
 @router.get("/downloads")

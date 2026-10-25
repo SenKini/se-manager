@@ -21,7 +21,56 @@ vi.mock('@/features/field/api', () => ({
   ]),
 }))
 
+const DICTIONARY_TREE = vi.hoisted(() => ({
+  count: 3,
+  roots: [
+    {
+      id: 2,
+      parent_id: null,
+      key: 'RESOURCE_TYPE',
+      value: null,
+      label: '资源类型',
+      depth: 1,
+      builtin: true,
+      children: [
+        {
+          id: 201,
+          parent_id: 2,
+          key: 'COMIC',
+          value: null,
+          label: '漫画',
+          depth: 2,
+          builtin: true,
+          children: [],
+        },
+        {
+          id: 203,
+          parent_id: 2,
+          key: 'ANIME',
+          value: null,
+          label: '动画',
+          depth: 2,
+          builtin: true,
+          children: [
+            {
+              id: 606,
+              parent_id: 203,
+              key: 'episode',
+              value: null,
+              label: '剧集',
+              depth: 3,
+              builtin: true,
+              children: [],
+            },
+          ],
+        },
+      ],
+    },
+  ],
+}))
+
 vi.mock('@/features/dictionary/api', () => ({
+  fetchTree: vi.fn(async () => DICTIONARY_TREE),
   listOptions: vi.fn(async () => [
     { id: 201, parent_id: 2, key: 'COMIC', value: null, label: '漫画', depth: 2, builtin: true },
   ]),
@@ -177,6 +226,30 @@ describe('ResourceFormView 扩展字段', () => {
   })
 })
 
+function episodeChild(): Resource {
+  return resource({
+    id: 8,
+    code: 'ANIME_000008',
+    title: '第一话',
+    type_id: 606,
+    type_key: 'episode',
+    type_label: '剧集',
+    parent_id: 7,
+    level: 1,
+  })
+}
+
+function animeParent(): Resource {
+  return resource({
+    id: 7,
+    code: 'ANIME_000007',
+    title: '某动画',
+    type_id: 203,
+    type_key: 'ANIME',
+    type_label: '动画',
+  })
+}
+
 describe('ResourceFormView 二级资源', () => {
   it('从父资源进入时继承类型并提交 parent_id', async () => {
     api.getResource.mockResolvedValue(resource({ id: 7, code: 'COMIC_000007', title: '父资源' }))
@@ -194,6 +267,22 @@ describe('ResourceFormView 二级资源', () => {
     expect(api.createResource).toHaveBeenCalledWith(
       expect.objectContaining({ parent_id: 7, type_id: 201, title: '第一话' }),
     )
+  })
+
+  it('编辑三级类型（606）时显示标签而不是裸数字', async () => {
+    const child = episodeChild()
+    const parent = animeParent()
+    api.getResource.mockImplementation(async (id: number) => (id === 8 ? child : parent))
+    api.updateResource.mockResolvedValue(child)
+    const { wrapper } = await mountForm('/resources/8/edit')
+
+    expect(wrapper.text()).toContain('剧集')
+    expect(wrapper.text()).not.toContain('606')
+
+    await wrapper.get('form').trigger('submit')
+    await flushPromises()
+
+    expect(api.updateResource).toHaveBeenCalledWith(8, expect.objectContaining({ type_id: 606 }))
   })
 })
 
