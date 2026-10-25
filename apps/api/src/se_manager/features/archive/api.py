@@ -28,6 +28,13 @@ class PreviewCodesPayload(BaseModel):
     type_ids: list[int | None] = Field(min_length=1, max_length=500)
 
 
+class ExtraPayload(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    field_id: int
+    value: str | None = None
+
+
 class ChildPayload(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -37,6 +44,8 @@ class ChildPayload(BaseModel):
     author_id: int | None = None
     date: str | None = None
     remark: str | None = None
+    cover_path: str | None = None
+    extras: list[ExtraPayload] = Field(default_factory=list, max_length=100)
 
 
 class ItemPayload(BaseModel):
@@ -50,6 +59,8 @@ class ItemPayload(BaseModel):
     correction_id: int | None = None
     date: str | None = None
     remark: str | None = None
+    cover_path: str | None = None
+    extras: list[ExtraPayload] = Field(default_factory=list, max_length=100)
     children: list[ChildPayload] = Field(default_factory=list, max_length=models.MAX_CHILDREN)
 
 
@@ -57,6 +68,7 @@ class ExecutePayload(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     source: str
+    mode: str = models.MODE_INCREMENTAL
     items: list[ItemPayload] = Field(min_length=1, max_length=200)
 
 
@@ -96,6 +108,7 @@ def execute(request: Request, payload: ExecutePayload) -> dict[str, Any]:
         commands.execute_batch,
         get_database(request),
         source=payload.source,
+        mode=payload.mode,
         items=[item.model_dump() for item in payload.items],
     )
 

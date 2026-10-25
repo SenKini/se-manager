@@ -6,7 +6,7 @@ import sqlite3
 from collections.abc import Iterable
 from typing import Any
 
-from se_manager.core.logfmt import display
+from se_manager.core.logfmt import block, change, display
 from se_manager.features.download.application import queries
 from se_manager.features.download.application.errors import DownloadValidationError
 from se_manager.features.download.domain import models
@@ -62,7 +62,13 @@ def create_download(
         },
     )
     record = queries.get_detail(conn, record_id)
-    write_log(conn, content=f"新增下载记录：{record['url']}")
+    write_log(
+        conn,
+        content=block(
+            f"新增下载记录：{record['url']}",
+            [f"作者：{display(record['author'])}", f"类型：{display(record['type_label'])}"],
+        ),
+    )
     return record
 
 
@@ -81,6 +87,8 @@ def update_download(
     path: object = UNSET,
 ) -> dict[str, Any]:
     before = queries.get_detail(conn, record_id)
+    if int(before["download_status_id"]) == models.STATUS_ARCHIVED:
+        raise DownloadValidationError("已归档的下载记录只读，不能修改")
     data = _payload_data(
         conn,
         url=url,
@@ -105,7 +113,7 @@ def update_download(
     after = queries.get_detail(conn, record_id)
     parts = _diff_parts(before, after, current_status, target_status)
     if parts:
-        write_log(conn, content=f"编辑下载记录 {after['url']}：" + "；".join(parts))
+        write_log(conn, content=block(f"编辑下载记录 {after['url']}", parts))
     return after
 
 
@@ -186,7 +194,7 @@ def promote_downloads(conn: sqlite3.Connection, ids: Iterable[int]) -> dict[str,
         return {"promoted": 0, "rejected": rejected}
     for record_id in accepted:
         repository.update_record(conn, record_id, {"download_status_id": models.STATUS_DOWNLOADED})
-    write_log(conn, content=f"标记为待归档：{len(accepted)} 条")
+    write_log(conn, content=block("标记为待归档", [f"记录：{len(accepted)} 条"]))
     return {"promoted": len(accepted), "rejected": []}
 
 
@@ -230,12 +238,12 @@ def _diff_parts(
         "path": "已下载路径",
     }
     parts = [
-        f"{label_text} {display(before.get(field))}→{display(after.get(field))}"
+        change(label_text, before.get(field), after.get(field))
         for field, label_text in labels.items()
         if display(before.get(field)) != display(after.get(field))
     ]
     if current_status != target_status:
         before_label = models.STATUS_LABELS.get(current_status, str(current_status))
         after_label = models.STATUS_LABELS.get(target_status, str(target_status))
-        parts.append(f"状态 {before_label}→{after_label}")
+        parts.append(change("状态", before_label, after_label))
     return parts

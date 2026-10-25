@@ -6,7 +6,7 @@ import sqlite3
 from collections.abc import Iterable, Sequence
 from typing import Any
 
-from se_manager.core.logfmt import display
+from se_manager.core.logfmt import block, change, display
 from se_manager.features.author.application import queries
 from se_manager.features.author.application.errors import AuthorValidationError
 from se_manager.features.author.domain import models
@@ -46,7 +46,7 @@ def create_author(
     )
     repository.replace_types(conn, author_id, normalized_types)
     types_text = "、".join(labels) if labels else "未设类型"
-    write_log(conn, content=f"新增作者：{normalized_name}（类型：{types_text}）")
+    write_log(conn, content=block(f"新增作者：{normalized_name}", [f"类型：{types_text}"]))
     return queries.get_detail(conn, author_id)
 
 
@@ -82,7 +82,7 @@ def update_author(
     after = queries.get_detail(conn, author_id)
     parts = _diff_parts(before, after, data, normalized_types)
     if parts:
-        write_log(conn, content=f"编辑作者 {after['name']}：" + "；".join(parts))
+        write_log(conn, content=block(f"编辑作者 {after['name']}", parts))
     return after
 
 
@@ -144,7 +144,7 @@ def _diff_parts(
         "remark": "备注",
     }
     parts = [
-        f"{label_text} {display(before.get(field))}→{display(after.get(field))}"
+        change(label_text, before.get(field), after.get(field))
         for field, label_text in labels.items()
         if field in data and display(before.get(field)) != display(after.get(field))
     ]
@@ -152,5 +152,5 @@ def _diff_parts(
         before_types = "、".join(str(item["label"]) for item in before.get("types", [])) or "无"
         after_types = "、".join(str(item["label"]) for item in after.get("types", [])) or "无"
         if before_types != after_types:
-            parts.append(f"作者类型 {before_types}→{after_types}")
+            parts.append(change("作者类型", before_types, after_types))
     return parts

@@ -7,7 +7,7 @@ from collections.abc import Iterable
 from pathlib import Path
 from typing import Any
 
-from se_manager.core.logfmt import display
+from se_manager.core.logfmt import block, change, display
 from se_manager.features.config.application import queries
 from se_manager.features.config.application.errors import (
     ConfigPathMissingError,
@@ -40,8 +40,10 @@ def create_config(
     )
     if is_main:
         repository.set_main(conn, config_id, type_id)
-    suffix = "，主目录" if is_main else ""
-    write_log(conn, content=f"新增目录配置：{normalized}（{label}{suffix}）")
+    rows = [f"类型：{label}"]
+    if is_main:
+        rows.append("主目录：是")
+    write_log(conn, content=block(f"新增目录配置：{normalized}", rows))
     return queries.get_detail(conn, config_id)
 
 
@@ -74,7 +76,7 @@ def update_config(
         repository.set_main(conn, config_id, target_type)
     after = queries.get_detail(conn, config_id)
     parts = [
-        f"{label_text} {display(before.get(field))}→{display(after.get(field))}"
+        change(label_text, before.get(field), after.get(field))
         for field, label_text in (
             ("path", "路径"),
             ("type_label", "目录类型"),
@@ -83,7 +85,7 @@ def update_config(
         if display(before.get(field)) != display(after.get(field))
     ]
     if parts:
-        write_log(conn, content=f"编辑目录配置 {after['path']}：" + "；".join(parts))
+        write_log(conn, content=block(f"编辑目录配置 {after['path']}", parts))
     return after
 
 
@@ -93,7 +95,7 @@ def set_main(conn: sqlite3.Connection, config_id: int) -> dict[str, Any]:
     if type_id is None:
         raise ConfigValidationError("目录配置缺少目录类型，不能设为主目录")
     repository.set_main(conn, config_id, int(type_id))
-    write_log(conn, content=f"设为主目录：{row['path']}（{row['type_label']}）")
+    write_log(conn, content=block(f"设为主目录：{row['path']}", [f"目录类型：{row['type_label']}"]))
     return queries.get_detail(conn, config_id)
 
 
@@ -122,10 +124,8 @@ def delete_configs(conn: sqlite3.Connection, ids: Iterable[int]) -> dict[str, An
         deleted.append(config_id)
         labels.append(str(row["path"]))
     if deleted:
-        content = f"删除目录配置：{'、'.join(labels)}"
-        if skipped:
-            content += f"（跳过 {len(skipped)} 项）"
-        write_log(conn, content=content)
+        rows = [f"跳过：{len(skipped)} 项"] if skipped else []
+        write_log(conn, content=block(f"删除目录配置：{'、'.join(labels)}", rows))
     return {"deleted": deleted, "skipped": skipped}
 
 

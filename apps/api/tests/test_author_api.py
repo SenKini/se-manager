@@ -48,7 +48,9 @@ def test_create_author_dedupes_types_and_exposes_detail(client: TestClient) -> N
     assert detail.json()["deadline"] == "2026-01-31"
 
     logs = client.get("/api/logs").json()["items"]
-    assert any(item["summary"] == "新增作者：白井悠（类型：漫画、动画）" for item in logs)
+    created_log = next(item for item in logs if item["summary"] == "新增作者：白井悠")
+    content = client.get(f"/api/logs/{created_log['id']}").json()["content"]
+    assert "类型：漫画、动画" in content
 
 
 def test_author_type_must_be_first_level_resource_type(client: TestClient) -> None:
@@ -92,9 +94,11 @@ def test_update_author_replaces_types_and_writes_diff_log(client: TestClient) ->
     assert [item["id"] for item in body["types"]] == [ANIME]
 
     logs = client.get("/api/logs").json()["items"]
-    summary = next(item["summary"] for item in logs if "编辑作者 新名" in item["summary"])
-    assert "名称 旧名→新名" in summary
-    assert "作者类型 漫画→动画" in summary
+    entry = next(item for item in logs if "编辑作者 新名" in item["summary"])
+    assert entry["summary"] == "编辑作者 新名"
+    content = client.get(f"/api/logs/{entry['id']}").json()["content"]
+    assert "名称：旧名 → 新名" in content
+    assert "作者类型：漫画 → 动画" in content
 
 
 def _seed_author_tree(client: TestClient, database: Database, author_id: int) -> None:

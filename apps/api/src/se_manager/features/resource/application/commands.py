@@ -1,4 +1,4 @@
-"""资源写用例：校验、编号、文件类型自动维护（R-015 / R-017 / R-022）。"""
+"""资源写用例：校验、编号、文件类型自动维护、删除时同步删文件（R-015 / R-017 / R-022）。"""
 
 from __future__ import annotations
 
@@ -7,7 +7,7 @@ from collections.abc import Mapping
 from pathlib import Path
 from typing import Any, cast
 
-from se_manager.core.logfmt import display
+from se_manager.core.logfmt import block, change, display
 from se_manager.core.values import optional_text
 from se_manager.features.field.application import queries as field_queries
 from se_manager.features.field.domain.models import FieldValidationError, parse_value
@@ -73,7 +73,10 @@ def create_resource(
     if extras is not None:
         _replace_extras(conn, resource_id, type_id, extras)
     detail = queries.get_detail(conn, resource_id)
-    write_log(conn, content=f"资源新增：{detail['code']} {detail['title']}")
+    write_log(
+        conn,
+        content=block(f"资源新增：{detail['code']}", [f"标题：{detail['title']}"]),
+    )
     return detail
 
 
@@ -91,30 +94,8 @@ def update_resource(
     if extras is not None:
         parts.extend(_describe_extra_changes(before["extras"], after["extras"]))
     if parts:
-        write_log(conn, content=f"编辑资源 {after['code']}：" + "；".join(parts))
+        write_log(conn, content=block(f"编辑资源 {after['code']}", parts))
     return after
-
-
-def delete_resources(conn: sqlite3.Connection, resource_ids: list[int]) -> dict[str, Any]:
-    """删除资源：一级资源级联删除二级与全部扩展值（R-020），只删库不动磁盘。"""
-    deleted: list[int] = []
-    cascaded: list[int] = []
-    skipped: list[dict[str, Any]] = []
-    for resource_id in resource_ids:
-        row = repository.get_resource(conn, resource_id)
-        if row is None:
-            skipped.append({"id": resource_id, "reason": "资源不存在"})
-            continue
-        children = repository.list_children(conn, resource_id)
-        child_ids = [int(child["id"]) for child in children]
-        repository.delete_extras(conn, [resource_id, *child_ids])
-        repository.delete_resources(conn, child_ids)
-        repository.delete_resources(conn, [resource_id])
-        deleted.append(resource_id)
-        cascaded.extend(child_ids)
-        detail = f"，含 {len(child_ids)} 条二级" if child_ids else ""
-        write_log(conn, content=f"删除资源：{row['code']} {row['title']}{detail}")
-    return {"deleted": deleted, "cascaded": cascaded, "skipped": skipped}
 
 
 def _describe_changes(
@@ -126,10 +107,8 @@ def _describe_changes(
     for name, label in _DIFF_LABELS:
         if name not in changed:
             continue
-        old = display(before.get(name))
-        new = display(after.get(name))
-        if old != new:
-            parts.append(f"{label} {old}→{new}")
+        if display(before.get(name)) != display(after.get(name)):
+            parts.append(change(label, before.get(name), after.get(name)))
     return parts
 
 
@@ -182,10 +161,10 @@ def _describe_extra_changes(before: list[dict[str, Any]], after: list[dict[str, 
         previous = old.get(field_id)
         current = new.get(field_id)
         label = (current or previous or {})["field_label"]
-        old_value = display(previous["value"] if previous else None)
-        new_value = display(current["value"] if current else None)
-        if old_value != new_value:
-            parts.append(f"扩展字段 {label} {old_value}→{new_value}")
+        old_value = previous["value"] if previous else None
+        new_value = current["value"] if current else None
+        if display(old_value) != display(new_value):
+            parts.append(change(f"扩展字段 {label}", old_value, new_value))
     return parts
 
 

@@ -66,16 +66,16 @@ def test_create_defaults_to_pending_and_writes_log(client: TestClient) -> None:
     assert any(item["summary"] == "新增下载记录：https://example.com/item" for item in logs)
 
 
-def test_create_rejects_bad_url_type_and_archived_status(client: TestClient) -> None:
+def test_create_rejects_bad_url_type_and_manual_status(client: TestClient) -> None:
     assert client.post("/api/downloads", json={"url": ""}).status_code == 400
     assert client.post("/api/downloads", json={"url": "ftp://x"}).status_code == 400
     bad_type = client.post("/api/downloads", json={"url": "https://x", "type_id": 606})
     assert bad_type.status_code == 400
+    # 状态不能由调用方指定：新增一律是 101，推进只走 /downloads/promote。
     archived = client.post(
         "/api/downloads", json={"url": "https://x", "download_status_id": ARCHIVED}
     )
-    assert archived.status_code == 400
-    assert archived.json()["code"] == "download_invalid"
+    assert archived.status_code == 422
 
 
 def test_list_filters_and_stats(client: TestClient) -> None:
@@ -145,19 +145,21 @@ def test_promote_is_all_or_nothing(client: TestClient, tmp_path: Path) -> None:
     assert "不能重复推进" in repeated["rejected"][0]["reason"]
 
 
-def test_status_is_one_way(client: TestClient, tmp_path: Path) -> None:
+def test_status_moves_only_through_operations(client: TestClient, tmp_path: Path) -> None:
     created = _create(client, url="https://example.com/one-way")
     record_id = int(str(created["id"]))
-    forward_archive = client.patch(
-        f"/api/downloads/{record_id}", json={"download_status_id": ARCHIVED}
-    )
-    assert forward_archive.status_code == 400
+    direct = client.patch(f"/api/downloads/{record_id}", json={"download_status_id": DOWNLOADED})
+    assert direct.status_code == 422
 
     client.patch(f"/api/downloads/{record_id}", json={"path": _download_file(tmp_path)})
-    client.patch(f"/api/downloads/{record_id}", json={"download_status_id": DOWNLOADED})
-    backward = client.patch(f"/api/downloads/{record_id}", json={"download_status_id": PENDING})
-    assert backward.status_code == 400
-    assert "单向" in backward.json()["message"]
+    assert client.post("/api/downloads/promote", json={"ids": [record_id]}).json()["promoted"] == 1
+    assert client.get(f"/api/downloads/{record_id}").json()["download_status_id"] == DOWNLOADED
+    assert (
+        client.patch(
+            f"/api/downloads/{record_id}", json={"download_status_id": PENDING}
+        ).status_code
+        == 422
+    )
 
 
 def test_archived_record_is_read_only(
@@ -170,16 +172,18 @@ def test_archived_record_is_read_only(
             "UPDATE download_record SET download_status_id = ? WHERE id = ?",
             (ARCHIVED, record_id),
         )
-    response = client.patch(f"/api/downloads/{record_id}", json={"download_status_id": DOWNLOADED})
+    response = client.patch(f"/api/downloads/{record_id}", json={"path": str(tmp_path / "x.zip")})
     assert response.status_code == 400
     assert "已归档" in response.json()["message"]
+    status = client.patch(f"/api/downloads/{record_id}", json={"download_status_id": DOWNLOADED})
+    assert status.status_code == 422
 
 
 def test_delete_keeps_file_and_archivable_pool(client: TestClient, tmp_path: Path) -> None:
     file_path = _download_file(tmp_path)
     created = _create(client, url="https://example.com/keep", path=file_path)
     record_id = int(str(created["id"]))
-    client.patch(f"/api/downloads/{record_id}", json={"download_status_id": DOWNLOADED})
+    assert client.post("/api/downloads/promote", json={"ids": [record_id]}).json()["promoted"] == 1
 
     pool = client.get("/api/downloads/archivable").json()
     assert pool["total"] == 1

@@ -18,6 +18,7 @@ from se_manager.features.impexp.application.preflight import Parsed, ParsedRow
 from se_manager.features.impexp.domain import models
 from se_manager.features.log.application.writer import write_log
 from se_manager.features.resource.application import commands as resource_commands
+from se_manager.features.resource.application import deletion as resource_deletion
 from se_manager.features.resource.application import queries as resource_queries
 
 
@@ -111,7 +112,8 @@ def _delete_stale_resources(
         if rows[resource_id]["parent_id"] is None
         or int(rows[resource_id]["parent_id"]) not in stale
     ]
-    result = resource_commands.delete_resources(conn, sorted(removable))
+    # 导入覆盖不搬动磁盘文件，删库时也不能删文件（需求 m05291 第 1 条）。
+    result = resource_deletion.delete_resources(conn, sorted(removable), delete_files=False)
     return len(result["deleted"]) + len(result["cascaded"])
 
 

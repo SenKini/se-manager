@@ -8,7 +8,7 @@ from fastapi import APIRouter, Query, Request, status
 from pydantic import BaseModel, ConfigDict, Field
 
 from se_manager.core.web import get_database
-from se_manager.features.resource.application import commands, queries
+from se_manager.features.resource.application import commands, deletion, queries
 
 router = APIRouter(prefix="/resources", tags=["resource"])
 
@@ -51,9 +51,21 @@ def list_resources(
     size: int = Query(20, ge=1, le=200),
     type_id: int | None = Query(None),
     keyword: str | None = Query(None),
+    author_id: int | None = Query(None),
+    date_from: str | None = Query(None),
+    date_to: str | None = Query(None),
 ) -> dict[str, Any]:
     with get_database(request).session() as conn:
-        return queries.list_page(conn, type_id=type_id, keyword=keyword, page=page, size=size)
+        return queries.list_page(
+            conn,
+            type_id=type_id,
+            keyword=keyword,
+            author_id=author_id,
+            date_from=date_from,
+            date_to=date_to,
+            page=page,
+            size=size,
+        )
 
 
 @router.get("/{resource_id}")
@@ -77,7 +89,7 @@ def create_resource(request: Request, payload: ResourcePayload) -> dict[str, Any
 @router.post("/delete")
 def delete_resources(request: Request, payload: IdsPayload) -> dict[str, Any]:
     with get_database(request).transaction() as conn:
-        return commands.delete_resources(conn, payload.ids)
+        return deletion.delete_resources(conn, payload.ids)
 
 
 @router.patch("/{resource_id}")

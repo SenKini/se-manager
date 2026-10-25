@@ -10,11 +10,12 @@ from pathlib import Path
 from typing import Any
 
 from se_manager.core.db import Database
+from se_manager.core.logfmt import block
 from se_manager.core.values import optional_text
+from se_manager.features.archive.application import context, labels, replacement
 from se_manager.features.archive.application.errors import ArchiveInvalidError
 from se_manager.features.archive.domain import models
 from se_manager.features.archive.infrastructure import files, repository
-from se_manager.features.config.application import queries as config_queries
 from se_manager.features.config.domain.models import DIR_TYPE_ARCHIVE, DIR_TYPE_RESOURCE
 from se_manager.features.download.domain.models import STATUS_ARCHIVED, STATUS_DOWNLOADED
 from se_manager.features.log.application.writer import write_log
@@ -35,14 +36,57 @@ def execute_batch(
     *,
     source: object,
     items: list[Mapping[str, Any]],
+    mode: object = models.MODE_INCREMENTAL,
 ) -> dict[str, Any]:
-    """下载来源与扫描来源分开成批，不混批（R-003）。"""
+    """下载来源与扫描来源分开成批，不混批（R-003）。
+
+    mode=replace 时先删掉本次涉及的每个作者名下的全部一级资源（同步删文件），
+    再用归档条目整体覆盖（迭代计划第 2 条）。
+    """
     normalized_source = models.normalize_source(source)
+    normalized_mode = models.normalize_mode(mode)
     if not items:
         raise ArchiveInvalidError("请至少选择一条要归档的条目")
     inputs = [models.ArchiveItemInput.from_mapping(item) for item in items]
-    data_dir = _require_main_dir(database, DIR_TYPE_RESOURCE, "数据目录", "无法归档")
-    archive_dir = _require_main_dir(database, DIR_TYPE_ARCHIVE, "归档目录", "无法扫描归档")
+    data_dir = context.require_main_dir(database, DIR_TYPE_RESOURCE, "数据目录", "无法归档")
+    archive_dir = context.require_main_dir(database, DIR_TYPE_ARCHIVE, "归档目录", "无法扫描归档")
+    replaced = (
+        replacement.drop_author_resources(database, inputs)
+        if normalized_mode == models.MODE_REPLACE
+        else 0
+    )
+    succeeded, failed = _run_items(database, normalized_source, inputs, data_dir, archive_dir)
+    with database.transaction() as conn:
+        write_log(
+            conn,
+            content=block(
+                f"归档完成（{labels.source_label(normalized_source)} · {labels.mode_label(normalized_mode)}）",
+                [
+                    f"成功：{len(succeeded)} 条",
+                    f"失败：{len(failed)} 条",
+                    f"覆盖删除：{replaced} 条",
+                ],
+            ),
+        )
+    return {
+        "source": normalized_source,
+        "mode": normalized_mode,
+        "succeeded": len(succeeded),
+        "failed": len(failed),
+        "replaced": replaced,
+        "items": succeeded,
+        "errors": failed,
+    }
+
+
+def _run_items(
+    database: Database,
+    source: str,
+    inputs: list[models.ArchiveItemInput],
+    data_dir: Path,
+    archive_dir: Path,
+) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+    """逐条独立事务：一条失败只回滚该条并写 WARN（R-006）。"""
     succeeded: list[dict[str, Any]] = []
     failed: list[dict[str, Any]] = []
     for index, item in enumerate(inputs):
@@ -50,27 +94,13 @@ def execute_batch(
             with database.transaction() as conn:
                 record = (
                     _archive_download(conn, item, data_dir)
-                    if normalized_source == models.SOURCE_DOWNLOAD
+                    if source == models.SOURCE_DOWNLOAD
                     else _archive_scan(conn, item, data_dir, archive_dir)
                 )
             succeeded.append(record)
         except _ARCHIVE_ERRORS as error:
-            _report_failure(database, normalized_source, index, item, str(error), failed)
-    with database.transaction() as conn:
-        write_log(
-            conn,
-            content=(
-                f"归档完成（{_source_label(normalized_source)}）："
-                f"成功 {len(succeeded)} 条，失败 {len(failed)} 条"
-            ),
-        )
-    return {
-        "source": normalized_source,
-        "succeeded": len(succeeded),
-        "failed": len(failed),
-        "items": succeeded,
-        "errors": failed,
-    }
+            _report_failure(database, source, index, item, str(error), failed)
+    return succeeded, failed
 
 
 def _archive_download(
@@ -96,11 +126,13 @@ def _archive_download(
         conn,
         source,
         title=models.require_title(item.title, source),
-        type_id=item.type_id or _optional_int(record.get("type_id")),
+        type_id=item.type_id or labels.optional_int(record.get("type_id")),
         author_id=item.author_id,
         correction_id=item.correction_id,
         date=item.date or optional_text(record.get("date"), strip=True),
         remark=item.remark,
+        cover_path=item.cover_path,
+        extras=item.extras,
         children=(),
         data_dir=data_dir,
     )
@@ -131,6 +163,8 @@ def _archive_scan(
         correction_id=item.correction_id,
         date=item.date,
         remark=item.remark,
+        cover_path=item.cover_path,
+        extras=item.extras,
         children=item.children,
         data_dir=data_dir,
     )
@@ -148,6 +182,8 @@ def _archive_one(
     correction_id: int | None,
     date: str | None,
     remark: str | None,
+    cover_path: str | None,
+    extras: tuple[Mapping[str, Any], ...],
     children: tuple[models.ArchiveChildInput, ...],
     data_dir: Path,
 ) -> dict[str, Any]:
@@ -162,8 +198,10 @@ def _archive_one(
             author_id=author_id,
             correction_id=correction_id,
             date=date,
+            cover_path=cover_path,
             file_path=str(moved),
             remark=remark,
+            extras=list(extras) if extras else None,
         )
         child_records = _create_children(
             conn,
@@ -214,8 +252,10 @@ def _create_children(
             type_id=child_type,
             author_id=author_id if child.author_id is None else child.author_id,
             date=child.date or date,
+            cover_path=child.cover_path,
             file_path=str(child_path),
             remark=child.remark,
+            extras=list(child.extras) if child.extras else None,
             parent_id=parent_id,
         )
         records.append(
@@ -236,40 +276,6 @@ def _report_failure(
     reason: str,
     failed: list[dict[str, Any]],
 ) -> None:
-    failed.append({"index": index, "title": _label(item), "reason": reason})
+    failed.append({"index": index, "title": labels.label(item), "reason": reason})
     with database.transaction() as conn:
-        write_log(conn, type="WARN", content=f"归档失败：{_label(item)}；原因：{reason}")
-
-
-def _label(item: models.ArchiveItemInput) -> str:
-    if item.title:
-        return item.title
-    if item.path:
-        return Path(item.path).name
-    if item.download_id is not None:
-        return f"下载记录 {item.download_id}"
-    return "未命名条目"
-
-
-def _source_label(source: str) -> str:
-    return "下载记录" if source == models.SOURCE_DOWNLOAD else "目录扫描"
-
-
-def _require_main_dir(database: Database, type_id: int, label: str, action: str) -> Path:
-    with database.session() as conn:
-        try:
-            directory = config_queries.main_dir(conn, type_id)
-        except Exception as error:
-            raise ArchiveInvalidError(
-                f"{action}：还没有设置{label}主目录，请先到目录配置里指定"
-            ) from error
-    return Path(str(directory["path"]))
-
-
-def _optional_int(value: object) -> int | None:
-    if value is None or value == "":
-        return None
-    try:
-        return int(str(value))
-    except ValueError:
-        return None
+        write_log(conn, type="WARN", content=f"归档失败：{labels.label(item)}；原因：{reason}")

@@ -12,6 +12,10 @@ SOURCE_DOWNLOAD = "download"
 SOURCE_SCAN = "scan"
 SOURCES = frozenset({SOURCE_DOWNLOAD, SOURCE_SCAN})
 
+MODE_INCREMENTAL = "incremental"
+MODE_REPLACE = "replace"
+MODES = frozenset({MODE_INCREMENTAL, MODE_REPLACE})
+
 LEVEL_ROOT = 0
 LEVEL_CHILD = 1
 MAX_LEVEL = LEVEL_CHILD
@@ -29,6 +33,14 @@ def normalize_source(value: object) -> str:
     text = "" if value is None else str(value).strip().lower()
     if text not in SOURCES:
         raise ArchiveValidationError(f"未知归档来源: {value}")
+    return text
+
+
+def normalize_mode(value: object) -> str:
+    """增量：直接新增；覆盖：先删掉该作者名下的全部一级资源再归档。"""
+    text = MODE_INCREMENTAL if value is None else str(value).strip().lower()
+    if text not in MODES:
+        raise ArchiveValidationError(f"未知归档方式: {value}")
     return text
 
 
@@ -95,6 +107,8 @@ class ArchiveChildInput:
     author_id: int | None = None
     date: str | None = None
     remark: str | None = None
+    cover_path: str | None = None
+    extras: tuple[Mapping[str, Any], ...] = ()
 
     @classmethod
     def from_mapping(cls, data: Mapping[str, Any]) -> ArchiveChildInput:
@@ -108,6 +122,8 @@ class ArchiveChildInput:
             author_id=_optional_int(data.get("author_id")),
             date=_clean_text(data.get("date")),
             remark=_clean_text(data.get("remark")),
+            cover_path=_clean_text(data.get("cover_path")),
+            extras=_extras(data.get("extras")),
         )
 
 
@@ -121,6 +137,8 @@ class ArchiveItemInput:
     correction_id: int | None = None
     date: str | None = None
     remark: str | None = None
+    cover_path: str | None = None
+    extras: tuple[Mapping[str, Any], ...] = ()
     children: tuple[ArchiveChildInput, ...] = field(default_factory=tuple)
 
     @classmethod
@@ -137,6 +155,8 @@ class ArchiveItemInput:
             correction_id=_optional_int(data.get("correction_id")),
             date=_clean_text(data.get("date")),
             remark=_clean_text(data.get("remark")),
+            cover_path=_clean_text(data.get("cover_path")),
+            extras=_extras(data.get("extras")),
             children=tuple(ArchiveChildInput.from_mapping(item) for item in raw_children),
         )
 
@@ -155,6 +175,23 @@ def _clean_text(value: object) -> str | None:
         return None
     text = str(value).strip()
     return text or None
+
+
+def _extras(value: object) -> tuple[Mapping[str, Any], ...]:
+    """归档表单可以顺手填扩展字段：[{field_id, value}, …]。"""
+    if value is None:
+        return ()
+    if not isinstance(value, list):
+        raise ArchiveValidationError("扩展字段必须是数组")
+    items: list[Mapping[str, Any]] = []
+    for entry in value:
+        if not isinstance(entry, Mapping):
+            raise ArchiveValidationError("扩展字段项必须是对象")
+        field_id = _optional_int(entry.get("field_id"))
+        if field_id is None:
+            raise ArchiveValidationError("扩展字段缺少 field_id")
+        items.append({"field_id": field_id, "value": entry.get("value")})
+    return tuple(items)
 
 
 def _optional_int(value: object) -> int | None:

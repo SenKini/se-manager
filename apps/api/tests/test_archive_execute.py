@@ -37,16 +37,14 @@ def _configure(client: TestClient, tmp_path: Path) -> tuple[Path, Path]:
 
 
 def _download(client: TestClient, path: Path, **extra: object) -> dict[str, object]:
-    body = {
-        "url": "https://example.com/item",
-        "download_status_id": 102,
-        "path": str(path),
-        "type_id": COMIC,
-        **extra,
-    }
+    body = {"url": "https://example.com/item", "path": str(path), "type_id": COMIC, **extra}
     response = client.post("/api/downloads", json=body)
     assert response.status_code == 201, response.text
     result: dict[str, object] = response.json()
+    promoted = client.post("/api/downloads/promote", json={"ids": [result["id"]]})
+    assert promoted.json()["promoted"] == 1, promoted.text
+    detail = client.get(f"/api/downloads/{result['id']}").json()
+    assert detail["download_status_id"] == 102
     return result
 
 
@@ -227,3 +225,70 @@ def test_preview_codes_is_read_only(client: TestClient, tmp_path: Path) -> None:
 
     assert first["codes"] == ["ANIME_000001", "ANIME_000002"]
     assert second["codes"] == ["ANIME_000001"]
+
+
+def _author(client: TestClient, name: str) -> dict[str, object]:
+    response = client.post("/api/authors", json={"name": name})
+    assert response.status_code == 201, response.text
+    body: dict[str, object] = response.json()
+    return body
+
+
+def test_replace_mode_drops_existing_resources_of_author(
+    client: TestClient, tmp_path: Path
+) -> None:
+    archive_dir, _data_dir = _configure(client, tmp_path)
+    author = _author(client, "某作者")
+    existing = client.post(
+        "/api/resources",
+        json={"title": "旧资源", "type_id": ANIME, "author_id": author["id"]},
+    ).json()
+    other = client.post("/api/resources", json={"title": "别人的资源", "type_id": ANIME}).json()
+    scope = archive_dir / "新番"
+    scope.mkdir()
+    (scope / "01.mp4").write_text("a", encoding="utf-8")
+
+    response = client.post(
+        "/api/archive/execute",
+        json={
+            "source": "scan",
+            "mode": "replace",
+            "items": [
+                {
+                    "path": str(scope),
+                    "title": "新资源",
+                    "type_id": ANIME,
+                    "author_id": author["id"],
+                }
+            ],
+        },
+    )
+
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["mode"] == "replace"
+    assert body["replaced"] == 1
+    assert body["succeeded"] == 1
+    assert existing["code"] != other["code"]
+    listing = client.get("/api/resources").json()
+    titles = {item["title"] for item in listing["items"]}
+    assert titles == {"新资源", "别人的资源"}
+    assert listing["total"] == 2
+
+
+def test_replace_mode_requires_author_on_every_item(client: TestClient, tmp_path: Path) -> None:
+    archive_dir, _data_dir = _configure(client, tmp_path)
+    scope = archive_dir / "新番"
+    scope.mkdir()
+
+    response = client.post(
+        "/api/archive/execute",
+        json={
+            "source": "scan",
+            "mode": "replace",
+            "items": [{"path": str(scope), "title": "新资源", "type_id": ANIME}],
+        },
+    )
+
+    assert response.status_code == 400
+    assert "作者" in response.json()["message"]

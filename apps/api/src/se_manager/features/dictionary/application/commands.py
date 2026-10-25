@@ -6,7 +6,7 @@ import sqlite3
 from collections.abc import Iterable
 from typing import Any
 
-from se_manager.core.logfmt import display
+from se_manager.core.logfmt import block, change, display
 from se_manager.features.dictionary.application.errors import (
     DictBuiltinError,
     DictKeyConflictError,
@@ -58,7 +58,7 @@ def create_item(
             "label": normalized_label,
         },
     )
-    write_log(conn, content=f"新增字典项：{normalized_label}（父级 {parent['label']}）")
+    write_log(conn, content=block(f"新增字典项：{normalized_label}", [f"父级：{parent['label']}"]))
     return _detail(conn, item_id)
 
 
@@ -92,12 +92,12 @@ def update_item(
     repository.update_item(conn, item_id, data)
     after = _detail(conn, item_id)
     parts = [
-        f"{label_text} {display(row.get(field))}→{display(after.get(field))}"
+        change(label_text, row.get(field), after.get(field))
         for label_text, field in (("标签", "label"), ("key", "key"), ("value", "value"))
         if field in data and display(row.get(field)) != display(after.get(field))
     ]
     if parts:
-        write_log(conn, content=f"修改字典项 {after['label']}：" + "；".join(parts))
+        write_log(conn, content=block(f"修改字典项 {after['label']}", parts))
     return after
 
 

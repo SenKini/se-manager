@@ -41,12 +41,13 @@ def test_create_and_update_append_logs(client: TestClient) -> None:
     assert body["total"] == 2
     latest, first = body["items"]
     assert latest["type"] == "INFO"
-    assert "编辑资源 COMIC_000001" in latest["summary"]
-    assert "标题 测试资源→改名" in latest["summary"]
-    assert "资源新增：COMIC_000001 测试资源" in first["summary"]
+    # 列表摘要只取首行（多行日志的标题），完整字段在详情里。
+    assert latest["summary"] == "编辑资源 COMIC_000001"
+    assert first["summary"] == "资源新增：COMIC_000001"
 
     detail = client.get(f"/api/logs/{latest['id']}").json()
-    assert detail["content"].startswith("编辑资源 COMIC_000001")
+    assert detail["content"].splitlines()[0] == "编辑资源 COMIC_000001"
+    assert "标题：测试资源 → 改名" in detail["content"]
 
 
 def test_filter_by_level_and_keyword(client: TestClient) -> None:

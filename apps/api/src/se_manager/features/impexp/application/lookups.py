@@ -62,8 +62,5 @@ def _labels(conn: sqlite3.Connection, root_id: int) -> dict[str, int]:
 
 
 def backup_dir(conn: sqlite3.Connection, fallback: str) -> str:
-    """覆盖导入的备份目录：优先 404 备份主目录，没有则用数据目录下 backups。"""
-    try:
-        return str(config_queries.main_dir(conn, BACKUP_DIR_TYPE_ID)["path_obj"])
-    except Exception:  # 未配置备份主目录属正常情况
-        return str(Path(fallback) / "backups")
+    """覆盖导入的备份目录，与「主动备份」共用同一套解析规则。"""
+    return str(config_queries.backup_dir(conn, Path(fallback)))

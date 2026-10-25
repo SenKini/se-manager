@@ -6,7 +6,7 @@ import sqlite3
 from collections.abc import Iterable
 from typing import Any
 
-from se_manager.core.logfmt import display
+from se_manager.core.logfmt import block, change, display
 from se_manager.features.field.application.errors import (
     FieldKeyConflictError,
     FieldNotFoundError,
@@ -45,7 +45,10 @@ def create_field(
     field_id = repository.insert_field(conn, normalized)
     write_log(
         conn,
-        content=f"新增扩展字段：{normalized['label']}（{normalized['type']}，类型 {type_id}）",
+        content=block(
+            f"新增扩展字段：{normalized['label']}",
+            [f"类型：{type_id}", f"字段类型：{normalized['type']}"],
+        ),
     )
     return _detail(conn, field_id)
 
@@ -81,12 +84,12 @@ def update_field(
     repository.update_field(conn, field_id, data)
     after = _detail(conn, field_id)
     parts = [
-        f"{label_text} {display(before[field])}→{display(after[field])}"
+        change(label_text, before[field], after[field])
         for field, label_text in _DIFF_LABELS
         if field in data and display(before[field]) != display(after[field])
     ]
     if parts:
-        write_log(conn, content=f"修改扩展字段 {after['label']}：" + "；".join(parts))
+        write_log(conn, content=block(f"修改扩展字段 {after['label']}", parts))
     return after
 
 
@@ -101,7 +104,7 @@ def delete_fields(conn: sqlite3.Connection, ids: Iterable[int]) -> dict[str, Any
             raise FieldNotFoundError(f"扩展字段不存在: {field_id}")
         labels.append(str(row["label"] or row["key"]))
     repository.delete_fields(conn, wanted)
-    write_log(conn, content=f"删除扩展字段：{'、'.join(labels)}（含其扩展值）")
+    write_log(conn, content=block(f"删除扩展字段：{'、'.join(labels)}", ["扩展值：一并删除"]))
     return {"deleted": wanted}
 
 

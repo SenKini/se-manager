@@ -10,6 +10,7 @@ from se_manager.features.config.application.errors import (
     ConfigNotFoundError,
     MainDirMissingError,
 )
+from se_manager.features.config.domain.models import DIR_TYPE_BACKUP
 from se_manager.features.config.infrastructure import repository
 
 
@@ -60,6 +61,14 @@ def main_dir(conn: sqlite3.Connection, type_id: int) -> dict[str, Any]:
         label = _type_label(conn, type_id)
         raise MainDirMissingError(f"目录类型「{label}」还没有设置主目录，请先到目录配置里指定")
     return {**dict(row), "is_main": True, "path_obj": str(Path(str(row["path"])))}
+
+
+def backup_dir(conn: sqlite3.Connection, fallback: Path) -> Path:
+    """备份目录：优先「备份」主目录（类型 404），否则用 fallback/backups。"""
+    row = repository.get_main_config(conn, DIR_TYPE_BACKUP)
+    if row is not None and str(row["path"]).strip():
+        return Path(str(row["path"]))
+    return Path(fallback) / "backups"
 
 
 def _type_label(conn: sqlite3.Connection, type_id: int) -> str:

@@ -42,6 +42,9 @@ def list_resources(
     *,
     type_id: int | None = None,
     keyword: str | None = None,
+    author_id: int | None = None,
+    date_from: str | None = None,
+    date_to: str | None = None,
     page: int = 1,
     size: int = 20,
 ) -> tuple[list[sqlite3.Row], int]:
@@ -49,7 +52,9 @@ def list_resources(
 
     ORDER BY date DESC, id DESC：日期为空的行自然排在最后，再按录入顺序倒序。
     """
-    clause, params = _where(type_id, keyword)
+    clause, params = _where(
+        type_id=type_id, keyword=keyword, author_id=author_id, date_from=date_from, date_to=date_to
+    )
     total_row = conn.execute(f"SELECT COUNT(*) AS total FROM resource r WHERE {clause}", params)
     total = int(total_row.fetchone()["total"])
     rows = conn.execute(
@@ -143,15 +148,31 @@ def delete_resources(conn: sqlite3.Connection, resource_ids: Sequence[int]) -> N
     )
 
 
-def _where(type_id: int | None, keyword: str | None) -> tuple[str, list[Any]]:
+def _where(
+    *,
+    type_id: int | None,
+    keyword: str | None,
+    author_id: int | None,
+    date_from: str | None,
+    date_to: str | None,
+) -> tuple[str, list[Any]]:
     clauses = ["r.parent_id IS NULL", "r.level = 0"]
     params: list[Any] = []
     if type_id is not None:
         clauses.append("r.type_id = ?")
         params.append(type_id)
+    if author_id is not None:
+        clauses.append("r.author_id = ?")
+        params.append(author_id)
     if keyword:
         clauses.append("(r.title LIKE ? OR r.alias LIKE ? OR r.code LIKE ?)")
         params.extend([f"%{keyword}%"] * 3)
+    if date_from:
+        clauses.append("r.date >= ?")
+        params.append(date_from)
+    if date_to:
+        clauses.append("r.date <= ?")
+        params.append(date_to)
     return " AND ".join(clauses), params
 
 
@@ -180,6 +201,9 @@ def list_all_resources(
     *,
     type_id: int | None = None,
     keyword: str | None = None,
+    author_id: int | None = None,
+    date_from: str | None = None,
+    date_to: str | None = None,
 ) -> list[sqlite3.Row]:
     """导出用：一级与二级全部资源，筛选条件与列表页一致。"""
     clauses = ["1 = 1"]
@@ -187,9 +211,18 @@ def list_all_resources(
     if type_id is not None:
         clauses.append("r.type_id = ?")
         params.append(type_id)
+    if author_id is not None:
+        clauses.append("r.author_id = ?")
+        params.append(author_id)
     if keyword:
         clauses.append("(r.title LIKE ? OR r.alias LIKE ? OR r.code LIKE ?)")
         params.extend([f"%{keyword}%"] * 3)
+    if date_from:
+        clauses.append("r.date >= ?")
+        params.append(date_from)
+    if date_to:
+        clauses.append("r.date <= ?")
+        params.append(date_to)
     rows = conn.execute(
         f"{_SELECT_SQL} WHERE {' AND '.join(clauses)} ORDER BY r.id",
         params,

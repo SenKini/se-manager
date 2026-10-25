@@ -14,11 +14,21 @@ def list_page(
     *,
     type_id: int | None = None,
     keyword: str | None = None,
+    author_id: int | None = None,
+    date_from: str | None = None,
+    date_to: str | None = None,
     page: int = 1,
     size: int = 20,
 ) -> dict[str, Any]:
     rows, total = repository.list_resources(
-        conn, type_id=type_id, keyword=keyword, page=page, size=size
+        conn,
+        type_id=type_id,
+        keyword=keyword,
+        author_id=author_id,
+        date_from=date_from,
+        date_to=date_to,
+        page=page,
+        size=size,
     )
     return {
         "items": repository.rows_to_mappings(rows),
@@ -61,9 +71,19 @@ def export_rows(
     *,
     type_id: int | None = None,
     keyword: str | None = None,
+    author_id: int | None = None,
+    date_from: str | None = None,
+    date_to: str | None = None,
 ) -> list[dict[str, Any]]:
     """导出用：一级 + 二级资源，并带上父编号与扩展值（R-055）。"""
-    rows = repository.list_all_resources(conn, type_id=type_id, keyword=keyword)
+    rows = repository.list_all_resources(
+        conn,
+        type_id=type_id,
+        keyword=keyword,
+        author_id=author_id,
+        date_from=date_from,
+        date_to=date_to,
+    )
     codes = {int(row["id"]): str(row["code"]) for row in rows}
     extras = repository.extras_by_resource(conn, [int(row["id"]) for row in rows])
     items: list[dict[str, Any]] = []

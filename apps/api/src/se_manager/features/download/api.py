@@ -24,12 +24,13 @@ class DownloadCreate(BaseModel):
     date: str | None = None
     unzip_code: str | None = None
     extraction_code: str | None = None
-    download_status_id: int | None = None
     remark: str | None = None
     path: str | None = None
 
 
 class DownloadUpdate(BaseModel):
+    """状态不在这里改：101→102 走 /downloads/promote，102→103 由归档写入。"""
+
     model_config = ConfigDict(extra="forbid")
 
     url: str | None = None
@@ -38,7 +39,6 @@ class DownloadUpdate(BaseModel):
     date: str | None = None
     unzip_code: str | None = None
     extraction_code: str | None = None
-    download_status_id: int | None = None
     remark: str | None = None
     path: str | None = None
 

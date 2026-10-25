@@ -182,5 +182,27 @@ def test_delete_parent_cascades_children_and_extras(
     with database.session() as conn:
         assert conn.execute("SELECT COUNT(*) AS total FROM resource_extra").fetchone()["total"] == 0
     logs = client.get("/api/logs", params={"keyword": "删除资源"}).json()["items"]
-    assert logs[0]["summary"].startswith("删除资源：COMIC_000001")  # type: ignore[union-attr]
-    assert "1 条二级" in str(logs[0]["summary"])
+    log_id = logs[0]["id"]  # type: ignore[union-attr]
+    content = client.get(f"/api/logs/{log_id}").json()["content"]
+    assert content.startswith("删除资源：COMIC_000001")
+    assert "二级：1 条" in content
+
+
+def test_list_filters_by_author_and_date(client: TestClient) -> None:
+    author = client.post("/api/authors", json={"name": "某作者"}).json()
+    _create(client, type_id=COMIC, title="命中", author_id=author["id"], date="2025-03-01")
+    _create(client, type_id=COMIC, title="别家", date="2025-03-01")
+    _create(client, type_id=COMIC, title="太早", author_id=author["id"], date="2024-12-31")
+
+    by_author = client.get("/api/resources", params={"author_id": author["id"]}).json()
+    by_date = client.get(
+        "/api/resources", params={"date_from": "2025-01-01", "date_to": "2025-12-31"}
+    ).json()
+    both = client.get(
+        "/api/resources",
+        params={"author_id": author["id"], "date_from": "2025-01-01", "date_to": "2025-12-31"},
+    ).json()
+
+    assert {item["title"] for item in by_author["items"]} == {"命中", "太早"}
+    assert {item["title"] for item in by_date["items"]} == {"命中", "别家"}
+    assert [item["title"] for item in both["items"]] == ["命中"]

@@ -67,6 +67,8 @@ def get_detail(conn: sqlite3.Connection, log_id: int) -> dict[str, Any]:
 
 
 def _summary(content: str) -> str:
-    if len(content) <= SUMMARY_LIMIT:
-        return content
-    return content[:SUMMARY_LIMIT] + "…"
+    """列表只展示首行（多行日志的排版块标题），超过 SUMMARY_LIMIT 截断。"""
+    head = content.splitlines()[0] if content else ""
+    if len(head) <= SUMMARY_LIMIT:
+        return head
+    return head[:SUMMARY_LIMIT] + "…"
