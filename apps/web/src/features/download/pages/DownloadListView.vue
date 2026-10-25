@@ -1,9 +1,10 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue'
+import { onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 
 import AppShell from '@/components/AppShell.vue'
+import PagerFooter from '@/components/PagerFooter.vue'
 
 import ExportButton from '@/components/ExportButton.vue'
 import { listOptions } from '@/features/dictionary/api'
@@ -43,7 +44,6 @@ const detailVisible = ref(false)
 const rejectVisible = ref(false)
 const rejected = ref<RejectedItem[]>([])
 
-const totalPages = computed(() => Math.max(1, Math.ceil(total.value / PAGE_SIZE)))
 let timer: ReturnType<typeof setTimeout> | undefined
 
 function report(cause: unknown) {
@@ -292,18 +292,7 @@ onMounted(() => {
         <span class="dim">删除记录不会删除磁盘文件</span>
       </div>
 
-      <footer class="pager">
-        <span class="count">第 {{ page }} / {{ totalPages }} 页 · 每页 {{ PAGE_SIZE }} 条</span>
-        <el-pagination
-          v-model:current-page="page"
-          class="pages"
-          layout="prev, pager, next"
-          :page-size="PAGE_SIZE"
-          :total="total"
-          :pager-count="5"
-          background
-        />
-      </footer>
+      <PagerFooter v-model:page="page" :page-size="PAGE_SIZE" :total="total" />
     </section>
 
     <DownloadDetailDialog v-model:visible="detailVisible" :record="detail" />

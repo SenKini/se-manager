@@ -4,6 +4,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 
 import AppShell from '@/components/AppShell.vue'
+import PagerFooter from '@/components/PagerFooter.vue'
 
 import { exportUrl, fetchDifferences, fetchJob } from '../api'
 import { KIND_ALL, KIND_LABELS, KIND_ORDER } from '../types'
@@ -222,19 +223,13 @@ onMounted(async () => {
         </el-table>
       </div>
 
-      <footer class="pager">
-        <span class="count">第 {{ page }} / {{ totalPages }} 页 · 共 {{ total }} 项</span>
-        <span class="dim note">导出内容与当前分类一致（xlsx）</span>
-        <el-pagination
-          v-model:current-page="page"
-          class="pages"
-          layout="prev, pager, next"
-          :page-size="PAGE_SIZE"
-          :total="total"
-          :pager-count="5"
-          background
-        />
-      </footer>
+      <PagerFooter
+        v-model:page="page"
+        :page-size="PAGE_SIZE"
+        :total="total"
+        :label="`第 ${page} / ${totalPages} 页 · 共 ${total} 项`"
+        note="导出内容与当前分类一致（xlsx）"
+      />
     </section>
   </AppShell>
 </template>

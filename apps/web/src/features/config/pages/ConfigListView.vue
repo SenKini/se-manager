@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue'
+import { onMounted, ref, watch } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 
 import AppShell from '@/components/AppShell.vue'
+import PagerFooter from '@/components/PagerFooter.vue'
 
 import { listOptions } from '@/features/dictionary/api'
 import { CONFIG_TYPE_ROOT_ID } from '@/features/config/types'
@@ -27,7 +28,6 @@ const selected = ref<DirConfig[]>([])
 const dialogVisible = ref(false)
 const editing = ref<DirConfig | null>(null)
 
-const totalPages = computed(() => Math.max(1, Math.ceil(total.value / PAGE_SIZE)))
 let timer: ReturnType<typeof setTimeout> | undefined
 
 function report(cause: unknown) {
@@ -227,18 +227,7 @@ onMounted(() => {
         <span class="dim">主目录需先切换为普通目录才能删除</span>
       </div>
 
-      <footer class="pager">
-        <span class="count">第 {{ page }} / {{ totalPages }} 页 · 每页 {{ PAGE_SIZE }} 条</span>
-        <el-pagination
-          v-model:current-page="page"
-          class="pages"
-          layout="prev, pager, next"
-          :page-size="PAGE_SIZE"
-          :total="total"
-          :pager-count="5"
-          background
-        />
-      </footer>
+      <PagerFooter v-model:page="page" :page-size="PAGE_SIZE" :total="total" />
     </section>
 
     <ConfigDialog v-model:visible="dialogVisible" :config="editing" :types="types" @saved="load" />

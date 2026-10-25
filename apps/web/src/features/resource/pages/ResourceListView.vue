@@ -1,9 +1,10 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue'
+import { onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 
 import AppShell from '@/components/AppShell.vue'
+import PagerFooter from '@/components/PagerFooter.vue'
 
 import ExportButton from '@/components/ExportButton.vue'
 import { listOptions } from '@/features/dictionary/api'
@@ -28,7 +29,6 @@ const view = ref<'table' | 'cards'>('table')
 const loading = ref(false)
 const error = ref('')
 
-const totalPages = computed(() => Math.max(1, Math.ceil(total.value / PAGE_SIZE)))
 let timer: ReturnType<typeof setTimeout> | undefined
 
 async function load() {
@@ -199,18 +199,7 @@ async function remove(row: Resource) {
       </div>
       <ResourceCardGrid v-else class="cards-view" :items="items" @open="goEdit" />
 
-      <footer class="pager">
-        <span class="count">第 {{ page }} / {{ totalPages }} 页 · 每页 {{ PAGE_SIZE }} 条</span>
-        <el-pagination
-          v-model:current-page="page"
-          class="pages"
-          layout="prev, pager, next"
-          :page-size="PAGE_SIZE"
-          :total="total"
-          :pager-count="5"
-          background
-        />
-      </footer>
+      <PagerFooter v-model:page="page" :page-size="PAGE_SIZE" :total="total" />
     </section>
 
     <ResourceChildrenDialog

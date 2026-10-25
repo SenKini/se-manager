@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue'
+import { onMounted, ref, watch } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 
 import AppShell from '@/components/AppShell.vue'
+import PagerFooter from '@/components/PagerFooter.vue'
 
 import ExportButton from '@/components/ExportButton.vue'
 import { listOptions } from '@/features/dictionary/api'
@@ -35,7 +36,6 @@ const editing = ref<Author | null>(null)
 const deleteVisible = ref(false)
 const deleting = ref<{ id: number; name: string } | null>(null)
 
-const totalPages = computed(() => Math.max(1, Math.ceil(total.value / PAGE_SIZE)))
 let timer: ReturnType<typeof setTimeout> | undefined
 
 function report(cause: unknown) {
@@ -271,18 +271,7 @@ onMounted(() => {
         <span class="dim">删除作者会连带删除名下资源</span>
       </div>
 
-      <footer class="pager">
-        <span class="count">第 {{ page }} / {{ totalPages }} 页 · 每页 {{ PAGE_SIZE }} 条</span>
-        <el-pagination
-          v-model:current-page="page"
-          class="pages"
-          layout="prev, pager, next"
-          :page-size="PAGE_SIZE"
-          :total="total"
-          :pager-count="5"
-          background
-        />
-      </footer>
+      <PagerFooter v-model:page="page" :page-size="PAGE_SIZE" :total="total" />
     </section>
 
     <AuthorDialog

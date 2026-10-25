@@ -2,6 +2,7 @@
 import { onMounted, ref, watch } from 'vue'
 
 import AppShell from '@/components/AppShell.vue'
+import PagerFooter from '@/components/PagerFooter.vue'
 
 import ExportButton from '@/components/ExportButton.vue'
 import { queryString } from '@/api/download'
@@ -169,18 +170,12 @@ onMounted(load)
         </el-table>
       </div>
 
-      <footer class="pager">
-        <span class="count">第 {{ page }} 页 · 每页 {{ PAGE_SIZE }} 条</span>
-        <el-pagination
-          v-model:current-page="page"
-          class="pages"
-          layout="prev, pager, next"
-          :page-size="PAGE_SIZE"
-          :total="total"
-          :pager-count="5"
-          background
-        />
-      </footer>
+      <PagerFooter
+        v-model:page="page"
+        :page-size="PAGE_SIZE"
+        :total="total"
+        :label="`第 ${page} 页 · 每页 ${PAGE_SIZE} 条`"
+      />
     </section>
 
     <el-dialog v-model="detailVisible" title="日志详情" width="560px">
