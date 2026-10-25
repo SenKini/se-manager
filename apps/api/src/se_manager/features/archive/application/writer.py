@@ -13,6 +13,7 @@ from se_manager.features.archive.domain import models
 from se_manager.features.archive.infrastructure import files
 from se_manager.features.resource.application.codes import allocate_code
 from se_manager.features.resource.application.commands import create_resource
+from se_manager.features.resource.application.type_choices import child_type_id
 
 
 @dataclass(slots=True, frozen=True)
@@ -112,11 +113,12 @@ def _create_child(
     prepared: Prepared,
     log_source: str,
 ) -> dict[str, Any]:
+    resolved_type = child_type_id(conn, prepared.type_id, child.type_id)
     return create_resource(
         conn,
-        code=allocate_code(conn, child.type_id or prepared.type_id),
+        code=allocate_code(conn, resolved_type),
         title=models.require_title(child.title, child_path),
-        type_id=child.type_id or prepared.type_id,
+        type_id=resolved_type,
         author_id=prepared.author_id if child.author_id is None else child.author_id,
         date=child.date or prepared.date,
         cover_path=child.cover_path,

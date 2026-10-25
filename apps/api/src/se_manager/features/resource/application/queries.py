@@ -6,6 +6,7 @@ import sqlite3
 from typing import Any
 
 from se_manager.features.resource.application.errors import ResourceNotFoundError
+from se_manager.features.resource.infrastructure import children as children_repository
 from se_manager.features.resource.infrastructure import repository
 
 
@@ -27,6 +28,34 @@ def list_page(
         author_id=author_id,
         date_from=date_from,
         date_to=date_to,
+        page=page,
+        size=size,
+    )
+    return {
+        "items": repository.rows_to_mappings(rows),
+        "total": total,
+        "page": page,
+        "size": size,
+    }
+
+
+def list_children_page(
+    conn: sqlite3.Connection,
+    *,
+    parent_id: int | None = None,
+    type_id: int | None = None,
+    keyword: str | None = None,
+    author_id: int | None = None,
+    page: int = 1,
+    size: int = 20,
+) -> dict[str, Any]:
+    """全部二级资源的分页列表（二级资源页面用）。"""
+    rows, total = children_repository.list_children_page(
+        conn,
+        parent_id=parent_id,
+        type_id=type_id,
+        keyword=keyword,
+        author_id=author_id,
         page=page,
         size=size,
     )

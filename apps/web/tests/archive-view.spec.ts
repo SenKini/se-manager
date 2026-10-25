@@ -9,7 +9,7 @@ import ArchiveReviewView from '@/features/archive/pages/ArchiveReviewView.vue'
 import type { ArchiveBatchItem, Preflight } from '@/features/archive/types'
 import * as authorApi from '@/features/author/api'
 import * as dictionaryApi from '@/features/dictionary/api'
-import { resourceTypeNode } from './support/fixtures'
+import { dictNode, resourceTypeNode } from './support/fixtures'
 
 vi.mock('@/features/archive/api', () => ({
   fetchPreflight: vi.fn(),
@@ -25,6 +25,7 @@ vi.mock('@/features/author/api', () => ({
 }))
 
 vi.mock('@/features/dictionary/api', () => ({
+  fetchTree: vi.fn(),
   listOptions: vi.fn(),
 }))
 
@@ -87,7 +88,7 @@ beforeEach(() => {
     ],
     total: 1,
   })
-  api.previewCodes.mockResolvedValue({ codes: ['COMIC_000001'] })
+  api.previewCodes.mockResolvedValue({ codes: ['COMIC_000001'], children: [[]] })
   api.executeArchive.mockResolvedValue({
     source: 'download',
     succeeded: 1,
@@ -104,6 +105,19 @@ beforeEach(() => {
     errors: [],
   })
   dictMock.listOptions.mockResolvedValue([resourceTypeNode()])
+  const anime = resourceTypeNode({ id: 203, key: 'ANIME', value: 'anime', label: '动画' })
+  const episode = resourceTypeNode({
+    id: 606,
+    parent_id: 203,
+    key: 'episode',
+    value: 'episode',
+    label: '剧集',
+    depth: 3,
+  })
+  anime.children = [episode]
+  const root = dictNode({ id: 2, label: '资源类型' })
+  root.children = [resourceTypeNode(), anime]
+  dictMock.fetchTree.mockResolvedValue({ count: 1, roots: [root] })
   authorMock.listAuthorOptions.mockResolvedValue([{ id: 1, name: '某某' }])
 })
 

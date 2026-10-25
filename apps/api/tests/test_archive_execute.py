@@ -325,3 +325,52 @@ def test_execute_scan_keeps_prefilled_resource_fields(client: TestClient, tmp_pa
     assert detail["remark"] == "归档备注"
     assert detail["date"] == "2025-02-02"
     assert [extra["value"] for extra in detail["extras"]] == ["声优A"]
+
+
+def test_children_default_to_second_level_type_and_preview_matches(
+    client: TestClient, tmp_path: Path
+) -> None:
+    archive_dir, _data_dir = _configure(client, tmp_path)
+    scope = archive_dir / "2025冬番"
+    folder = scope / "某动画"
+    folder.mkdir(parents=True)
+    for name in ("01.mp4", "02.mp4"):
+        (folder / name).write_text("a", encoding="utf-8")
+
+    preview = client.post(
+        "/api/archive/preview-codes",
+        json={
+            "items": [
+                {"type_id": ANIME, "children": [None, None]},
+                {"type_id": ANIME, "children": []},
+            ]
+        },
+    ).json()
+
+    assert preview["codes"] == ["ANIME_000001", "ANIME_000002"]
+    assert preview["children"] == [["episode_000001", "episode_000002"], []]
+
+    response = client.post(
+        "/api/archive/execute",
+        json={
+            "source": "scan",
+            "items": [
+                {
+                    "path": str(folder),
+                    "title": "某动画",
+                    "type_id": ANIME,
+                    "children": [{"name": "01.mp4"}, {"name": "02.mp4"}],
+                }
+            ],
+        },
+    )
+
+    assert response.status_code == 200, response.text
+    item = response.json()["items"][0]
+    assert item["code"] == "ANIME_000001"
+    assert [child["code"] for child in item["children"]] == [
+        "episode_000001",
+        "episode_000002",
+    ]
+    children = client.get(f"/api/resources/{item['resource_id']}/children").json()
+    assert [child["type_label"] for child in children["items"]] == ["剧集", "剧集"]

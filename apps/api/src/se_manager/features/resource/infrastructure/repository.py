@@ -73,6 +73,15 @@ def list_children(conn: sqlite3.Connection, parent_id: int) -> list[sqlite3.Row]
     return list(rows)
 
 
+def first_child_type_id(conn: sqlite3.Connection, parent_type_id: int) -> int | None:
+    """上级类型下的第一个二级类型（如 203 动画 → 606 剧集），没有则返回 None。"""
+    row = conn.execute(
+        "SELECT id FROM resource_type WHERE parent_id = ? ORDER BY id LIMIT 1",
+        (parent_type_id,),
+    ).fetchone()
+    return None if row is None else int(row["id"])
+
+
 def get_resource(conn: sqlite3.Connection, resource_id: int) -> sqlite3.Row | None:
     row = conn.execute(f"{_SELECT_SQL} WHERE r.id = ?", (resource_id,)).fetchone()
     return cast("sqlite3.Row | None", row)

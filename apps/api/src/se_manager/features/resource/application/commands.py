@@ -125,9 +125,16 @@ def batch_update_resources(
     updated: list[int] = []
     skipped: list[dict[str, Any]] = []
     for resource_id in wanted:
-        if repository.get_resource(conn, resource_id) is None:
+        row = repository.get_resource(conn, resource_id)
+        if row is None:
             skipped.append({"id": resource_id, "reason": "资源不存在"})
             continue
+        if "type_id" in data and row["parent_id"] is not None:
+            try:
+                _ensure_child_type_of(conn, resource_id, data["type_id"])
+            except ValidationError as exc:
+                skipped.append({"id": resource_id, "reason": str(exc)})
+                continue
         repository.update_resource(conn, resource_id, data)
         updated.append(resource_id)
     if updated:

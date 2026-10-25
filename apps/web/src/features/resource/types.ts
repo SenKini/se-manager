@@ -16,6 +16,9 @@ export interface Resource {
   file_type_id: number | null
   remark: string | null
   parent_id: number | null
+  parent_code?: string | null
+  parent_title?: string | null
+  parent_type_id?: number | null
   level: number
   extras?: ExtraValue[]
 }

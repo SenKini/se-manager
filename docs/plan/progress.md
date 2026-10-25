@@ -1,7 +1,7 @@
 # 进度
 
 > 每次会话结束重写本文件（≤120 行）。事实只写已发生的，计划写进 plan.md。
-> 最后更新：2026-10-25（m08376：日志执行前/执行后两段、操作列右固定、二级只选二级类型、目录打开）
+> 最后更新：2026-10-25（归档六项 bug：二级编号按类型、内联编辑与勾选保留、二级资源页可批量填写、作者继承可见）
 
 ## 里程碑状态
 
@@ -20,6 +20,19 @@
 - 里程碑：M7 之后的迭代轮　状态：六项迭代已完成（2026-10-25，版本 2.1.0）
 - 需求条目 R-058…R-075 追加在 `docs/plan/requirements.md`，日志见
   `docs/plan/log/iteration-2026-10-25.md`。
+
+## 归档六项 bug 修复（2026-10-25，m08690）
+
+- 编号：二级资源按自身类型分配编号（归档默认取上级类型的第一个二级类型，如 203 → 606 episode），
+  `_create_child` 走 `type_choices.child_type_id`；`POST /api/archive/preview-codes` 支持
+  `items: [{type_id, children: [type_id|null]}]`，一次预览一级与二级的连续编号。
+- 二级列表：新增 `GET /api/resources/children`（分页 + parent_code/parent_title/parent_type_id/author_name）
+  与前端页面 `/resources/children`；可单独勾选、批量填写（类型继承上级，只改作者/修正/日期）、打开/编辑/删除。
+- 归档条目：`ArchiveItemDialog` 去掉操作列，二级改为内联编辑（标题/类型/作者/日期/封面/备注），
+  `ArchiveChildTable` 用 `syncing` + `toggleRowSelection` 回填勾选，勾选随条目保存。
+- 归档确认清单：`type="expand"` 展开显示每个二级的预览编号/类型/作者/日期（作者默认继承上级），
+  `ArchiveChildPreview` 只读展示。
+- 批量填写：`ResourceBatchDialog` 增加 `showType`（默认 true，二级页传 false）。
 
 ## 六项迭代（2026-10-25，版本 2.1.0，未打包）
 
@@ -88,8 +101,8 @@
 
 ## 已验证的事实
 
-- pnpm check 全绿：ruff format/check、mypy（145 files）、import-linter（4 契约）、check_size、
-  pytest 145 passed、前端 typecheck / ESLint / Prettier / Vitest（13 文件 36 例）。
+- pnpm check 全绿：ruff format/check、mypy（147 files）、import-linter（4 契约）、check_size、
+  pytest 148 passed、前端 typecheck / ESLint / Prettier / Vitest（13 文件 36 例）。
 - 开发态 e2e（隔离目录 build/data-e2e，端口 8831）：启动后只有 `se-manager.db`、无 `logs/`；
   建 402 主目录后新增资源把 `src_a/movie2.cbz` 搬到 `media/COMIC_000002.cbz`；
   `/open` 对 .txt 返回 200、对无关联扩展名 400；下载 PATCH→promote→archive→delete 全链路通，

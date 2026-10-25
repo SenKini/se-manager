@@ -145,3 +145,12 @@ export interface ScanScope {
   items: ScanEntry[]
   total: number
 }
+export interface PreviewCodeItem {
+  type_id: number | null
+  children: (number | null)[]
+}
+
+export interface PreviewCodes {
+  codes: (string | null)[]
+  children: (string | null)[][]
+}

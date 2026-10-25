@@ -56,3 +56,25 @@ export function buildTypeOptions(input: {
       : [{ id: parentNode.id, label: parentNode.label }]
   return withCurrent(options, currentId, currentLabel)
 }
+/** 一级类型 + 各自的二级类型，label 形如「动画 / 剧集」，用于筛选与展示。 */
+export function flatTypeOptions(roots: DictNode[]): TypeOption[] {
+  const root = findById(roots, RESOURCE_TYPE_ROOT_ID)
+  if (root === null) return []
+  return root.children.flatMap((node) => [
+    { id: node.id, label: node.label },
+    ...toOptions(node.children, node.label),
+  ])
+}
+
+/** 二级条目未显式选类型时的默认类型：上级类型下的第一个二级类型。 */
+export function defaultChildTypeId(roots: DictNode[], parentTypeId: number | null): number | null {
+  if (parentTypeId === null) return null
+  const parent = findById(roots, parentTypeId)
+  return parent?.children[0]?.id ?? parentTypeId
+}
+
+/** 类型 id → 展示用 label；找不到时退回 id。 */
+export function typeLabelOf(roots: DictNode[], typeId: number | null, fallback = '—'): string {
+  if (typeId === null) return fallback
+  return findById(roots, typeId)?.label ?? fallback
+}

@@ -28,6 +28,10 @@ export function listResources(params: ResourceListParams = {}): Promise<Resource
   return api.get<ResourcePage>(`/resources${query(params)}`)
 }
 
+export function listChildResources(params: ResourceListParams = {}): Promise<ResourcePage> {
+  return api.get<ResourcePage>(`/resources/children${query(params)}`)
+}
+
 export function getResource(id: number): Promise<Resource> {
   return api.get<Resource>(`/resources/${id}`)
 }

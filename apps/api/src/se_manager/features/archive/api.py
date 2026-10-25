@@ -22,10 +22,18 @@ class ScanPayload(BaseModel):
     path: str
 
 
+class PreviewItemPayload(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    type_id: int | None = None
+    children: list[int | None] = Field(default_factory=list, max_length=models.MAX_CHILDREN)
+
+
 class PreviewCodesPayload(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    type_ids: list[int | None] = Field(min_length=1, max_length=500)
+    type_ids: list[int | None] | None = None
+    items: list[PreviewItemPayload] | None = None
 
 
 class ExtraPayload(BaseModel):
@@ -99,7 +107,10 @@ def scan(request: Request, payload: ScanPayload) -> dict[str, Any]:
 @router.post("/preview-codes")
 def preview_codes(request: Request, payload: PreviewCodesPayload) -> dict[str, Any]:
     with get_database(request).session() as conn:
-        return queries.preview_codes(conn, payload.type_ids)
+        items = None if payload.items is None else [item.model_dump() for item in payload.items]
+        if items is None and not payload.type_ids:
+            raise models.ArchiveValidationError("缺少要预览的条目")
+        return queries.preview_codes(conn, payload.type_ids, items)
 
 
 @router.post("/execute")

@@ -401,3 +401,17 @@
     width: 100%;
   }
 }
+/* 归档确认清单：紧凑间距 + 带框表格 */
+.review-content {
+  gap: 12px;
+  padding: 16px 24px 18px;
+}
+
+.review-content .warn {
+  margin: 0;
+}
+
+.review-content .tablewrap {
+  border: 1px solid var(--line-soft);
+  background: var(--surface);
+}

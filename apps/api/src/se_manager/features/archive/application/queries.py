@@ -13,7 +13,8 @@ from se_manager.features.config.application import queries as config_queries
 from se_manager.features.config.application.errors import MainDirMissingError
 from se_manager.features.config.domain.models import DIR_TYPE_ARCHIVE, DIR_TYPE_RESOURCE
 from se_manager.features.download.application import queries as download_queries
-from se_manager.features.resource.application.codes import peek_code
+from se_manager.features.resource.application.codes import peek_code, prefix_for_type
+from se_manager.features.resource.application.type_choices import child_type_id
 
 
 def preflight(conn: sqlite3.Connection) -> dict[str, Any]:
@@ -84,15 +85,38 @@ def scan_scope(conn: sqlite3.Connection, raw_path: object) -> dict[str, Any]:
     }
 
 
-def preview_codes(conn: sqlite3.Connection, type_ids: list[int | None]) -> dict[str, Any]:
-    """只读预览下一批编号，不占用流水号（设计 09）。"""
-    counters: dict[int | None, int] = {}
+def preview_codes(
+    conn: sqlite3.Connection,
+    type_ids: list[int | None] | None = None,
+    items: list[dict[str, Any]] | None = None,
+) -> dict[str, Any]:
+    """只读预览下一批编号，不占用流水号（设计 09）。
+
+    传入 items 时按「一级 → 其全部二级」的真实分配顺序预览，二级用自己的类型前缀
+    （未指定类型时取上级类型下的二级类型），这样编号既连续又与归档结果一致。
+    """
+    counters: dict[str, int] = {}
+    if items is None:
+        return {"codes": [_take(conn, type_id, counters) for type_id in type_ids or []]}
     codes: list[str | None] = []
-    for type_id in type_ids:
-        offset = counters.get(type_id, 0)
-        counters[type_id] = offset + 1
-        codes.append(peek_code(conn, type_id, offset=offset))
-    return {"codes": codes}
+    child_codes: list[list[str | None]] = []
+    for item in items:
+        parent_type = item.get("type_id")
+        codes.append(_take(conn, parent_type, counters))
+        child_codes.append(
+            [
+                _take(conn, child_type_id(conn, parent_type, child), counters)
+                for child in item.get("children") or []
+            ]
+        )
+    return {"codes": codes, "children": child_codes}
+
+
+def _take(conn: sqlite3.Connection, type_id: int | None, counters: dict[str, int]) -> str:
+    prefix = prefix_for_type(conn, type_id)
+    offset = counters.get(prefix, 0)
+    counters[prefix] = offset + 1
+    return peek_code(conn, type_id, offset=offset)
 
 
 def _main_dir(conn: sqlite3.Connection, type_id: int) -> dict[str, Any] | None:

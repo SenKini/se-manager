@@ -8,6 +8,8 @@ import type {
   ArchiveSource,
   ArchiveSubdir,
   Preflight,
+  PreviewCodeItem,
+  PreviewCodes,
   ScanScope,
 } from './types'
 
@@ -27,8 +29,8 @@ export function scanScope(path: string): Promise<ScanScope> {
   return api.post<ScanScope>('/archive/scan', { path })
 }
 
-export function previewCodes(typeIds: (number | null)[]): Promise<{ codes: (string | null)[] }> {
-  return api.post<{ codes: (string | null)[] }>('/archive/preview-codes', { type_ids: typeIds })
+export function previewCodes(items: PreviewCodeItem[]): Promise<PreviewCodes> {
+  return api.post<PreviewCodes>('/archive/preview-codes', { items })
 }
 
 export function executeArchive(

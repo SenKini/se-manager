@@ -7,13 +7,17 @@ import type { DictNode } from '@/features/dictionary/types'
 import { batchUpdateResources } from '../api'
 import type { ResourceBatchFields } from '../types'
 
-const props = defineProps<{
-  visible: boolean
-  ids: number[]
-  typeOptions: DictNode[]
-  authorOptions: AuthorOption[]
-  correctionOptions: DictNode[]
-}>()
+const props = withDefaults(
+  defineProps<{
+    visible: boolean
+    ids: number[]
+    typeOptions: DictNode[]
+    authorOptions: AuthorOption[]
+    correctionOptions: DictNode[]
+    showType?: boolean
+  }>(),
+  { showType: true },
+)
 
 const emit = defineEmits<{
   'update:visible': [value: boolean]
@@ -79,7 +83,7 @@ async function submit() {
     <p class="lead">已选 {{ ids.length }} 条资源。留空的字段保持原值，只写入填写项。</p>
     <el-alert v-if="error" class="error" :title="error" type="error" :closable="false" show-icon />
     <el-form label-position="top" class="batch-form" @submit.prevent="submit">
-      <el-form-item label="类型">
+      <el-form-item v-if="showType !== false" label="类型">
         <el-select v-model="typeId" placeholder="不修改" clearable>
           <el-option
             v-for="option in typeOptions"

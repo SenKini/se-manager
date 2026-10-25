@@ -105,6 +105,7 @@ const childrenVisible = ref(false)
 const childrenParent = ref<Resource | null>(null)
 
 const goNew = () => router.push({ name: 'resource-new' })
+const goChildren = () => router.push({ name: 'resource-children-list' })
 const goEdit = (id: number) => router.push({ name: 'resource-edit', params: { id } })
 
 function openChildren(row: Resource) {
@@ -182,6 +183,7 @@ async function remove(row: Resource) {
             })
           "
         />
+        <el-button @click="goChildren">二级资源</el-button>
         <el-button type="primary" @click="goNew">新增资源</el-button>
       </div>
     </header>

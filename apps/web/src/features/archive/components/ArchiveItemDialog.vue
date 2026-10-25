@@ -1,16 +1,17 @@
 <script setup lang="ts">
 import { ref, watch } from 'vue'
 
-import ChildItemDialog from '@/features/resource/components/ChildItemDialog.vue'
+import type { DictNode } from '@/features/dictionary/types'
 import ExtraFieldSection from '@/features/resource/components/ExtraFieldSection.vue'
 import ResourceCoverField from '@/features/resource/components/ResourceCoverField.vue'
-import type { ChildItemDraft } from '@/features/resource/types'
+import ArchiveChildTable from './ArchiveChildTable.vue'
 import type { ArchiveBatchItem, ArchiveChildInput, ArchiveExtraInput, DictOption } from '../types'
 
 const props = defineProps<{
   visible: boolean
   item: ArchiveBatchItem | null
   typeOptions: DictOption[]
+  typeTree: DictNode[]
   authorOptions: DictOption[]
   correctionOptions: DictOption[]
 }>()
@@ -30,11 +31,8 @@ const coverPath = ref('')
 const extras = ref<Record<number, string>>({})
 const picked = ref<string[]>([])
 const childData = ref<Record<string, ArchiveChildInput>>({})
-const childName = ref('')
-const childVisible = ref(false)
-const childDraft = ref<ChildItemDraft | null>(null)
 
-function fill(current: ArchiveBatchItem) {
+function fillFields(current: ArchiveBatchItem) {
   title.value = current.title ?? ''
   typeId.value = current.type_id ?? null
   authorId.value = current.author_id ?? null
@@ -45,9 +43,20 @@ function fill(current: ArchiveBatchItem) {
   extras.value = Object.fromEntries(
     (current.extras ?? []).map((item) => [item.field_id, item.value ?? '']),
   )
+}
+
+function fillChildren(current: ArchiveBatchItem) {
   const existing = current.children ?? []
   picked.value = existing.map((child) => child.name)
-  childData.value = Object.fromEntries(existing.map((child) => [child.name, child]))
+  const data: Record<string, ArchiveChildInput> = {}
+  for (const option of current.child_options) data[option.name] = { name: option.name }
+  for (const child of existing) data[child.name] = { ...data[child.name], ...child }
+  childData.value = data
+}
+
+function fill(current: ArchiveBatchItem) {
+  fillFields(current)
+  fillChildren(current)
 }
 
 watch(
@@ -58,57 +67,15 @@ watch(
   { immediate: true },
 )
 
-function close() {
-  emit('update:visible', false)
-}
-
-function onSelectionChange(rows: { name: string }[]) {
-  picked.value = rows.map((row) => row.name)
-}
-
-function draftOf(child: ArchiveChildInput): ChildItemDraft {
-  return {
-    title: child.title ?? child.name,
-    type_id: child.type_id ?? null,
-    date: child.date ?? null,
-    cover_path: child.cover_path ?? null,
-    remark: child.remark ?? null,
-    extras: Object.fromEntries(
-      (child.extras ?? []).map((item) => [item.field_id, item.value ?? '']),
-    ),
-  }
-}
-
-function openChild(name: string) {
-  childName.value = name
-  childDraft.value = draftOf(childData.value[name] ?? { name })
-  childVisible.value = true
-}
-
-function saveChild(draft: ChildItemDraft) {
-  const name = childName.value
-  if (!name) return
-  const previous = childData.value[name]
+function patchChild(name: string, patch: Partial<ArchiveChildInput>) {
   childData.value = {
     ...childData.value,
-    [name]: {
-      ...previous,
-      name,
-      title: draft.title,
-      type_id: draft.type_id,
-      date: draft.date,
-      cover_path: draft.cover_path,
-      remark: draft.remark,
-      extras: Object.entries(draft.extras).map(([fieldId, value]) => ({
-        field_id: Number(fieldId),
-        value: value.trim() ? value.trim() : null,
-      })),
-    },
+    [name]: { ...childData.value[name], name, ...patch },
   }
 }
 
-function childTitle(name: string): string {
-  return childData.value[name]?.title ?? name
+function close() {
+  emit('update:visible', false)
 }
 
 function buildExtras(): ArchiveExtraInput[] {
@@ -116,6 +83,10 @@ function buildExtras(): ArchiveExtraInput[] {
     field_id: Number(fieldId),
     value: value.trim() ? value.trim() : null,
   }))
+}
+
+function childTitle(name: string): string {
+  return childData.value[name]?.title?.trim() || name
 }
 
 function save() {
@@ -145,7 +116,7 @@ function save() {
   <el-dialog
     :model-value="visible"
     title="编辑归档条目"
-    width="760px"
+    width="920px"
     @update:model-value="emit('update:visible', $event)"
   >
     <p class="hint">
@@ -208,45 +179,20 @@ function save() {
       <template v-if="item && item.child_options.length > 0">
         <div class="child-head">
           二级条目
-          <span class="dim">勾选后作为该资源的二级条目，用「编辑」填标题与扩展字段</span>
+          <span class="dim">
+            勾选后作为该资源的二级条目；标题留空用名称，类型与作者留空继承上级
+          </span>
         </div>
-        <el-table
-          :data="item.child_options"
-          max-height="240"
-          row-key="path"
-          @selection-change="onSelectionChange"
-        >
-          <el-table-column type="selection" width="44" :selectable="() => true" />
-          <el-table-column prop="name" label="名称" min-width="200" />
-          <el-table-column label="形态" width="80">
-            <template #default="{ row }">{{ row.is_dir ? '目录' : '文件' }}</template>
-          </el-table-column>
-          <el-table-column label="标题" min-width="200">
-            <template #default="{ row }">{{ childTitle(row.name) }}</template>
-          </el-table-column>
-          <el-table-column label="操作" width="90" fixed="right" align="right">
-            <template #default="{ row }">
-              <el-button
-                link
-                type="primary"
-                :disabled="!picked.includes(row.name)"
-                @click="openChild(row.name)"
-              >
-                编辑
-              </el-button>
-            </template>
-          </el-table-column>
-        </el-table>
+        <ArchiveChildTable
+          v-model="picked"
+          :options="item.child_options"
+          :type-tree="typeTree"
+          :parent-type-id="typeId"
+          :author-options="authorOptions"
+          :child-data="childData"
+          @patch="patchChild"
+        />
       </template>
-
-      <ChildItemDialog
-        v-model:visible="childVisible"
-        :heading="'编辑二级条目 · ' + childName"
-        :parent-type-id="typeId"
-        :type-id="childData[childName]?.type_id ?? null"
-        :draft="childDraft"
-        @save="saveChild"
-      />
 
       <div class="foot">
         <el-button @click="close">取消</el-button>
@@ -279,11 +225,6 @@ function save() {
   margin: 14px 0 8px;
   font-size: 13px;
   color: var(--ink-2);
-}
-
-.dim {
-  font-size: 11.5px;
-  color: var(--mute-2);
 }
 
 .foot {
