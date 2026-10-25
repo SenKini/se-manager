@@ -10,20 +10,20 @@ import ExportButton from '@/components/ExportButton.vue'
 import { listOptions } from '@/features/dictionary/api'
 import { exportPath } from '@/features/impexp/api'
 import { DOWNLOAD_STATUS_ROOT_ID, RESOURCE_TYPE_ROOT_ID } from '@/features/dictionary/types'
-import { deleteDownloads, fetchDownloadStats, listDownloads, promoteDownloads } from '../api'
+import {
+  archiveDownloads,
+  deleteDownloads,
+  fetchDownloadStats,
+  listDownloads,
+  promoteDownloads,
+} from '../api'
 import DownloadDetailDialog from '../components/DownloadDetailDialog.vue'
+import DownloadTable from '../components/DownloadTable.vue'
 import PromoteRejectDialog from '../components/PromoteRejectDialog.vue'
-import { STATUS_ARCHIVED, STATUS_DOWNLOADED, STATUS_PENDING } from '../types'
 import type { DownloadRecord, DownloadStats, RejectedItem } from '../types'
 import type { DictNode } from '@/features/dictionary/types'
 
 const PAGE_SIZE = 20
-const TAG_TYPES: Record<number, 'info' | 'warning' | 'success'> = {
-  [STATUS_PENDING]: 'info',
-  [STATUS_DOWNLOADED]: 'warning',
-  [STATUS_ARCHIVED]: 'success',
-}
-
 const router = useRouter()
 const items = ref<DownloadRecord[]>([])
 const total = ref(0)
@@ -120,6 +120,40 @@ async function promoteSelected() {
     }
     ElMessage.success(`已标记 ${result.promoted} 条为待归档`)
     selected.value = []
+    await load()
+  } catch (cause) {
+    report(cause)
+  }
+}
+
+async function archiveOne(row: DownloadRecord) {
+  try {
+    const result = await archiveDownloads([row.id])
+    if (result.rejected.length > 0) {
+      notice.value = result.rejected.map((item) => item.reason).join('；')
+      return
+    }
+    ElMessage.success('已标记为已归档')
+    notice.value = ''
+    await load()
+  } catch (cause) {
+    report(cause)
+  }
+}
+
+async function removeOne(row: DownloadRecord) {
+  try {
+    await ElMessageBox.confirm('删除这条下载记录？磁盘上的文件不会被删除。', '删除下载记录', {
+      type: 'warning',
+      confirmButtonText: '确认删除',
+      cancelButtonText: '取消',
+    })
+  } catch {
+    return
+  }
+  try {
+    await deleteDownloads([row.id])
+    ElMessage.success('已删除')
     await load()
   } catch (cause) {
     report(cause)
@@ -237,49 +271,15 @@ onMounted(() => {
         show-icon
       />
       <div class="tablewrap">
-        <el-table :data="items" height="100%" row-key="id" @selection-change="selected = $event">
-          <el-table-column type="selection" width="44" />
-          <el-table-column label="链接" min-width="240">
-            <template #default="{ row }"
-              ><span class="t1">{{ row.url }}</span></template
-            >
-          </el-table-column>
-          <el-table-column label="作者" width="130">
-            <template #default="{ row }">{{ row.author ?? '—' }}</template>
-          </el-table-column>
-          <el-table-column label="类型" width="96">
-            <template #default="{ row }">{{ row.type_label ?? '—' }}</template>
-          </el-table-column>
-          <el-table-column label="日期" width="112">
-            <template #default="{ row }"
-              ><span class="dt">{{ row.date ?? '—' }}</span></template
-            >
-          </el-table-column>
-          <el-table-column label="状态" width="104">
-            <template #default="{ row }">
-              <el-tag
-                :type="TAG_TYPES[row.download_status_id] ?? 'info'"
-                size="small"
-                effect="plain"
-              >
-                {{ row.status_label ?? row.download_status_id }}
-              </el-tag>
-            </template>
-          </el-table-column>
-          <el-table-column label="已下载路径" min-width="200">
-            <template #default="{ row }">
-              <span v-if="row.path" class="t2">{{ row.path }}</span>
-              <span v-else class="dim">—</span>
-            </template>
-          </el-table-column>
-          <el-table-column label="操作" width="120" align="right">
-            <template #default="{ row }">
-              <el-button link type="primary" @click="openDetail(row)">查看</el-button>
-              <el-button link type="primary" @click="openEdit(row)">编辑</el-button>
-            </template>
-          </el-table-column>
-          <template #empty>还没有下载记录，点右上角「新增记录」开始。</template>
-        </el-table>
+        <DownloadTable
+          :items="items"
+          :loading="loading"
+          @selection-change="selected = $event"
+          @detail="openDetail"
+          @edit="openEdit"
+          @archive="archiveOne"
+          @remove="removeOne"
+        />
       </div>
 
       <div v-if="selected.length > 0" class="batchbar">

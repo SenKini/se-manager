@@ -3,8 +3,9 @@ import { ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 
-import { deleteResources, listChildren } from '../api'
-import type { Resource } from '../types'
+import { deleteResources, listChildren, openResource, updateResource } from '../api'
+import ChildItemDialog from './ChildItemDialog.vue'
+import type { ChildItemDraft, Resource } from '../types'
 
 const props = defineProps<{
   visible: boolean
@@ -20,6 +21,9 @@ const router = useRouter()
 const children = ref<Resource[]>([])
 const loading = ref(false)
 const error = ref('')
+const editing = ref<Resource | null>(null)
+const editVisible = ref(false)
+const editDraft = ref<ChildItemDraft | null>(null)
 
 async function load() {
   const parent = props.parent
@@ -47,9 +51,49 @@ function goNewChild() {
   void router.push({ name: 'resource-new', query: { parent_id: String(parent.id) } })
 }
 
-function goEdit(id: number) {
-  close()
-  void router.push({ name: 'resource-edit', params: { id } })
+function openEdit(child: Resource) {
+  editing.value = child
+  editDraft.value = {
+    title: child.title,
+    date: child.date,
+    cover_path: child.cover_path,
+    remark: child.remark,
+    extras: Object.fromEntries(
+      (child.extras ?? []).map((item) => [item.field_id, item.value ?? '']),
+    ),
+  }
+  editVisible.value = true
+}
+
+async function saveEdit(draft: ChildItemDraft) {
+  const child = editing.value
+  if (!child) return
+  try {
+    await updateResource(child.id, {
+      title: draft.title,
+      date: draft.date,
+      cover_path: draft.cover_path,
+      remark: draft.remark,
+      extras: Object.entries(draft.extras).map(([fieldId, value]) => ({
+        field_id: Number(fieldId),
+        value: value.trim() ? value.trim() : null,
+      })),
+    })
+    ElMessage.success('已保存')
+    editVisible.value = false
+    await load()
+    emit('changed')
+  } catch (cause) {
+    error.value = cause instanceof Error ? cause.message : String(cause)
+  }
+}
+
+async function openFile(child: Resource) {
+  try {
+    await openResource(child.id)
+  } catch (cause) {
+    error.value = cause instanceof Error ? cause.message : String(cause)
+  }
 }
 
 async function remove(child: Resource) {
@@ -108,9 +152,10 @@ watch(
           ><span class="path">{{ row.file_path ?? '—' }}</span></template
         >
       </el-table-column>
-      <el-table-column label="操作" width="140" align="right">
+      <el-table-column label="操作" width="180" align="right">
         <template #default="{ row }">
-          <el-button link type="primary" @click="goEdit(row.id)">编辑</el-button>
+          <el-button link type="primary" @click="openFile(row)">打开</el-button>
+          <el-button link type="primary" @click="openEdit(row)">编辑</el-button>
           <el-button link type="danger" @click="remove(row)">删除</el-button>
         </template>
       </el-table-column>
@@ -121,6 +166,14 @@ watch(
       <el-button type="primary" @click="goNewChild">新增二级</el-button>
     </template>
   </el-dialog>
+
+  <ChildItemDialog
+    v-model:visible="editVisible"
+    heading="编辑二级资源"
+    :type-id="editing?.type_id ?? parent?.type_id ?? null"
+    :draft="editDraft"
+    @save="saveEdit"
+  />
 </template>
 
 <style scoped>

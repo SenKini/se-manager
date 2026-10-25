@@ -54,8 +54,10 @@ def test_create_rejects_unknown_type(client: TestClient) -> None:
 def test_create_detects_directory_and_file(client: TestClient, tmp_path: Path) -> None:
     folder = tmp_path / "作品"
     folder.mkdir()
+    cover = tmp_path / "cover.jpg"
+    cover.write_text("x", encoding="utf-8")
     directory = _create(client, type_id=COMIC, file_path=str(folder))
-    file_body = _create(client, type_id=COMIC, file_path=str(tmp_path / "cover.jpg"))
+    file_body = _create(client, type_id=COMIC, file_path=str(cover))
 
     assert directory["file_type_id"] == 302
     assert directory["file_path"] == str(folder.resolve())

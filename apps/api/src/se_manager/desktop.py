@@ -17,7 +17,6 @@ import time
 import urllib.request
 from collections.abc import Sequence
 from dataclasses import dataclass
-from pathlib import Path
 
 import uvicorn
 
@@ -122,11 +121,6 @@ def parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
     return parser.parse_args(argv)
 
 
-def default_log_file(settings: Settings) -> Path | None:
-    """打包后没有控制台，日志落盘到用户数据目录。"""
-    return settings.data_dir / "logs" / "se-manager.log" if is_frozen() else None
-
-
 def explain_error(exc: BaseException) -> str:
     """给已知的环境类失败补一句可操作的提示。"""
     text = str(exc)
@@ -151,12 +145,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         report_error(f"读取配置失败：{exc}")
         return 1
 
-    try:
-        configure_logging(settings.log_level, log_file=default_log_file(settings))
-    except OSError as exc:
-        # exe 所在目录不可写（比如放进 Program Files）时退回内存日志，避免无声退出
-        configure_logging(settings.log_level)
-        logger.warning("日志文件不可写：%s", exc)
+    configure_logging(settings.log_level)
 
     logger.info(
         "启动：executable=%s frozen=%s exe_dir=%s data_dir=%s",

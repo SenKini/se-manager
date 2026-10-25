@@ -6,12 +6,10 @@ import sqlite3
 from collections.abc import Iterable
 from typing import Any
 
-from se_manager.core.logfmt import block, note, ref
-from se_manager.features.download.application import changes, queries
+from se_manager.features.download.application import changes, logs, queries
 from se_manager.features.download.application.errors import DownloadValidationError
 from se_manager.features.download.domain import models
 from se_manager.features.download.infrastructure import repository
-from se_manager.features.log.application.writer import write_log
 
 RESOURCE_TYPE_PARENT_ID = 2
 
@@ -58,27 +56,8 @@ def create_download(
         ),
     )
     record = queries.get_detail(conn, record_id)
-    _log_created(conn, record)
+    logs.created(conn, record)
     return record
-
-
-def _log_created(conn: sqlite3.Connection, record: dict[str, Any]) -> None:
-    write_log(
-        conn,
-        content=block(
-            f"新增下载记录：{record['url']}",
-            [
-                note("作者", record["author"]),
-                note("类型", ref(record["type_label"], record["type_key"])),
-                note("日期", record["date"]),
-                note("状态", ref(record["status_label"], record["status_key"])),
-                note("已下载路径", record["path"]),
-                note("解压码", record["unzip_code"]),
-                note("提取码", record["extraction_code"]),
-                note("备注", record["remark"]),
-            ],
-        ),
-    )
 
 
 def _create_data(
@@ -151,8 +130,7 @@ def update_download(
         repository.update_record(conn, record_id, data)
     after = queries.get_detail(conn, record_id)
     parts = changes.diff_parts(before, after, current_status, target_status)
-    if parts:
-        write_log(conn, content=block(f"编辑下载记录：{after['url']}", parts))
+    logs.edited(conn, str(after["url"]), parts)
     return after
 
 
@@ -202,20 +180,7 @@ def delete_downloads(conn: sqlite3.Connection, ids: Iterable[int]) -> dict[str, 
         if (row := repository.get_record(conn, record_id)) is not None
     }
     deleted = repository.delete_records(conn, wanted)
-    if deleted:
-        write_log(
-            conn,
-            content=block(
-                f"删除下载记录：{len(deleted)} 条",
-                [
-                    *(
-                        note("链接", labels[record_id])
-                        for record_id in deleted
-                        if record_id in labels
-                    ),
-                ],
-            ),
-        )
+    logs.deleted(conn, labels, deleted)
     return {
         "deleted": deleted,
         "skipped": [
@@ -250,19 +215,50 @@ def promote_downloads(conn: sqlite3.Connection, ids: Iterable[int]) -> dict[str,
         return {"promoted": 0, "rejected": rejected}
     for record_id in accepted:
         repository.update_record(conn, record_id, {"download_status_id": models.STATUS_DOWNLOADED})
-    write_log(
-        conn,
-        content=block(
-            f"标记待归档：{len(accepted)} 条",
-            [
-                *(
-                    note("链接", records[record_id]["url"])  # type: ignore[index]
-                    for record_id in accepted
-                ),
-            ],
-        ),
-    )
+    logs.status_changed(conn, "标记待归档", _urls(records, accepted))
     return {"promoted": len(accepted), "rejected": []}
+
+
+def archive_downloads(conn: sqlite3.Connection, ids: Iterable[int]) -> dict[str, Any]:
+    """批量 102→103：手动把待归档的记录标记为已归档。"""
+    wanted = list(dict.fromkeys(ids))
+    if not wanted:
+        raise DownloadValidationError("请选择要标记为已归档的记录")
+    records = {record_id: repository.get_record(conn, record_id) for record_id in wanted}
+    rejected = [
+        {"id": record_id, "url": "", "reason": "下载记录不存在"}
+        for record_id, record in records.items()
+        if record is None
+    ]
+    accepted: list[int] = []
+    for record_id, record in records.items():
+        if record is None:
+            continue
+        if int(record["download_status_id"]) != models.STATUS_DOWNLOADED:
+            rejected.append(
+                {
+                    "id": record_id,
+                    "url": str(record["url"]),
+                    "reason": "只有「待归档」的记录可以手动标记为已归档",
+                }
+            )
+            continue
+        accepted.append(record_id)
+    if rejected:
+        return {"archived": 0, "rejected": rejected}
+    for record_id in accepted:
+        repository.update_record(conn, record_id, {"download_status_id": models.STATUS_ARCHIVED})
+    logs.status_changed(conn, "标记已归档", _urls(records, accepted))
+    return {"archived": len(accepted), "rejected": []}
+
+
+def _urls(records: dict[int, dict[str, Any] | None], ids: Iterable[int]) -> list[str]:
+    urls: list[str] = []
+    for record_id in ids:
+        record = records.get(record_id)
+        if record is not None:
+            urls.append(str(record["url"]))
+    return urls
 
 
 def _promote_reason(record: dict[str, Any]) -> str | None:

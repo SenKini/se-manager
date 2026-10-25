@@ -88,3 +88,11 @@ export interface ResourceListParams {
   date_from?: string
   date_to?: string
 }
+
+export interface ChildItemDraft {
+  title: string
+  date: string | null
+  cover_path: string | null
+  remark: string | null
+  extras: Record<number, string>
+}

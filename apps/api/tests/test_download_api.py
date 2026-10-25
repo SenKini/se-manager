@@ -193,3 +193,28 @@ def test_delete_keeps_file_and_archivable_pool(client: TestClient, tmp_path: Pat
     assert deleted["deleted"] == [record_id]
     assert Path(file_path).exists()
     assert client.get(f"/api/downloads/{record_id}").status_code == 404
+
+
+def test_manual_archive_moves_downloaded_to_archived(client: TestClient, tmp_path: Path) -> None:
+    target = tmp_path / "done.zip"
+    target.write_text("z", encoding="utf-8")
+    created = client.post("/api/downloads", json={"url": "https://example.com/a"}).json()
+    client.patch(f"/api/downloads/{created['id']}", json={"path": str(target)})
+    client.post("/api/downloads/promote", json={"ids": [created["id"]]})
+
+    body = client.post("/api/downloads/archive", json={"ids": [created["id"]]}).json()
+
+    assert body["archived"] == 1
+    detail = client.get(f"/api/downloads/{created['id']}").json()
+    assert detail["download_status_id"] == 103
+    log = client.get("/api/logs", params={"keyword": "标记已归档"}).json()
+    assert log["total"] >= 1
+
+
+def test_manual_archive_rejects_pending_records(client: TestClient) -> None:
+    created = client.post("/api/downloads", json={"url": "https://example.com/b"}).json()
+
+    body = client.post("/api/downloads/archive", json={"ids": [created["id"]]}).json()
+
+    assert body["archived"] == 0
+    assert body["rejected"][0]["reason"] == "只有「待归档」的记录可以手动标记为已归档"

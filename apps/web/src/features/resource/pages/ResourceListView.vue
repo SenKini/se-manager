@@ -11,7 +11,7 @@ import { listAuthorOptions } from '@/features/author/api'
 import { listOptions } from '@/features/dictionary/api'
 import { exportPath } from '@/features/impexp/api'
 import { RESOURCE_CORRECTION_ROOT_ID, RESOURCE_TYPE_ROOT_ID } from '@/features/dictionary/types'
-import { deleteResources, listResources } from '../api'
+import { deleteResources, listResources, openResource } from '../api'
 import ResourceBatchDialog from '../components/ResourceBatchDialog.vue'
 import ResourceCardGrid from '../components/ResourceCardGrid.vue'
 import ResourceChildrenDialog from '../components/ResourceChildrenDialog.vue'
@@ -124,6 +124,14 @@ function openBatchFill() {
 function onBatchApplied() {
   selected.value = []
   void load()
+}
+
+async function openFile(row: Resource) {
+  try {
+    await openResource(row.id)
+  } catch (cause) {
+    ElMessage.error(cause instanceof Error ? cause.message : String(cause))
+  }
 }
 
 async function remove(row: Resource) {
@@ -252,8 +260,9 @@ async function remove(row: Resource) {
               ><span class="dt">{{ row.date ?? '—' }}</span></template
             >
           </el-table-column>
-          <el-table-column label="操作" width="160" align="right">
+          <el-table-column label="操作" width="200" align="right">
             <template #default="{ row }">
+              <el-button link type="primary" @click="openFile(row)">打开</el-button>
               <el-button link type="primary" @click="goEdit(row.id)">编辑</el-button>
               <el-button link type="primary" @click="openChildren(row)">二级</el-button>
               <el-button link type="danger" @click="remove(row)">删除</el-button>

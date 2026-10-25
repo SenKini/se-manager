@@ -72,11 +72,12 @@ def test_delete_removes_directory_tree(client: TestClient, tmp_path: Path) -> No
 def test_delete_skips_file_outside_data_dir(client: TestClient, tmp_path: Path) -> None:
     data_dir = tmp_path / "media"
     data_dir.mkdir()
-    _main_data_dir(client, data_dir)
     outside = tmp_path / "elsewhere" / "keep.cbz"
     outside.parent.mkdir()
     outside.write_text("keep", encoding="utf-8")
+    # 先建资源（此时没有主目录，不搬文件），再配主目录，验证删除时不越界
     resource = _create(client, file_path=str(outside))
+    _main_data_dir(client, data_dir)
 
     body = client.post("/api/resources/delete", json={"ids": [resource["id"]]}).json()
 

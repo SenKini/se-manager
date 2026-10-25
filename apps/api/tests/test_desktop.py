@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import logging
 import socket
 import urllib.request
 from pathlib import Path
@@ -10,7 +9,6 @@ from pathlib import Path
 import pytest
 
 from se_manager.core.config import Settings
-from se_manager.core.logging import configure_logging
 from se_manager.desktop import pick_port, start_server, wait_until_healthy
 
 
@@ -40,17 +38,3 @@ def test_start_server_serves_health(settings: Settings, tmp_path: Path) -> None:
             assert response.status == 200
     finally:
         handle.stop()
-
-
-def test_desktop_keeps_file_logging(settings: Settings, tmp_path: Path) -> None:
-    """桌面入口先配好落盘日志，应用工厂不能把它重置掉。"""
-    log_file = tmp_path / "logs" / "test.log"
-    configure_logging("INFO", log_file=log_file)
-    resolved = settings.model_copy(update={"web_dist": tmp_path / "web"})
-    handle = start_server(resolved)
-    try:
-        logging.getLogger("se_manager.test").info("hello")
-    finally:
-        handle.stop()
-    logging.shutdown()
-    assert "hello" in log_file.read_text(encoding="utf-8")

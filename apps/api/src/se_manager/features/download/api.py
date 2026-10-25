@@ -121,3 +121,10 @@ def delete_downloads(request: Request, payload: IdsPayload) -> dict[str, Any]:
 def promote_downloads(request: Request, payload: IdsPayload) -> dict[str, Any]:
     with get_database(request).transaction() as conn:
         return commands.promote_downloads(conn, payload.ids)
+
+
+@router.post("/archive")
+def archive_downloads(request: Request, payload: IdsPayload) -> dict[str, Any]:
+    """手动把「待归档」的记录流转为「已归档」（不搬文件）。"""
+    with get_database(request).transaction() as conn:
+        return commands.archive_downloads(conn, payload.ids)

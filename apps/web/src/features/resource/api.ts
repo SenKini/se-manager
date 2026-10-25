@@ -51,6 +51,10 @@ export function createResource(payload: ResourceInput): Promise<Resource> {
   return api.post<Resource>('/resources', payload)
 }
 
+export function openResource(id: number): Promise<{ opened: string }> {
+  return api.post<{ opened: string }>(`/resources/${id}/open`, {})
+}
+
 export function updateResource(id: number, payload: Partial<ResourceInput>): Promise<Resource> {
   return api.patch<Resource>(`/resources/${id}`, payload)
 }

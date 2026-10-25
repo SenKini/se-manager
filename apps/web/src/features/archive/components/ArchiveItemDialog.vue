@@ -1,8 +1,10 @@
 <script setup lang="ts">
 import { ref, watch } from 'vue'
 
+import ChildItemDialog from '@/features/resource/components/ChildItemDialog.vue'
 import ExtraFieldSection from '@/features/resource/components/ExtraFieldSection.vue'
 import ResourceCoverField from '@/features/resource/components/ResourceCoverField.vue'
+import type { ChildItemDraft } from '@/features/resource/types'
 import type { ArchiveBatchItem, ArchiveChildInput, ArchiveExtraInput, DictOption } from '../types'
 
 const props = defineProps<{
@@ -27,7 +29,10 @@ const remark = ref('')
 const coverPath = ref('')
 const extras = ref<Record<number, string>>({})
 const picked = ref<string[]>([])
-const titles = ref<Record<string, string>>({})
+const childData = ref<Record<string, ArchiveChildInput>>({})
+const childName = ref('')
+const childVisible = ref(false)
+const childDraft = ref<ChildItemDraft | null>(null)
 
 function fill(current: ArchiveBatchItem) {
   title.value = current.title ?? ''
@@ -42,9 +47,7 @@ function fill(current: ArchiveBatchItem) {
   )
   const existing = current.children ?? []
   picked.value = existing.map((child) => child.name)
-  titles.value = Object.fromEntries(
-    existing.map((child) => [child.name, child.title ?? child.name]),
-  )
+  childData.value = Object.fromEntries(existing.map((child) => [child.name, child]))
 }
 
 watch(
@@ -63,6 +66,49 @@ function onSelectionChange(rows: { name: string }[]) {
   picked.value = rows.map((row) => row.name)
 }
 
+function draftOf(child: ArchiveChildInput): ChildItemDraft {
+  return {
+    title: child.title ?? child.name,
+    date: child.date ?? null,
+    cover_path: child.cover_path ?? null,
+    remark: child.remark ?? null,
+    extras: Object.fromEntries(
+      (child.extras ?? []).map((item) => [item.field_id, item.value ?? '']),
+    ),
+  }
+}
+
+function openChild(name: string) {
+  childName.value = name
+  childDraft.value = draftOf(childData.value[name] ?? { name })
+  childVisible.value = true
+}
+
+function saveChild(draft: ChildItemDraft) {
+  const name = childName.value
+  if (!name) return
+  const previous = childData.value[name]
+  childData.value = {
+    ...childData.value,
+    [name]: {
+      ...previous,
+      name,
+      title: draft.title,
+      date: draft.date,
+      cover_path: draft.cover_path,
+      remark: draft.remark,
+      extras: Object.entries(draft.extras).map(([fieldId, value]) => ({
+        field_id: Number(fieldId),
+        value: value.trim() ? value.trim() : null,
+      })),
+    },
+  }
+}
+
+function childTitle(name: string): string {
+  return childData.value[name]?.title ?? name
+}
+
 function buildExtras(): ArchiveExtraInput[] {
   return Object.entries(extras.value).map(([fieldId, value]) => ({
     field_id: Number(fieldId),
@@ -73,8 +119,9 @@ function buildExtras(): ArchiveExtraInput[] {
 function save() {
   if (!props.item || !title.value.trim()) return
   const children: ArchiveChildInput[] = picked.value.map((name) => ({
+    ...childData.value[name],
     name,
-    title: titles.value[name] ?? name,
+    title: childTitle(name),
   }))
   emit('save', {
     ...props.item,
@@ -159,7 +206,7 @@ function save() {
       <template v-if="item && item.child_options.length > 0">
         <div class="child-head">
           二级条目
-          <span class="dim">勾选后作为该资源的二级条目，可单独改标题</span>
+          <span class="dim">勾选后作为该资源的二级条目，用「编辑」填标题与扩展字段</span>
         </div>
         <el-table
           :data="item.child_options"
@@ -173,16 +220,30 @@ function save() {
             <template #default="{ row }">{{ row.is_dir ? '目录' : '文件' }}</template>
           </el-table-column>
           <el-table-column label="标题" min-width="200">
+            <template #default="{ row }">{{ childTitle(row.name) }}</template>
+          </el-table-column>
+          <el-table-column label="操作" width="90" align="right">
             <template #default="{ row }">
-              <el-input
-                v-model="titles[row.name]"
-                size="small"
+              <el-button
+                link
+                type="primary"
                 :disabled="!picked.includes(row.name)"
-              />
+                @click="openChild(row.name)"
+              >
+                编辑
+              </el-button>
             </template>
           </el-table-column>
         </el-table>
       </template>
+
+      <ChildItemDialog
+        v-model:visible="childVisible"
+        :heading="'编辑二级条目 · ' + childName"
+        :type-id="typeId"
+        :draft="childDraft"
+        @save="saveChild"
+      />
 
       <div class="foot">
         <el-button @click="close">取消</el-button>

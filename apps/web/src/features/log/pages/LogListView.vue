@@ -24,8 +24,7 @@ const total = ref(0)
 const page = ref(1)
 const level = ref<string | null>(null)
 const keyword = ref('')
-const dateFrom = ref<string | null>(null)
-const dateTo = ref<string | null>(null)
+const dateRange = ref<[string, string] | null>(null)
 const loading = ref(false)
 const error = ref('')
 const detail = ref<LogDetail | null>(null)
@@ -49,8 +48,8 @@ async function load() {
       size: PAGE_SIZE,
       level: level.value ?? undefined,
       keyword: keyword.value.trim() || undefined,
-      date_from: dateFrom.value ?? undefined,
-      date_to: dateTo.value ?? undefined,
+      date_from: dateRange.value?.[0],
+      date_to: dateRange.value?.[1],
     })
     items.value = data.items
     total.value = data.total
@@ -69,8 +68,7 @@ function applyFilter() {
 function reset() {
   keyword.value = ''
   level.value = null
-  dateFrom.value = null
-  dateTo.value = null
+  dateRange.value = null
   page.value = 1
   void load()
 }
@@ -93,7 +91,7 @@ watch(keyword, () => {
   clearTimeout(timer)
   timer = setTimeout(applyFilter, 250)
 })
-watch([level, dateFrom, dateTo], applyFilter)
+watch([level, dateRange], applyFilter)
 watch(page, () => void load())
 onMounted(load)
 </script>
@@ -113,8 +111,8 @@ onMounted(load)
             queryString({
               level: level ?? undefined,
               keyword: keyword.trim() || undefined,
-              date_from: dateFrom ?? undefined,
-              date_to: dateTo ?? undefined,
+              date_from: dateRange?.[0],
+              date_to: dateRange?.[1],
             })
           "
         />
@@ -127,18 +125,13 @@ onMounted(load)
         <el-option v-for="item in LEVELS" :key="item" :label="item" :value="item" />
       </el-select>
       <el-date-picker
-        v-model="dateFrom"
-        type="date"
+        v-model="dateRange"
+        type="daterange"
         value-format="YYYY-MM-DD"
-        placeholder="起始日期"
-        style="width: 148px"
-      />
-      <el-date-picker
-        v-model="dateTo"
-        type="date"
-        value-format="YYYY-MM-DD"
-        placeholder="结束日期"
-        style="width: 148px"
+        start-placeholder="起始日期"
+        end-placeholder="结束日期"
+        range-separator="-"
+        style="width: 240px"
       />
       <el-button link type="primary" @click="reset">重置</el-button>
       <span class="fright hint">点击行末「详情」查看完整内容</span>

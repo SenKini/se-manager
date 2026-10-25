@@ -12,7 +12,7 @@ from se_manager.features.field.application import queries as field_queries
 from se_manager.features.field.domain.models import FieldValidationError, parse_value
 from se_manager.features.log.application.writer import write_log
 from se_manager.features.resource.application import logs as resource_logs
-from se_manager.features.resource.application import queries
+from se_manager.features.resource.application import placement, queries
 from se_manager.features.resource.application.codes import allocate_code
 from se_manager.features.resource.application.errors import ValidationError
 from se_manager.features.resource.domain.models import FILE_TYPE_DIRECTORY, FILE_TYPE_FILE
@@ -38,12 +38,19 @@ def create_resource(
     extras: list[Mapping[str, Any]] | None = None,
     parent_id: int | None = None,
     log_source: str = "手动新增",
+    move_file: bool = False,
 ) -> dict[str, Any]:
     _ensure_type(conn, type_id)
     normalized_path = _normalize_path(file_path)
-    parent = _resolve_parent(conn, parent_id, normalized_path)
+    # 搬文件模式下来源还在别处，等搬进父目录后再校验归属
+    parent = _resolve_parent(conn, parent_id, None if move_file else normalized_path)
+    resolved_code = code or allocate_code(conn, type_id)
+    if move_file:
+        normalized_path = placement.place_new_file(conn, normalized_path, resolved_code, parent)
+    if parent is not None:
+        _ensure_inside_parent(parent, normalized_path)
     data: dict[str, Any] = {
-        "code": code or allocate_code(conn, type_id),
+        "code": resolved_code,
         "title": _require_title(title),
         "parent_id": parent_id,
         "level": 0 if parent is None else int(parent["level"]) + 1,
@@ -57,15 +64,34 @@ def create_resource(
         "file_type_id": _detect_file_type(normalized_path),
         "remark": optional_text(remark, strip=True),
     }
-    resource_id = repository.insert_resource(conn, data)
-    if extras is not None:
-        _replace_extras(conn, resource_id, type_id, extras)
+    resource_id = _persist_new(conn, data, extras, type_id, normalized_path, file_path, move_file)
     detail = queries.get_detail(conn, resource_id)
     write_log(
         conn,
         content=resource_logs.created(detail, source=log_source, parent=parent),
     )
     return detail
+
+
+def _persist_new(
+    conn: sqlite3.Connection,
+    data: dict[str, Any],
+    extras: list[Mapping[str, Any]] | None,
+    type_id: int | None,
+    normalized_path: str | None,
+    source_path: str | None,
+    move_file: bool,
+) -> int:
+    """写库并写扩展值；失败时把已搬走的文件搬回来源位置。"""
+    try:
+        resource_id = repository.insert_resource(conn, data)
+        if extras is not None:
+            _replace_extras(conn, resource_id, type_id, extras)
+    except BaseException:
+        if move_file and normalized_path and source_path:
+            placement.restore(Path(normalized_path), Path(str(source_path)))
+        raise
+    return resource_id
 
 
 def update_resource(
@@ -170,13 +196,19 @@ def _resolve_parent(
         raise ValidationError(f"父资源不存在: {parent_id}")
     if int(parent["level"]) >= 1:
         raise ValidationError("最多两级，二级资源下不能再挂子级")
+    resolved = cast("Mapping[str, Any]", parent)
+    _ensure_inside_parent(resolved, file_path)
+    return resolved
+
+
+def _ensure_inside_parent(parent: Mapping[str, Any], file_path: str | None) -> None:
     parent_path = parent["file_path"]
-    if file_path and parent_path:
-        try:
-            Path(file_path).resolve().relative_to(Path(str(parent_path)).resolve())
-        except ValueError as exc:
-            raise ValidationError(f"二级资源必须位于一级资源目录内: {file_path}") from exc
-    return cast("Mapping[str, Any]", parent)
+    if not file_path or not parent_path:
+        return
+    try:
+        Path(file_path).resolve().relative_to(Path(str(parent_path)).resolve())
+    except ValueError as exc:
+        raise ValidationError(f"二级资源必须位于一级资源目录内: {file_path}") from exc
 
 
 def _ensure_type(conn: sqlite3.Connection, type_id: int | None) -> None:

@@ -1,6 +1,7 @@
 import { api } from '@/api/client'
 
 import type {
+  ArchiveDownloadResult,
   DownloadDeleteResult,
   DownloadInput,
   DownloadListParams,
@@ -48,6 +49,10 @@ export function updateDownload(
 
 export function promoteDownloads(ids: number[]): Promise<PromoteResult> {
   return api.post<PromoteResult>('/downloads/promote', { ids })
+}
+
+export function archiveDownloads(ids: number[]): Promise<ArchiveDownloadResult> {
+  return api.post<ArchiveDownloadResult>('/downloads/archive', { ids })
 }
 
 export function deleteDownloads(ids: number[]): Promise<DownloadDeleteResult> {

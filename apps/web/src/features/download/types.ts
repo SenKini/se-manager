@@ -69,3 +69,8 @@ export interface DownloadDeleteResult {
   deleted: number[]
   skipped: { id: number; reason: string }[]
 }
+
+export interface ArchiveDownloadResult {
+  archived: number
+  rejected: RejectedItem[]
+}

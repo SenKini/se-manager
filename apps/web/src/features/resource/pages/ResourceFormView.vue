@@ -10,6 +10,7 @@ import { RESOURCE_CORRECTION_ROOT_ID } from '@/features/dictionary/types'
 import { createResource, getResource, updateResource } from '../api'
 import ExtraFieldSection from '../components/ExtraFieldSection.vue'
 import ResourceCoverField from '../components/ResourceCoverField.vue'
+import ResourceFilePathField from '../components/ResourceFilePathField.vue'
 import { buildTypeOptions } from '../typeOptions'
 import type { AuthorOption } from '@/features/author/types'
 import type { DictNode } from '@/features/dictionary/types'
@@ -270,9 +271,11 @@ onMounted(async () => {
               />
             </el-select>
           </el-form-item>
-          <el-form-item label="文件路径">
-            <el-input v-model="form.filePath" placeholder="相对路径，可留空" clearable />
-          </el-form-item>
+          <ResourceFilePathField
+            v-model="form.filePath"
+            :hint="isEdit ? '' : '保存后移动到资源主目录并按编号命名'"
+            @error="error = $event"
+          />
         </div>
 
         <el-form-item label="备注">

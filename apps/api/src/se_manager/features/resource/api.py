@@ -8,7 +8,7 @@ from fastapi import APIRouter, Query, Request, status
 from pydantic import BaseModel, ConfigDict, Field
 
 from se_manager.core.web import get_database
-from se_manager.features.resource.application import commands, deletion, queries
+from se_manager.features.resource.application import commands, deletion, opening, queries
 
 router = APIRouter(prefix="/resources", tags=["resource"])
 
@@ -94,8 +94,11 @@ def list_children(request: Request, resource_id: int) -> dict[str, Any]:
 
 @router.post("", status_code=status.HTTP_201_CREATED)
 def create_resource(request: Request, payload: ResourcePayload) -> dict[str, Any]:
+    """手动新增：带文件路径时把文件搬进资源主目录，文件名按编号重命名。"""
     with get_database(request).transaction() as conn:
-        return commands.create_resource(conn, **payload.model_dump(exclude_unset=True))
+        return commands.create_resource(
+            conn, **payload.model_dump(exclude_unset=True), move_file=True
+        )
 
 
 @router.post("/batch")
@@ -104,6 +107,12 @@ def batch_update_resources(request: Request, payload: BatchFillPayload) -> dict[
     ids = data.pop("ids")
     with get_database(request).transaction() as conn:
         return commands.batch_update_resources(conn, ids, **data)
+
+
+@router.post("/{resource_id}/open")
+def open_resource(request: Request, resource_id: int) -> dict[str, Any]:
+    with get_database(request).session() as conn:
+        return opening.open_resource(conn, resource_id)
 
 
 @router.post("/delete")
