@@ -9,6 +9,7 @@ import ArchiveReviewView from '@/features/archive/pages/ArchiveReviewView.vue'
 import type { ArchiveBatchItem, Preflight } from '@/features/archive/types'
 import * as authorApi from '@/features/author/api'
 import * as dictionaryApi from '@/features/dictionary/api'
+import { resourceTypeNode } from './support/fixtures'
 
 vi.mock('@/features/archive/api', () => ({
   fetchPreflight: vi.fn(),
@@ -102,18 +103,7 @@ beforeEach(() => {
     ],
     errors: [],
   })
-  dictMock.listOptions.mockResolvedValue([
-    {
-      id: 201,
-      parent_id: 2,
-      key: 'COMIC',
-      value: 'comic',
-      label: '漫画',
-      depth: 2,
-      builtin: true,
-      children: [],
-    },
-  ])
+  dictMock.listOptions.mockResolvedValue([resourceTypeNode()])
   authorMock.listAuthorOptions.mockResolvedValue([{ id: 1, name: '某某' }])
 })
 

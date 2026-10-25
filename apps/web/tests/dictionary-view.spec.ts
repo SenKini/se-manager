@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from 'vitest'
 
 import * as dictionaryApi from '@/features/dictionary/api'
 import DictionaryView from '@/features/dictionary/pages/DictionaryView.vue'
-import type { DictNode } from '@/features/dictionary/types'
+import { dictNode as node } from './support/fixtures'
 
 vi.mock('@/features/dictionary/api', () => ({
   fetchTree: vi.fn(),
@@ -16,20 +16,6 @@ vi.mock('@/features/dictionary/api', () => ({
 }))
 
 const api = vi.mocked(dictionaryApi)
-
-function node(overrides: Partial<DictNode> = {}): DictNode {
-  return {
-    id: 1,
-    parent_id: null,
-    key: null,
-    value: null,
-    label: '大类',
-    depth: 1,
-    builtin: true,
-    children: [],
-    ...overrides,
-  }
-}
 
 const tree = {
   count: 2,

@@ -1,7 +1,7 @@
 -- ============================================================
 -- 资源管理 SQLite 初始化数据脚本
 -- 说明：
---   1. 依赖先执行 01_table.sql 完成建表。
+--   1. 依赖先执行 0001_schema.sql 完成建表。
 --   2. 仅初始化 resource_type 字典数据：
 --      顶级大类 parent_id 为 NULL；其下选项 parent_id 指向所属大类。
 --   3. 使用显式固定 id，便于选项通过父 id 关联，也供既有前端逻辑引用。
@@ -65,6 +65,7 @@ INSERT OR IGNORE INTO resource_type (id, parent_id, key, value, label) VALUES
 INSERT OR IGNORE INTO resource_type (id, parent_id, key, value, label) VALUES
     (401, 4, NULL, 'archive',  '归档'),
     (402, 4, NULL, 'resource', '资源'),
+    (403, 4, NULL, 'log',      '日志'),
     (404, 4, NULL, 'backup',   '备份');
 
 -- ------------------------------------------------------------

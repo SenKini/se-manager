@@ -88,3 +88,25 @@
   加入二级 `EPISODE_000001` 指向 `ch1.cbz` 后扫描 3 个条目，只有多余的 `cover.jpg` 报未登记。
 - 需求条目：R-074。
 
+
+## 维护轮 2：迁移整合、清理与结构基线（2026-10-25）
+
+- 迁移整合：`0003_download_record_path.sql` 的 `path` 列并回 `0001_schema.sql`，`0004_config_log_type.sql`
+  的 403 日志目录类型并回 `0002_seed.sql`，两个增量文件删除；新增 `migrations/incremental.sql`（唯一增量
+  脚本、每次启动重跑、不写 `schema_migration`，当前只有 `PRAGMA foreign_keys = ON;`）。
+- `core/migrations.py`：`apply_migrations` 跳过 `incremental.sql` 与已应用版本，最后 `_apply_incremental`
+  无条件 executescript；`test_migrations.py` 重写为 5 例，其中 `test_incremental_runs_on_every_initialize`
+  用临时目录验证「首次记版本、第二次返回空、增量仍执行」以及 `test_missing_migrations_dir_raises`。
+- 文档同步：`AGENTS.md` 迁移三条、`README.md` 目录树、`docs/adr/0002` 决策 2/3 与后果、`constraints.md` C-20；
+  `requirements.md` 的 403 矛盾项标为已解决，`open-questions.md` 的 A-1/A-3/A-4/A-6 标为已解决。
+- 清理核查：`git ls-files` 356 个文件，scripts 与前端/后端 import 图无死文件（仅包 `__init__.py`、
+  `__main__.py` 与 `main.ts` 入口无引用，属设计如此）；`features/field/application/errors.py`、
+  `features/resource/domain/codes.py` 经复核均在用。删除陈旧 `apps/web/dist`、`build/tmp`、`build/*.log`、
+  各类缓存与 `__pycache__`，保留 `build/data`、`build/artifacts`、`.venv`、`.pnpm-store`、`.pysite`。
+- 结构去重：新增 `apps/web/tests/support/fixtures.ts`（`dictNode` / `resourceTypeNode` / `RESOURCE_TYPES`），
+  `author-view`、`download-view`、`dictionary-view`、`archive-view`、`config-view`、`batch-dialogs` 六个测试
+  删掉各自的字典节点字面量；`reconcile-view` / `resource-form` 因 `vi.hoisted` 提升限制保留内联。
+- 结构基线刷新：`structure_scan.py . --baseline .structure-baseline.json` 后 `--compare` 退出码 0；
+  剩余「重复块」条目经人工核对均为 `.vue` 模板 5 行窗口假阳性（如 `:key="option.id"`、`</el-button>`），
+  `AuthorListView` 与 `AuthorDeleteDialog` 的 preview 重复同属窗口跨组件误报。
+- 门禁：后端 pytest 126 passed；前端 13 文件 35 例、typecheck/ESLint/Prettier 全绿。

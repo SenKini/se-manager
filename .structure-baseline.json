@@ -1,7 +1,7 @@
 {
   "root": "C:\\Users\\SenKini\\文件\\dsh_workspace\\se-manager",
-  "files_scanned": 250,
-  "total_lines": 21401,
+  "files_scanned": 270,
+  "total_lines": 23404,
   "max_lines_budget": 800,
   "over_budget": [
     {
@@ -15,12 +15,20 @@
       "lines": 1470
     },
     {
-      "file": "apps\\web\\src\\features\\dictionary\\pages\\DictionaryView.vue",
-      "lines": 315
+      "file": "apps\\api\\tests\\test_archive_execute.py",
+      "lines": 327
     },
     {
       "file": "apps\\web\\src\\features\\archive\\pages\\ArchiveReviewView.vue",
+      "lines": 322
+    },
+    {
+      "file": "apps\\web\\src\\features\\author\\pages\\AuthorListView.vue",
       "lines": 315
+    },
+    {
+      "file": "apps\\web\\src\\features\\resource\\pages\\ResourceListView.vue",
+      "lines": 306
     },
     {
       "file": "apps\\web\\src\\features\\download\\pages\\DownloadListView.vue",
@@ -39,39 +47,45 @@
       "lines": 293
     },
     {
-      "file": "apps\\web\\src\\features\\author\\pages\\AuthorListView.vue",
-      "lines": 292
+      "file": "apps\\api\\src\\se_manager\\features\\reconcile\\application\\queries.py",
+      "lines": 290
     },
     {
-      "file": "apps\\web\\src\\features\\reconcile\\pages\\ReconcileRunView.vue",
-      "lines": 291
+      "file": "apps\\api\\tests\\test_reconcile_api.py",
+      "lines": 282
     },
     {
       "file": "apps\\api\\src\\se_manager\\features\\archive\\application\\commands.py",
+      "lines": 281
+    },
+    {
+      "file": "apps\\api\\src\\se_manager\\features\\resource\\infrastructure\\repository.py",
       "lines": 275
     },
     {
-      "file": "apps\\web\\src\\features\\archive\\pages\\ArchiveScanView.vue",
-      "lines": 274
-    },
-    {
-      "file": "apps\\web\\src\\features\\field\\pages\\FieldListView.vue",
-      "lines": 268
+      "file": "apps\\web\\src\\features\\reconcile\\pages\\ReconcileRunView.vue",
+      "lines": 271
     },
     {
       "file": "apps\\web\\src\\features\\config\\pages\\ConfigListView.vue",
-      "lines": 267
-    },
-    {
-      "file": "apps\\web\\src\\features\\reconcile\\pages\\ReconcileResultView.vue",
-      "lines": 259
-    },
-    {
-      "file": "apps\\web\\src\\features\\download\\pages\\DownloadFormView.vue",
-      "lines": 256
+      "lines": 271
     }
   ],
   "duplicates": [
+    {
+      "key": "faacf62c7f5368fb",
+      "occurrences": 32,
+      "lines": 5,
+      "sample": ":key=\"option.id\"",
+      "locations": [
+        "apps\\web\\src\\features\\archive\\components\\ArchiveBatchDialog.vue:66-70",
+        "apps\\web\\src\\features\\archive\\components\\ArchiveBatchDialog.vue:71-76",
+        "apps\\web\\src\\features\\archive\\components\\ArchiveBatchDialog.vue:77-81",
+        "apps\\web\\src\\features\\archive\\components\\ArchiveBatchDialog.vue:82-87",
+        "apps\\web\\src\\features\\archive\\components\\ArchiveBatchDialog.vue:88-92",
+        "apps\\web\\src\\features\\archive\\components\\ArchiveBatchDialog.vue:93-98"
+      ]
+    },
     {
       "key": "5b30969eb4d9eeeb",
       "occurrences": 27,
@@ -80,24 +94,52 @@
       "locations": [
         "apps\\web\\src\\features\\archive\\pages\\ArchiveEntryView.vue:78-84",
         "apps\\web\\src\\features\\archive\\pages\\ArchiveEntryView.vue:85-89",
-        "apps\\web\\src\\features\\archive\\pages\\ArchiveReviewView.vue:169-175",
-        "apps\\web\\src\\features\\archive\\pages\\ArchiveReviewView.vue:176-180",
+        "apps\\web\\src\\features\\archive\\pages\\ArchiveReviewView.vue:195-201",
+        "apps\\web\\src\\features\\archive\\pages\\ArchiveReviewView.vue:202-206",
         "apps\\web\\src\\features\\archive\\pages\\ArchiveScanView.vue:104-109",
-        "apps\\web\\src\\features\\author\\pages\\AuthorListView.vue:203-208"
+        "apps\\web\\src\\features\\author\\pages\\AuthorListView.vue:210-215"
       ]
     },
     {
-      "key": "5da7ec177fe8548f",
+      "key": "d1f55f679fb0f9f4",
       "occurrences": 24,
       "lines": 5,
-      "sample": ".panel-h {",
+      "sample": "</el-button>",
       "locations": [
-        "apps\\web\\src\\features\\dictionary\\pages\\DictionaryView.vue:239-244",
-        "apps\\web\\src\\features\\dictionary\\pages\\DictionaryView.vue:245-249",
-        "apps\\web\\src\\features\\dictionary\\pages\\DictionaryView.vue:250-255",
-        "apps\\web\\src\\features\\dictionary\\pages\\DictionaryView.vue:256-261",
-        "apps\\web\\src\\features\\dictionary\\pages\\DictionaryView.vue:273-278",
-        "apps\\web\\src\\features\\dictionary\\pages\\DictionaryView.vue:279-283"
+        "apps\\web\\src\\features\\archive\\components\\ArchiveBatchDialog.vue:107-112",
+        "apps\\web\\src\\features\\archive\\components\\ArchiveBatchDialog.vue:114-121",
+        "apps\\web\\src\\features\\archive\\components\\ArchiveBatchDialog.vue:122-128",
+        "apps\\web\\src\\features\\archive\\components\\ArchiveBatchDialog.vue:132-139",
+        "apps\\web\\src\\features\\archive\\components\\ArchiveItemDialog.vue:191-197",
+        "apps\\web\\src\\features\\archive\\components\\ArchiveResultDialog.vue:41-46"
+      ]
+    },
+    {
+      "key": "8b8dc4162ca44ead",
+      "occurrences": 23,
+      "lines": 5,
+      "sample": "emit('update:visible', false)",
+      "locations": [
+        "apps\\web\\src\\features\\archive\\components\\ArchiveBatchDialog.vue:53-59",
+        "apps\\web\\src\\features\\archive\\components\\ArchiveItemDialog.vue:89-97",
+        "apps\\web\\src\\features\\archive\\components\\ArchiveResultDialog.vue:11-17",
+        "apps\\web\\src\\features\\author\\components\\AuthorBatchDialog.vue:57-61",
+        "apps\\web\\src\\features\\author\\components\\AuthorBatchDialog.vue:62-69",
+        "apps\\web\\src\\features\\author\\components\\AuthorDeleteDialog.vue:50-54"
+      ]
+    },
+    {
+      "key": "f1f2da0d72cd8b2b",
+      "occurrences": 20,
+      "lines": 5,
+      "sample": "request: Request,",
+      "locations": [
+        "apps\\api\\src\\se_manager\\features\\author\\api.py:54-58",
+        "apps\\api\\src\\se_manager\\features\\author\\application\\queries.py:13-18",
+        "apps\\api\\src\\se_manager\\features\\author\\infrastructure\\repository.py:19-24",
+        "apps\\api\\src\\se_manager\\features\\config\\api.py:47-51",
+        "apps\\api\\src\\se_manager\\features\\config\\application\\queries.py:17-22",
+        "apps\\api\\src\\se_manager\\features\\config\\infrastructure\\repository.py:17-22"
       ]
     },
     {
@@ -107,25 +149,25 @@
       "sample": "onMounted(load)",
       "locations": [
         "apps\\web\\src\\features\\archive\\pages\\ArchiveEntryView.vue:57-64",
-        "apps\\web\\src\\features\\archive\\pages\\ArchiveReviewView.vue:144-150",
+        "apps\\web\\src\\features\\archive\\pages\\ArchiveReviewView.vue:170-176",
         "apps\\web\\src\\features\\archive\\pages\\ArchiveScanView.vue:75-80",
-        "apps\\web\\src\\features\\author\\pages\\AuthorListView.vue:147-152",
-        "apps\\web\\src\\features\\author\\pages\\AuthorListView.vue:153-159",
-        "apps\\web\\src\\features\\config\\pages\\ConfigListView.vue:140-145"
+        "apps\\web\\src\\features\\author\\pages\\AuthorListView.vue:154-159",
+        "apps\\web\\src\\features\\author\\pages\\AuthorListView.vue:160-166",
+        "apps\\web\\src\\features\\config\\pages\\ConfigListView.vue:142-147"
       ]
     },
     {
-      "key": "2cf55e96754c88e3",
-      "occurrences": 17,
+      "key": "3558d6214a65013a",
+      "occurrences": 16,
       "lines": 5,
-      "sample": "children,",
+      "sample": "DATA_DIR = 402",
       "locations": [
-        "apps\\web\\src\\features\\archive\\components\\ArchiveItemDialog.vue:66-74",
-        "apps\\web\\src\\features\\archive\\components\\ArchiveResultDialog.vue:11-17",
-        "apps\\web\\src\\features\\author\\components\\AuthorDeleteDialog.vue:50-54",
-        "apps\\web\\src\\features\\author\\components\\AuthorDialog.vue:88-93",
-        "apps\\web\\src\\features\\author\\components\\AuthorDialog.vue:94-101",
-        "apps\\web\\src\\features\\config\\components\\ConfigDialog.vue:123-128"
+        "apps\\api\\tests\\conftest.py:15-21",
+        "apps\\api\\tests\\test_archive_execute.py:16-22",
+        "apps\\api\\tests\\test_author_api.py:17-23",
+        "apps\\api\\tests\\test_author_api.py:26-30",
+        "apps\\api\\tests\\test_config_api.py:17-23",
+        "apps\\api\\tests\\test_dictionary_api.py:14-20"
       ]
     },
     {
@@ -136,94 +178,38 @@
       "locations": [
         "apps\\web\\src\\features\\archive\\pages\\ArchiveEntryView.vue:175-180",
         "apps\\web\\src\\features\\archive\\pages\\ArchiveEntryView.vue:181-186",
-        "apps\\web\\src\\features\\archive\\pages\\ArchiveReviewView.vue:270-275",
+        "apps\\web\\src\\features\\archive\\pages\\ArchiveReviewView.vue:299-304",
         "apps\\web\\src\\features\\archive\\pages\\ArchiveScanView.vue:165-172",
-        "apps\\web\\src\\features\\config\\pages\\ConfigListView.vue:231-237",
-        "apps\\web\\src\\features\\download\\pages\\DownloadFormView.vue:233-239"
-      ]
-    },
-    {
-      "key": "3558d6214a65013a",
-      "occurrences": 15,
-      "lines": 5,
-      "sample": "DATA_DIR = 402",
-      "locations": [
-        "apps\\api\\tests\\conftest.py:15-21",
-        "apps\\api\\tests\\test_archive_execute.py:17-23",
-        "apps\\api\\tests\\test_author_api.py:17-23",
-        "apps\\api\\tests\\test_author_api.py:26-30",
-        "apps\\api\\tests\\test_config_api.py:17-23",
-        "apps\\api\\tests\\test_dictionary_api.py:14-20"
-      ]
-    },
-    {
-      "key": "f1f2da0d72cd8b2b",
-      "occurrences": 14,
-      "lines": 5,
-      "sample": "request: Request,",
-      "locations": [
-        "apps\\api\\src\\se_manager\\features\\author\\api.py:43-47",
-        "apps\\api\\src\\se_manager\\features\\author\\application\\queries.py:13-18",
-        "apps\\api\\src\\se_manager\\features\\author\\infrastructure\\repository.py:19-24",
-        "apps\\api\\src\\se_manager\\features\\config\\api.py:47-51",
-        "apps\\api\\src\\se_manager\\features\\config\\application\\queries.py:16-21",
-        "apps\\api\\src\\se_manager\\features\\config\\infrastructure\\repository.py:17-22"
+        "apps\\web\\src\\features\\config\\pages\\ConfigListView.vue:237-244",
+        "apps\\web\\src\\features\\dictionary\\pages\\DictionaryView.vue:220-227"
       ]
     },
     {
       "key": "7d90120f753909d3",
-      "occurrences": 13,
+      "occurrences": 11,
       "lines": 5,
       "sample": "preview.value = await getAuthorDeletePreview(props.author.id)",
       "locations": [
         "apps\\web\\src\\features\\author\\components\\AuthorDeleteDialog.vue:34-38",
         "apps\\web\\src\\features\\author\\components\\AuthorDeleteDialog.vue:51-55",
-        "apps\\web\\src\\features\\author\\pages\\AuthorListView.vue:73-80",
-        "apps\\web\\src\\features\\config\\pages\\ConfigListView.vue:59-66",
-        "apps\\web\\src\\features\\config\\pages\\ConfigListView.vue:67-73",
-        "apps\\web\\src\\features\\dictionary\\pages\\DictionaryView.vue:50-55"
+        "apps\\web\\src\\features\\author\\pages\\AuthorListView.vue:75-82",
+        "apps\\web\\src\\features\\config\\pages\\ConfigListView.vue:61-68",
+        "apps\\web\\src\\features\\dictionary\\pages\\DictionaryView.vue:50-55",
+        "apps\\web\\src\\features\\download\\pages\\DownloadListView.vue:83-90"
       ]
     },
     {
-      "key": "6cfca903af303bf8",
-      "occurrences": 12,
-      "lines": 5,
-      "sample": "<el-option",
-      "locations": [
-        "apps\\web\\src\\features\\archive\\components\\ArchiveItemDialog.vue:85-89",
-        "apps\\web\\src\\features\\archive\\components\\ArchiveItemDialog.vue:95-99",
-        "apps\\web\\src\\features\\archive\\components\\ArchiveItemDialog.vue:100-105",
-        "apps\\web\\src\\features\\archive\\pages\\ArchiveReviewView.vue:193-197",
-        "apps\\web\\src\\features\\archive\\pages\\ArchiveReviewView.vue:201-205",
-        "apps\\web\\src\\features\\download\\pages\\DownloadFormView.vue:170-174"
-      ]
-    },
-    {
-      "key": "1f33cb52cee324dd",
+      "key": "aa15e70643750ca3",
       "occurrences": 11,
       "lines": 5,
-      "sample": "<el-button type=\"primary\" @click=\"emit('done')\">查看资源列表</el-button>",
+      "sample": "return queries.list_records(",
       "locations": [
-        "apps\\web\\src\\features\\archive\\components\\ArchiveItemDialog.vue:149-155",
-        "apps\\web\\src\\features\\archive\\components\\ArchiveResultDialog.vue:36-41",
-        "apps\\web\\src\\features\\author\\components\\AuthorDeleteDialog.vue:79-84",
-        "apps\\web\\src\\features\\author\\components\\AuthorDialog.vue:145-151",
-        "apps\\web\\src\\features\\config\\components\\ConfigDialog.vue:197-203",
-        "apps\\web\\src\\features\\config\\components\\ConfigDialog.vue:204-210"
-      ]
-    },
-    {
-      "key": "f82230b67e6b1093",
-      "occurrences": 10,
-      "lines": 5,
-      "sample": "selected.value = []",
-      "locations": [
-        "apps\\web\\src\\features\\archive\\pages\\ArchiveEntryView.vue:30-34",
-        "apps\\web\\src\\features\\archive\\pages\\ArchiveScanView.vue:30-35",
-        "apps\\web\\src\\features\\author\\pages\\AuthorListView.vue:57-61",
-        "apps\\web\\src\\features\\author\\pages\\AuthorListView.vue:69-74",
-        "apps\\web\\src\\features\\config\\pages\\ConfigListView.vue:48-52",
-        "apps\\web\\src\\features\\download\\pages\\DownloadFormView.vue:45-51"
+        "apps\\api\\src\\se_manager\\features\\download\\api.py:64-69",
+        "apps\\api\\src\\se_manager\\features\\download\\infrastructure\\repository.py:44-48",
+        "apps\\api\\src\\se_manager\\features\\download\\infrastructure\\repository.py:73-77",
+        "apps\\api\\src\\se_manager\\features\\impexp\\application\\exporting.py:139-144",
+        "apps\\api\\src\\se_manager\\features\\log\\api.py:26-30",
+        "apps\\api\\src\\se_manager\\features\\log\\api.py:32-36"
       ]
     },
     {
@@ -236,36 +222,36 @@
         "apps\\web\\src\\features\\author\\components\\AuthorDialog.vue:143-147",
         "apps\\web\\src\\features\\config\\components\\ConfigDialog.vue:189-194",
         "apps\\web\\src\\features\\config\\components\\ConfigDialog.vue:195-199",
-        "apps\\web\\src\\features\\download\\pages\\DownloadFormView.vue:219-225",
-        "apps\\web\\src\\features\\download\\pages\\DownloadFormView.vue:227-231"
+        "apps\\web\\src\\features\\download\\pages\\DownloadFormView.vue:199-205",
+        "apps\\web\\src\\features\\download\\pages\\DownloadFormView.vue:207-211"
       ]
     },
     {
-      "key": "61ad7c1bca6c3af9",
+      "key": "f82230b67e6b1093",
       "occurrences": 9,
       "lines": 5,
-      "sample": "return Path(str(directory[\"path\"]))",
+      "sample": "selected.value = []",
       "locations": [
-        "apps\\api\\src\\se_manager\\core\\values.py:13-19",
-        "apps\\api\\src\\se_manager\\features\\archive\\application\\commands.py:266-273",
-        "apps\\api\\src\\se_manager\\features\\archive\\domain\\models.py:150-156",
-        "apps\\api\\src\\se_manager\\features\\archive\\domain\\models.py:157-164",
-        "apps\\api\\src\\se_manager\\features\\download\\domain\\models.py:43-47",
-        "apps\\api\\src\\se_manager\\features\\download\\domain\\models.py:51-57"
+        "apps\\web\\src\\features\\archive\\pages\\ArchiveEntryView.vue:30-34",
+        "apps\\web\\src\\features\\archive\\pages\\ArchiveScanView.vue:30-35",
+        "apps\\web\\src\\features\\author\\pages\\AuthorListView.vue:59-63",
+        "apps\\web\\src\\features\\author\\pages\\AuthorListView.vue:71-76",
+        "apps\\web\\src\\features\\backup\\components\\BackupDialog.vue:26-30",
+        "apps\\web\\src\\features\\config\\pages\\ConfigListView.vue:50-54"
       ]
     },
     {
       "key": "3f68417e40c8e480",
-      "occurrences": 7,
+      "occurrences": 8,
       "lines": 5,
       "sample": "const downloadCount = computed(() => selected.value.length || downloads.value.le",
       "locations": [
         "apps\\web\\src\\features\\archive\\pages\\ArchiveEntryView.vue:18-25",
-        "apps\\web\\src\\features\\author\\pages\\AuthorListView.vue:37-45",
-        "apps\\web\\src\\features\\author\\pages\\AuthorListView.vue:47-52",
-        "apps\\web\\src\\features\\config\\pages\\ConfigListView.vue:29-37",
-        "apps\\web\\src\\features\\config\\pages\\ConfigListView.vue:39-44",
-        "apps\\web\\src\\features\\download\\pages\\DownloadListView.vue:45-53"
+        "apps\\web\\src\\features\\author\\pages\\AuthorListView.vue:39-47",
+        "apps\\web\\src\\features\\author\\pages\\AuthorListView.vue:49-54",
+        "apps\\web\\src\\features\\backup\\components\\BackupDialog.vue:15-22",
+        "apps\\web\\src\\features\\config\\pages\\ConfigListView.vue:31-39",
+        "apps\\web\\src\\features\\config\\pages\\ConfigListView.vue:41-46"
       ]
     },
     {
@@ -276,10 +262,24 @@
       "locations": [
         "apps\\web\\src\\features\\archive\\pages\\ArchiveEntryView.vue:156-161",
         "apps\\web\\src\\features\\archive\\pages\\ArchiveEntryView.vue:162-166",
-        "apps\\web\\src\\features\\archive\\pages\\ArchiveReviewView.vue:235-239",
+        "apps\\web\\src\\features\\archive\\pages\\ArchiveReviewView.vue:254-258",
         "apps\\web\\src\\features\\download\\pages\\DownloadListView.vue:243-248",
         "apps\\web\\src\\features\\download\\pages\\DownloadListView.vue:249-253",
-        "apps\\web\\src\\features\\resource\\pages\\ResourceListView.vue:174-178"
+        "apps\\web\\src\\features\\resource\\pages\\ResourceListView.vue:239-243"
+      ]
+    },
+    {
+      "key": "e42ed6de1a793f60",
+      "occurrences": 7,
+      "lines": 5,
+      "sample": "title: str | None = None",
+      "locations": [
+        "apps\\api\\src\\se_manager\\features\\archive\\api.py:44-48",
+        "apps\\api\\src\\se_manager\\features\\archive\\api.py:52-57",
+        "apps\\api\\src\\se_manager\\features\\archive\\api.py:58-62",
+        "apps\\api\\src\\se_manager\\features\\archive\\domain\\models.py:107-111",
+        "apps\\api\\src\\se_manager\\features\\archive\\domain\\models.py:131-135",
+        "apps\\api\\src\\se_manager\\features\\archive\\domain\\models.py:136-140"
       ]
     }
   ],

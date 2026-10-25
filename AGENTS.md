@@ -75,10 +75,9 @@ pytest（`filterwarnings=error`）、前端 typecheck、ESLint、Prettier、Vite
 
 ## 迁移
 
-- 文件放 `apps/api/migrations/`，命名 `000N_描述.sql`，按文件名顺序执行；
-- 已合并的迁移**只能追加、不能修改**；SQL 必须幂等（`IF NOT EXISTS` / `INSERT OR IGNORE`）；
-- 改表结构要新增迁移文件，并同步更新 `docs/需求文档.md` 里的表说明；
-- 迁移在应用启动与测试中全量重放，必须能在空库上一次跑通。
+- 基础迁移只有 `apps/api/migrations/0001_schema.sql`（建表+索引）与 `0002_seed.sql`（种子），已发布，**只能追加、不能修改**；空库按文件名顺序跑一次并记入 `schema_migration`；
+- 之后所有结构/种子改动一律写进 `apps/api/migrations/incremental.sql`（**唯一一份增量脚本**，每次启动都完整重跑、不记版本）：每条语句必须幂等，同一件事只保留一条最终形态的语句，不写历史版本；已发布的基础迁移不要动；
+- 改表结构要同步更新 `docs/需求文档.md` 里的表说明；迁移在应用启动与测试中重放，必须在空库与已有库上都跑通。
 
 ## 禁止
 

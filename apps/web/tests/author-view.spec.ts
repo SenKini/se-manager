@@ -8,7 +8,7 @@ import * as dictionaryApi from '@/features/dictionary/api'
 import AuthorDialog from '@/features/author/components/AuthorDialog.vue'
 import AuthorListView from '@/features/author/pages/AuthorListView.vue'
 import type { Author } from '@/features/author/types'
-import type { DictNode } from '@/features/dictionary/types'
+import { resourceTypeNode as node } from './support/fixtures'
 
 vi.mock('@/features/author/api', () => ({
   listAuthors: vi.fn(),
@@ -27,20 +27,6 @@ vi.mock('@/features/dictionary/api', () => ({
 
 const authorApiMock = vi.mocked(authorApi)
 const dictionaryMock = vi.mocked(dictionaryApi)
-
-function node(overrides: Partial<DictNode> = {}): DictNode {
-  return {
-    id: 201,
-    parent_id: 2,
-    key: 'COMIC',
-    value: 'comic',
-    label: '漫画',
-    depth: 2,
-    builtin: true,
-    children: [],
-    ...overrides,
-  }
-}
 
 function author(overrides: Partial<Author> = {}): Author {
   return {

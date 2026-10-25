@@ -8,6 +8,7 @@ import * as dictionaryApi from '@/features/dictionary/api'
 import ConfigListView from '@/features/config/pages/ConfigListView.vue'
 import type { DirConfig } from '@/features/config/types'
 import type { DictNode } from '@/features/dictionary/types'
+import { dictNode } from './support/fixtures'
 
 vi.mock('@/features/config/api', () => ({
   listConfigs: vi.fn(),
@@ -27,17 +28,14 @@ const configMock = vi.mocked(configApi)
 const dictionaryMock = vi.mocked(dictionaryApi)
 
 function typeNode(overrides: Partial<DictNode> = {}): DictNode {
-  return {
+  return dictNode({
     id: 401,
     parent_id: 4,
-    key: null,
     value: 'archive',
     label: '归档',
     depth: 2,
-    builtin: true,
-    children: [],
     ...overrides,
-  }
+  })
 }
 
 function config(overrides: Partial<DirConfig> = {}): DirConfig {

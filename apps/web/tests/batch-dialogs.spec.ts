@@ -9,6 +9,7 @@ import ResourceBatchDialog from '@/features/resource/components/ResourceBatchDia
 import * as authorApi from '@/features/author/api'
 import * as resourceApi from '@/features/resource/api'
 import type { DictNode } from '@/features/dictionary/types'
+import { RESOURCE_TYPES } from './support/fixtures'
 
 vi.mock('@/features/resource/api', () => ({ batchUpdateResources: vi.fn() }))
 vi.mock('@/features/author/api', () => ({ batchUpdateAuthors: vi.fn() }))
@@ -16,28 +17,7 @@ vi.mock('@/features/author/api', () => ({ batchUpdateAuthors: vi.fn() }))
 const resourceMock = vi.mocked(resourceApi)
 const authorMock = vi.mocked(authorApi)
 
-const types: DictNode[] = [
-  {
-    id: 201,
-    parent_id: 2,
-    key: 'COMIC',
-    value: 'comic',
-    label: '漫画',
-    depth: 2,
-    builtin: true,
-    children: [],
-  },
-  {
-    id: 203,
-    parent_id: 2,
-    key: 'ANIME',
-    value: 'anime',
-    label: '动画',
-    depth: 2,
-    builtin: true,
-    children: [],
-  },
-]
+const types: DictNode[] = RESOURCE_TYPES
 const statuses: DictNode[] = [
   {
     id: 601,

@@ -25,7 +25,7 @@ apps/
       api/                 路由聚合与跨 feature 的端点（如 /health）
       core/                配置、路径、数据库、迁移、错误、日志
       features/            按业务特性分片，每个 feature 自带 domain/application/infrastructure/api
-    migrations/            版本化 SQL（0001_schema.sql …），应用启动时自动执行
+    migrations/            SQL：0001_schema.sql + 0002_seed.sql 基础迁移，incremental.sql 每次启动重跑
     tests/                 pytest
     templates/feature/     新 feature 的后端模板
   web/                     前端（Vite 工程）

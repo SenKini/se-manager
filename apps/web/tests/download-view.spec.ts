@@ -8,7 +8,7 @@ import * as downloadApi from '@/features/download/api'
 import PromoteRejectDialog from '@/features/download/components/PromoteRejectDialog.vue'
 import DownloadListView from '@/features/download/pages/DownloadListView.vue'
 import type { DownloadRecord } from '@/features/download/types'
-import type { DictNode } from '@/features/dictionary/types'
+import { resourceTypeNode as node } from './support/fixtures'
 
 vi.mock('@/features/download/api', () => ({
   listDownloads: vi.fn(),
@@ -26,20 +26,6 @@ vi.mock('@/features/dictionary/api', () => ({
 
 const downloadMock = vi.mocked(downloadApi)
 const dictionaryMock = vi.mocked(dictionaryApi)
-
-function node(overrides: Partial<DictNode> = {}): DictNode {
-  return {
-    id: 201,
-    parent_id: 2,
-    key: 'COMIC',
-    value: 'comic',
-    label: '漫画',
-    depth: 2,
-    builtin: true,
-    children: [],
-    ...overrides,
-  }
-}
 
 function record(overrides: Partial<DownloadRecord> = {}): DownloadRecord {
   return {

@@ -146,6 +146,7 @@ CREATE TABLE IF NOT EXISTS download_record (
     extraction_code    TEXT,                  -- 提取码
     download_status_id INTEGER,               -- 下载状态id
     remark             TEXT,                  -- 备注
+    path               TEXT,                  -- 已下载路径（归档依据，绝对路径）
     FOREIGN KEY (type_id) REFERENCES resource_type (id)
 );
 
