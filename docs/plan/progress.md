@@ -46,13 +46,27 @@
 - 筛选栏日期范围控件不再拉伸整行：`.filters .el-date-editor { flex: none; }`（Element Plus 默认 flex-grow: 1）；
 - `scripts/dev.mjs` 启动前探测 8765，被占用直接报错并提示杀进程，避免复用不挂新路由的旧 uvicorn；
 - 用户报的「对账 405」「模板下载成 .htm」是旧进程造成的假故障，重启后 POST /api/reconcile/jobs 返回 400「主目录不存在: D:\\涩涩-数据」（其目录配置指向不存在的盘），模板下载返回 200 xlsx。
+## 维护轮（2026-10-25，M7 之后）
+
+按审计报告顺序（P3 → P2 → P1 → 基线）执行，每步单独提交：
+
+- P3 死代码：删除 7 个只出现一次的类型/助手（ArchiveSourceMissingError、require_usable、
+  DownloadRecord、urls_by_ids、ScanCancelledError、get_settings、author_from_row）与前端
+  FieldTypeConflict（commit 96f886b）。
+- P2 重复实现：抽出 core/web.py（get_database，替换 10 份 _database）、core/values.py
+  （optional_text(strip=) / optional_int，替换 19 份）、core/logfmt.py（display，替换 6 份）
+  （commit 1677f96）。
+- P1 分页样板：新增 apps/web/src/components/PagerFooter.vue，6 个列表页改用 v-model:page
+  + :page-size + :total（日志页与对账页传 label 覆盖文案），不再各自复制 12 行分页栏（commit 33bb9fb）。
+- P1 表单拆分：封面路径抽成 features/resource/components/ResourceCoverField.vue
+  （v-model + clear-error / error 事件），ResourceFormView.vue 回落进 300 行内（commit 17432f1）。
+- 基线刷新：.structure-baseline.json 重新生成后 --compare 退出码 0（无新增超预算文件）。
+
 ## 结构债
 
-- structure_scan.py --compare .structure-baseline.json：无新增 >800 行文件（仍只有 docs/design/build.mjs）；
-  基线仍是骨架期快照，M2 起新增的列表页/测试样板会被报「新增重复块」，未刷新基线以免掩盖债务。
-- usePagedList / PagerFooter 仍未抽：各列表页继续复制分页样板。
-- 页面体积：DownloadListView 已通过抽出 ExportButton 与共享样式压回 300 行内；
-  ResourceFormView.vue 仍接近上限，新增字段前先拆块。
+- structure_scan.py 默认 5 行窗口会把 .vue 模板的相邻窗口都算成重复块，--window 8 --min-occurrences 3
+  才能看清真实重复簇；基线已刷新，后续看斜率而不是绝对条数。
+- 各列表页仍各自维护 page / total / load() 三个状态（分页栏已收敛，取数逻辑未抽 composable）。
 - impexp 的 exporting/preflight 各自做了字段到中文表头的映射，新增字段时两处要同步。
 
 ## 阻塞与风险
@@ -66,6 +80,7 @@
 
 ## 下一步
 
-1. 计划内 7 个里程碑全部完成；下一轮可做收尾：刷新 .structure-baseline.json 并抽 usePagedList/PagerFooter；
+1. 计划内 7 个里程碑全部完成，维护轮（死代码、重复实现、分页组件、表单拆分、基线刷新）也已收口；
 2. 处理 open-questions.md 中 Q-2（二级改名）与 A-4/Q-4 的确认，再决定是否补 R-021；
-3. 发版时跑 pnpm run package（Nuitka onefile，路径需纯 ASCII），日常以开发态验收。
+3. 若取数样板继续增长，再抽 composables/usePagedList（当前 page/total/load 三处状态仍各页维护）；
+4. 发版时跑 pnpm run package（Nuitka onefile，路径需纯 ASCII），日常以开发态验收。

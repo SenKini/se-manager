@@ -64,7 +64,8 @@ pytest（`filterwarnings=error`）、前端 typecheck、ESLint、Prettier、Vite
 - 下载记录状态只能单向 101 待下载 → 102 待归档（103 已归档由归档流程写）；转 102 必须绝对路径且磁盘存在；批量推进（`POST /api/downloads/promote`）是整批语义——任一条不合规就整批不改并逐条返回 `rejected`；删记录不删磁盘文件；
 - 导入导出统一走 `features/impexp`：导出 xlsx（`GET /api/impexp/export?kind=resource|download|author`，按当前筛选）、模板（`GET /api/impexp/template?kind=`）、预检与导入（`POST /api/impexp/preflight` / `POST /api/impexp/import`，base64 xlsx、整批单事务、预检有错不写）；覆盖模式会先把数据库 VACUUM INTO 到 404 备份目录；扩展列的表头是「扩展:字段名」，列识别按表头名而非列序；
 - 对账只读：`POST /api/reconcile/jobs` 起后台任务（结果只在内存、只保留最近 20 个），轮询 summary、`/cancel` 中断，差异固定五类并支持 `kind=all` 合成；比对路径里禁止写库，xlsx 导出集中在 `features/reconcile/infrastructure/xlsx.py`；
-- 数据库连接必须经由 `core/db.py` 的 `Database`（已开启 `PRAGMA foreign_keys=ON` 与 WAL），不要自己 `sqlite3.connect`；
+- 数据库连接必须经由 `core/db.py` 的 `Database`（已开启 `PRAGMA foreign_keys=ON` 与 WAL），不要自己 `sqlite3.connect`；feature 的 `api.py` 用 `core/web.py` 的 `get_database(request)` 取库，不要再写本地 `_database`；
+- 字段值归一化用 `core/values.py` 的 `optional_text`（`strip=True` 表示先去掉首尾空白）/ `optional_int`，日志里的新旧值用 `core/logfmt.py` 的 `display`；前端分页栏用 `apps/web/src/components/PagerFooter.vue`；
 - 时间一律存 `YYYY-MM-DD HH:MM:SS` 文本（本地时区），排序即时间序。
 
 ## 迁移
