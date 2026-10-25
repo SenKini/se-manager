@@ -13,6 +13,7 @@ from se_manager.features.dictionary.api import router as dictionary_router
 from se_manager.features.download.api import router as download_router
 from se_manager.features.field.api import router as field_router
 from se_manager.features.log.api import router as log_router
+from se_manager.features.reconcile.api import router as reconcile_router
 from se_manager.features.resource.api import router as resource_router
 
 api_router = APIRouter()
@@ -25,4 +26,5 @@ api_router.include_router(dictionary_router)
 api_router.include_router(download_router)
 api_router.include_router(field_router)
 api_router.include_router(log_router)
+api_router.include_router(reconcile_router)
 api_router.include_router(files_router)

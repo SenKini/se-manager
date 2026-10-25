@@ -1,0 +1,197 @@
+"""对账接口：五类差异、只读性、取消与导出（R-035 – R-038）。"""
+
+from __future__ import annotations
+
+import time
+from collections.abc import Iterator
+from io import BytesIO
+from pathlib import Path
+
+import pytest
+from fastapi.testclient import TestClient
+from openpyxl import load_workbook
+
+from se_manager import create_app
+from se_manager.core.config import Settings
+from se_manager.core.db import Database
+
+RESOURCE_DIR = 402
+COMIC = 201
+
+
+@pytest.fixture
+def client(settings: Settings) -> Iterator[TestClient]:
+    with TestClient(create_app(settings)) as test_client:
+        yield test_client
+
+
+def _main_dir(client: TestClient, tmp_path: Path) -> Path:
+    media = tmp_path / "media"
+    media.mkdir()
+    response = client.post(
+        "/api/configs", json={"path": str(media), "type_id": RESOURCE_DIR, "is_main": True}
+    )
+    assert response.status_code == 201, response.text
+    return media
+
+
+def _resource(client: TestClient, title: str, path: Path | None = None) -> dict[str, object]:
+    body: dict[str, object] = {"title": title, "type_id": COMIC}
+    if path is not None:
+        body["file_path"] = str(path)
+    response = client.post("/api/resources", json=body)
+    assert response.status_code == 201, response.text
+    result: dict[str, object] = response.json()
+    return result
+
+
+def _wait(client: TestClient, job_id: str, timeout: float = 10.0) -> dict[str, object]:
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        body = client.get(f"/api/reconcile/jobs/{job_id}").json()
+        if body["status"] != "running":
+            return body
+        time.sleep(0.03)
+    raise AssertionError("对账任务没有在超时前结束")
+
+
+def _snapshot(database: Database) -> dict[str, list[tuple[object, ...]]]:
+    with database.session() as conn:
+        return {
+            table: [tuple(row) for row in conn.execute(f"SELECT * FROM {table} ORDER BY id")]
+            for table in ("resource", "resource_extra", "config")
+        } | {
+            "resource_code_sequence": [
+                tuple(row)
+                for row in conn.execute("SELECT * FROM resource_code_sequence ORDER BY prefix")
+            ]
+        }
+
+
+def _seed_all_kinds(client: TestClient, database: Database, media: Path) -> None:
+    _resource(client, "存在的资源", media / "COMIC_000001")
+    (media / "COMIC_000001").mkdir()
+    _resource(client, "缺失的资源", media / "missing-dir")
+    (media / "stray-file.txt").write_text("x", encoding="utf-8")
+
+    with database.session() as conn:
+        conn.execute("PRAGMA foreign_keys = OFF")
+        conn.execute(
+            """
+            INSERT INTO resource (code, title, type_id, level, file_path)
+            VALUES ('COMIC_000001', '重复编号资源', 201, 0, NULL)
+            """
+        )
+        conn.execute(
+            """
+            INSERT INTO resource_extra (resource_id, field_id, value)
+            VALUES (999999, 701, '孤儿值')
+            """
+        )
+        conn.execute("UPDATE resource_code_sequence SET last_serial = 0 WHERE prefix = 'COMIC'")
+        conn.commit()
+
+
+def test_reconcile_reports_all_five_kinds_and_is_read_only(
+    client: TestClient, database: Database, tmp_path: Path
+) -> None:
+    media = _main_dir(client, tmp_path)
+    _seed_all_kinds(client, database, media)
+    before = _snapshot(database)
+
+    response = client.post(
+        "/api/reconcile/jobs", json={"dir_type_id": RESOURCE_DIR, "type_ids": [COMIC]}
+    )
+    assert response.status_code == 202, response.text
+    job_id = str(response.json()["job_id"])
+    summary = _wait(client, job_id)
+
+    counts = summary["counts"]
+    assert set(counts) == {
+        "file_missing",
+        "unregistered_file",
+        "duplicate_code",
+        "sequence_anomaly",
+        "orphan_extra",
+    }
+    for kind, count in counts.items():
+        assert count >= 1, kind
+    assert summary["status"] == "done"
+    assert summary["scope"]["dir_type_label"] == "资源"
+
+    missing = client.get(
+        f"/api/reconcile/jobs/{job_id}/differences", params={"kind": "file_missing"}
+    ).json()
+    assert any(item["reason"] == "目录不存在" for item in missing["items"])
+    unregistered = client.get(
+        f"/api/reconcile/jobs/{job_id}/differences", params={"kind": "unregistered_file"}
+    ).json()
+    assert any("stray-file.txt" in str(item["path"]) for item in unregistered["items"])
+
+    combined = client.get(
+        f"/api/reconcile/jobs/{job_id}/differences", params={"kind": "all"}
+    ).json()
+    assert combined["kind_label"] == "全部差异"
+    assert combined["total"] == sum(counts.values())
+
+    assert _snapshot(database) == before
+
+
+def test_reconcile_defaults_to_all_types(
+    client: TestClient, database: Database, tmp_path: Path
+) -> None:
+    media = _main_dir(client, tmp_path)
+    _resource(client, "类型过滤", media / "ANIME_000001")
+
+    response = client.post("/api/reconcile/jobs", json={"dir_type_id": RESOURCE_DIR})
+    assert response.status_code == 202, response.text
+    summary = _wait(client, str(response.json()["job_id"]))
+
+    assert summary["scope"]["all_types"] is True
+    assert summary["status"] == "done"
+
+
+def test_reconcile_rejects_unknown_scope_and_job(client: TestClient, tmp_path: Path) -> None:
+    _main_dir(client, tmp_path)
+
+    bad_scope = client.post("/api/reconcile/jobs", json={"dir_type_id": 403})
+    assert bad_scope.status_code == 400
+    assert bad_scope.json()["code"] == "reconcile_invalid"
+
+    missing = client.get("/api/reconcile/jobs/not-a-job")
+    assert missing.status_code == 404
+    assert missing.json()["code"] == "reconcile_job_not_found"
+
+
+def test_reconcile_requires_main_dir(client: TestClient) -> None:
+    response = client.post("/api/reconcile/jobs", json={"dir_type_id": RESOURCE_DIR})
+
+    assert response.status_code == 400
+    assert response.json()["code"] == "config_main_missing"
+
+
+def test_reconcile_exports_current_kind(
+    client: TestClient, database: Database, tmp_path: Path
+) -> None:
+    media = _main_dir(client, tmp_path)
+    _seed_all_kinds(client, database, media)
+    response = client.post(
+        "/api/reconcile/jobs", json={"dir_type_id": RESOURCE_DIR, "type_ids": [COMIC]}
+    )
+    job_id = str(response.json()["job_id"])
+    _wait(client, job_id)
+
+    export = client.get(f"/api/reconcile/jobs/{job_id}/export", params={"kind": "file_missing"})
+    assert export.status_code == 200, export.text
+    assert "spreadsheetml" in export.headers["content-type"]
+    workbook = load_workbook(BytesIO(export.content))
+    sheet = workbook.active
+    assert [cell.value for cell in sheet[1]] == ["编号", "标题", "期望路径", "差异"]
+    assert sheet.max_row >= 2
+
+    export_all = client.get(f"/api/reconcile/jobs/{job_id}/export", params={"kind": "all"})
+    assert export_all.status_code == 200
+    assert load_workbook(BytesIO(export_all.content)).active.title == "全部差异"
+
+    bad_kind = client.get(f"/api/reconcile/jobs/{job_id}/export", params={"kind": "nope"})
+    assert bad_kind.status_code == 400

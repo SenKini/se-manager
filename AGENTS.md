@@ -61,6 +61,7 @@ pytest（`filterwarnings=error`）、前端 typecheck、ESLint、Prettier、Vite
 - 目录配置类型固定 401–404，同类型只能有一个主目录（部分唯一索引兜底）；归档/对账取主目录一律用 `get_main_dir`，不要自己查 `config` 表；主目录删除会被跳过，需先切主；
 - 二级资源只挂在父资源目录内（`parent_id`，`level=1`），不占资源列表行；父级删除用 `POST /api/resources/delete`，级联删除二级与扩展值、只删库不动磁盘（二级改名同步磁盘文件的入口尚未定义，见 open-questions Q-2）；
 - 下载记录状态只能单向 101 待下载 → 102 待归档（103 已归档由归档流程写）；转 102 必须绝对路径且磁盘存在；批量推进（`POST /api/downloads/promote`）是整批语义——任一条不合规就整批不改并逐条返回 `rejected`；删记录不删磁盘文件；
+- 对账只读：`POST /api/reconcile/jobs` 起后台任务（结果只在内存、只保留最近 20 个），轮询 summary、`/cancel` 中断，差异固定五类并支持 `kind=all` 合成；比对路径里禁止写库，xlsx 导出集中在 `features/reconcile/infrastructure/xlsx.py`；
 - 数据库连接必须经由 `core/db.py` 的 `Database`（已开启 `PRAGMA foreign_keys=ON` 与 WAL），不要自己 `sqlite3.connect`；
 - 时间一律存 `YYYY-MM-DD HH:MM:SS` 文本（本地时区），排序即时间序。
 

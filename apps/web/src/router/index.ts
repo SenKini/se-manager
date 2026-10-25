@@ -61,6 +61,16 @@ export const routes: RouteRecordRaw[] = [
     component: () => import('@/features/archive/pages/ArchiveReviewView.vue'),
   },
   {
+    path: '/reconcile',
+    name: 'reconcile',
+    component: () => import('@/features/reconcile/pages/ReconcileRunView.vue'),
+  },
+  {
+    path: '/reconcile/result',
+    name: 'reconcile-result',
+    component: () => import('@/features/reconcile/pages/ReconcileResultView.vue'),
+  },
+  {
     path: '/dictionaries',
     name: 'dictionaries',
     component: () => import('@/features/dictionary/pages/DictionaryView.vue'),

@@ -13,7 +13,7 @@ const navItems: NavItem[] = [
   { label: '下载记录', to: '/downloads' },
   { label: '作者', to: '/authors' },
   { label: '目录配置', to: '/configs' },
-  { label: '对账' },
+  { label: '对账', to: '/reconcile' },
   { label: '字典', to: '/dictionaries' },
   { label: '字段', to: '/fields' },
   { label: '日志', to: '/logs' },
