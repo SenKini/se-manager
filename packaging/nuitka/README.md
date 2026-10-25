@@ -22,6 +22,12 @@ python packaging/nuitka/build.py --skip-web     # 复用已有 apps/web/dist
 实测：首次全量约 20 分钟（Python 层 + C 编译），缓存命中后 5–8 分钟。缓存目录
 `build/nuitka-cache/`（脚本设置 `NUITKA_CACHE_DIR`），删除 `build/` 即重置。
 
+## 图标
+
+exe 与任务栏图标取自 `packaging/icons/se-manager.ico`（纸卡 + 「库」+ 黄铜细框），
+由 `packaging/icons/make_icons.py` 生成（需 Pillow，不入门禁；Web 端 favicon 也在同一脚本里产出）。
+浏览器侧用 `apps/web/public/icon.svg` 矢量母版，改图标时两处保持同一套配色与比例。
+
 ## 产物
 
 ```text
@@ -32,6 +38,9 @@ build/nuitka/
 
 构建前会自动删除旧版 `se-manager.dist/` 与上次中断留下的中间目录。若上一次运行的程序还没退出，
 exe 会被占用，脚本会提示先关闭窗口（或 `taskkill /IM se-manager.exe /T /F`）。
+
+脚本会把子进程的 `TMP`/`TEMP` 指到仓库内 `build/tmp/nuitka`：链接器默认往系统 `%TEMP%` 写
+`lnk{...}.tmp`，在受限环境里会失败成 `LNK1104` / `scons: *** [_nuitka_temp.dll] Error 1104`。
 
 ## 运行行为
 

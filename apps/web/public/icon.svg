@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024" role="img" aria-label="SE Manager">
+  <defs>
+    <linearGradient id="paper" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#fcf7ec" />
+      <stop offset="1" stop-color="#f0e5cd" />
+    </linearGradient>
+    <style>
+      .glyph {
+        font-family: 'Noto Serif SC', 'Source Han Serif SC', 'Songti SC', serif;
+        font-size: 470px;
+        font-weight: 650;
+        fill: #221f19;
+      }
+    </style>
+  </defs>
+  <rect width="1024" height="1024" rx="230" fill="url(#paper)" />
+  <rect x="60" y="60" width="904" height="904" rx="172" fill="none" stroke="#9a6b22" stroke-opacity="0.42" stroke-width="7" />
+  <text class="glyph" x="512" y="498" text-anchor="middle" dominant-baseline="central">库</text>
+  <rect x="422" y="800" width="180" height="28" rx="14" fill="#9a6b22" />
+</svg>

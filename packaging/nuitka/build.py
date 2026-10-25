@@ -19,8 +19,10 @@ OUTPUT_DIR = REPO_ROOT / "build" / "nuitka"
 WEB_DIST = REPO_ROOT / "apps" / "web" / "dist"
 MIGRATIONS = REPO_ROOT / "apps" / "api" / "migrations"
 LAUNCHER = Path(__file__).with_name("launcher.py")
+ICON = REPO_ROOT / "packaging" / "icons" / "se-manager.ico"
 EXE_NAME = "se-manager.exe" if sys.platform == "win32" else "se-manager"
 LEGACY_DIST_DIR = OUTPUT_DIR / "se-manager.dist"
+BUILD_TMP = REPO_ROOT / "build" / "tmp" / "nuitka"
 
 # pywebview 由 Nuitka 内置插件（始终启用）负责，包含 WebView2 加载器等数据文件；
 # pythonnet 与 clr_loader 是动态加载的 .NET 桥，需显式纳入。
@@ -33,6 +35,12 @@ def run(command: list[str]) -> None:
     # 默认把 Nuitka 缓存放在仓库 build/ 下：用户目录在受限环境里可能不可写，
     # 也避免把编译缓存散落到安装目录之外难以清理。
     env.setdefault("NUITKA_CACHE_DIR", str(REPO_ROOT / "build" / "nuitka-cache"))
+    # 链接器会把 .tmp 中间文件写进 %TEMP%；受限环境（沙箱、无写权限、被清理）里
+    # link.exe 会直接报 LNK1104 无法打开 lnk{...}.tmp，导致 Scons 后端以 Error 1104 退出。
+    # 统一把 TMP/TEMP 指到仓库内的 build/tmp/nuitka，构建过程不依赖用户临时目录。
+    BUILD_TMP.mkdir(parents=True, exist_ok=True)
+    env["TMP"] = str(BUILD_TMP)
+    env["TEMP"] = str(BUILD_TMP)
     subprocess.run(command, cwd=REPO_ROOT, check=True, env=env)
 
 
@@ -41,6 +49,14 @@ def ensure_nuitka() -> None:
         raise SystemExit(
             "未安装 Nuitka，请先运行: "
             'pip install -e "apps/api[packaging]"（Windows 用 .venv/Scripts/python.exe -m pip）'
+        )
+
+
+def ensure_icon() -> None:
+    """exe 图标缺失时 Nuitka 会静默退回默认图标，提前报错更好排查。"""
+    if sys.platform == "win32" and not ICON.is_file():
+        raise SystemExit(
+            f"缺少图标文件: {ICON}\n请运行 python packaging/icons/make_icons.py 重新生成"
         )
 
 
@@ -71,6 +87,7 @@ def nuitka_command() -> list[str]:
     command += [f"--include-package={name}" for name in DOTNET_PACKAGES]
     if sys.platform == "win32":
         command.append("--windows-console-mode=disable")
+        command.append(f"--windows-icon-from-ico={ICON}")
     command.append(str(LAUNCHER))
     return command
 
@@ -107,6 +124,7 @@ def main(argv: list[str]) -> int:
     args = parser.parse_args(argv)
 
     ensure_nuitka()
+    ensure_icon()
     build_web(args.skip_web)
     cleanup_legacy()
     ensure_exe_replaceable()
