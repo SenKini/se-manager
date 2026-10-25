@@ -27,6 +27,10 @@ vi.mock('@/features/dictionary/api', () => ({
   ]),
 }))
 
+vi.mock('@/features/author/api', () => ({
+  listAuthorOptions: vi.fn(async () => [{ id: 1, name: '新房昭之' }]),
+}))
+
 vi.mock('@/features/resource/api', () => ({
   getResource: vi.fn(),
   createResource: vi.fn(),

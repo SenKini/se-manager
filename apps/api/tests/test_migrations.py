@@ -9,6 +9,7 @@ EXPECTED_MIGRATIONS = [
     "0001_schema.sql",
     "0002_seed.sql",
     "0003_download_record_path.sql",
+    "0004_config_log_type.sql",
 ]
 
 

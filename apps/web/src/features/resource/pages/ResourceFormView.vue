@@ -4,10 +4,12 @@ import { useRoute, useRouter } from 'vue-router'
 
 import AppShell from '@/components/AppShell.vue'
 
+import { listAuthorOptions } from '@/features/author/api'
 import { listOptions } from '@/features/dictionary/api'
-import { RESOURCE_TYPE_ROOT_ID } from '@/features/dictionary/types'
+import { RESOURCE_CORRECTION_ROOT_ID, RESOURCE_TYPE_ROOT_ID } from '@/features/dictionary/types'
 import { createResource, getResource, pickFile, updateResource } from '../api'
 import ExtraFieldSection from '../components/ExtraFieldSection.vue'
+import type { AuthorOption } from '@/features/author/types'
 import type { DictNode } from '@/features/dictionary/types'
 import type { ExtraInput, ResourceInput } from '../types'
 
@@ -18,6 +20,7 @@ const form = reactive({
   title: '',
   typeId: null as number | null,
   authorId: null as number | null,
+  correctionId: null as number | null,
   alias: '',
   date: '',
   coverPath: '',
@@ -27,8 +30,9 @@ const form = reactive({
 
 const extras = ref<Record<number, string>>({})
 const code = ref('')
-const authorName = ref('')
 const types = ref<DictNode[]>([])
+const corrections = ref<DictNode[]>([])
+const authors = ref<AuthorOption[]>([])
 const submitting = ref(false)
 const picking = ref(false)
 const error = ref('')
@@ -45,17 +49,24 @@ function blankToNull(value: string): string | null {
   return text ? text : null
 }
 
-async function loadTypes() {
-  types.value = await listOptions(RESOURCE_TYPE_ROOT_ID)
+async function loadOptions() {
+  const [typeList, correctionList, authorList] = await Promise.all([
+    listOptions(RESOURCE_TYPE_ROOT_ID),
+    listOptions(RESOURCE_CORRECTION_ROOT_ID),
+    listAuthorOptions(),
+  ])
+  types.value = typeList
+  corrections.value = correctionList
+  authors.value = authorList
 }
 
 async function loadExisting(id: number) {
   const data = await getResource(id)
   code.value = data.code
-  authorName.value = data.author_name ?? ''
   form.title = data.title
   form.typeId = data.type_id
   form.authorId = data.author_id
+  form.correctionId = data.correction_id
   form.alias = data.alias ?? ''
   form.date = data.date ?? ''
   form.coverPath = data.cover_path ?? ''
@@ -74,6 +85,7 @@ async function save() {
     title: form.title.trim(),
     type_id: form.typeId,
     author_id: form.authorId,
+    correction_id: form.correctionId,
     alias: blankToNull(form.alias),
     date: blankToNull(form.date),
     cover_path: blankToNull(form.coverPath),
@@ -128,7 +140,7 @@ const goBack = () => router.push({ name: 'resources' })
 
 onMounted(async () => {
   try {
-    await loadTypes()
+    await loadOptions()
     if (resourceId.value !== null) await loadExisting(resourceId.value)
   } catch (cause) {
     error.value = cause instanceof Error ? cause.message : String(cause)
@@ -193,11 +205,14 @@ onMounted(async () => {
             <el-input v-model="form.alias" placeholder="别名 / 原名" clearable />
           </el-form-item>
           <el-form-item label="作者">
-            <el-select
-              v-model="form.authorId"
-              :placeholder="authorName || '作者模块接入后可选'"
-              disabled
-            />
+            <el-select v-model="form.authorId" placeholder="选择作者" clearable filterable>
+              <el-option
+                v-for="author in authors"
+                :key="author.id"
+                :label="author.name"
+                :value="author.id"
+              />
+            </el-select>
           </el-form-item>
           <el-form-item label="日期">
             <el-date-picker
@@ -221,6 +236,16 @@ onMounted(async () => {
                 </el-button>
               </template>
             </el-input>
+          </el-form-item>
+          <el-form-item label="修正情况">
+            <el-select v-model="form.correctionId" placeholder="选择修正情况" clearable>
+              <el-option
+                v-for="item in corrections"
+                :key="item.id"
+                :label="item.label"
+                :value="item.id"
+              />
+            </el-select>
           </el-form-item>
           <el-form-item label="文件路径">
             <el-input v-model="form.filePath" placeholder="相对路径，可留空" clearable />

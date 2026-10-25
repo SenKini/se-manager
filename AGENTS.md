@@ -53,10 +53,12 @@ pytest（`filterwarnings=error`）、前端 typecheck、ESLint、Prettier、Vite
 - 前端：TypeScript strict（含 `noUncheckedIndexedAccess`）、Vue 3 `<script setup lang="ts">`、Prettier（无分号、单引号、100 列）；
 - 界面一律用 Element Plus（`el-table`/`el-form`/`el-dialog`/`el-menu` 等），主题变量只在 `apps/web/src/styles/element-theme.css` 映射到设计 token，不在页面里手写等价控件；
 - HTTP 错误统一抛 `se_manager.core.errors.AppError(code, status_code, message)`（需要带冲突清单时传 `details=`），由全局处理器转成 JSON；
-- 需要用户挑本地文件（封面等）时调 `POST /api/files/pick`（后端 `core/filedialog.py` 弹 Windows 原生对话框，取消返回 `{"path": null}`，非 Windows 返回 501），前端用 `features/resource/api.ts` 的 `pickFile()`；
+- 需要用户挑本地文件或目录时调 `POST /api/files/pick` / `POST /api/files/pick-dir`（后端 `core/filedialog.py` 弹 Windows 原生对话框，取消返回 `{"path": null}`，非 Windows 返回 501），前端用 `@/api/files` 的 `pickFile()` / `pickDirectory()`；
 - 下拉选项一律走字典：`GET /api/dictionaries/options?root_id=`（资源类型 2、修正情况 5…），前端用 `features/dictionary/api.ts` 的 `listOptions(rootId)`，不要新增大类专用的选项端点；
 - 扩展字段定义只挂资源类型（201–205 与三级 606）的下级：`GET /api/fields?type_id=` 取定义、`PATCH /api/fields/{id}` 改类型（存量值解析失败返回 409 与 `details.conflicts`），资源读写的 `extras: [{field_id, value}]` 由后端按定义校验类型；
 - 字典项/字段被引用时不要硬删：字典批量删返回 `skipped` 与中文原因，字段删除依赖 `resource_extra` 的级联；
+- 作者类型只接受资源类型 201–205（`author_type` 去重）；删作者必须手动级联（`resource_extra → 二级 → 一级 → author_type → author`），先调 `GET /api/authors/{id}/delete-preview` 展示影响面；
+- 目录配置类型固定 401–404，同类型只能有一个主目录（部分唯一索引兜底）；归档/对账取主目录一律用 `get_main_dir`，不要自己查 `config` 表；主目录删除会被跳过，需先切主；
 - 数据库连接必须经由 `core/db.py` 的 `Database`（已开启 `PRAGMA foreign_keys=ON` 与 WAL），不要自己 `sqlite3.connect`；
 - 时间一律存 `YYYY-MM-DD HH:MM:SS` 文本（本地时区），排序即时间序。
 

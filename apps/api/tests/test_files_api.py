@@ -67,3 +67,30 @@ def test_pick_rejects_unsafe_filter_pattern(client: TestClient) -> None:
 
 def test_build_filter_uses_double_null_terminators() -> None:
     assert build_filter("图片", "*.png;*.jpg") == "图片 (*.png;*.jpg)\0*.png;*.jpg\0\0"
+
+
+def test_pick_dir_returns_selected_directory(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    chosen = tmp_path / "archive"
+    monkeypatch.setattr(files_api, "pick_directory", lambda **_kwargs: chosen)
+
+    response = client.post("/api/files/pick-dir", json={"title": "选择归档目录"})
+
+    assert response.status_code == 200, response.text
+    assert response.json() == {"path": str(chosen)}
+
+
+def test_pick_dir_cancel_and_unavailable(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(files_api, "pick_directory", lambda **_kwargs: None)
+    assert client.post("/api/files/pick-dir", json={}).json() == {"path": None}
+
+    def boom(**_kwargs: object) -> None:
+        raise FileDialogUnavailable("当前平台不支持原生目录选择对话框")
+
+    monkeypatch.setattr(files_api, "pick_directory", boom)
+    response = client.post("/api/files/pick-dir", json={})
+    assert response.status_code == 501
+    assert response.json()["code"] == "file_dialog_unavailable"

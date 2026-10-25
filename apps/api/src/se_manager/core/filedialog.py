@@ -1,4 +1,4 @@
-"""Windows 原生文件选择对话框（comdlg32.GetOpenFileNameW）。
+"""Windows 原生文件/目录选择对话框（comdlg32.GetOpenFileNameW、shell32.SHBrowseForFolderW）。
 
 桌面形态下后端与应用同进程，由前端「选择文件」按钮触发：后端弹出系统对话框，
 把用户选中的绝对路径回填到表单。仅 Windows 可用，其它平台抛 FileDialogUnavailable。
@@ -17,6 +17,11 @@ _OFN_NOCHANGEDIR = 0x00000008
 _OFN_PATHMUSTEXIST = 0x00000800
 _OFN_FILEMUSTEXIST = 0x00001000
 _OFN_EXPLORER = 0x00080000
+
+_BIF_RETURNONLYFSDIRS = 0x00000001
+_BIF_EDITBOX = 0x00000010
+_BIF_NEWDIALOGSTYLE = 0x00000040
+_BIF_USENEWUI = _BIF_NEWDIALOGSTYLE | _BIF_EDITBOX
 
 
 class FileDialogUnavailable(RuntimeError):
@@ -124,5 +129,76 @@ def _show_dialog(
 
         selected = buffer.value.strip()
         return Path(selected) if selected else None
+    finally:
+        ole32.CoUninitialize()
+
+
+class _BrowseInfo(ctypes.Structure):
+    """BROWSEINFOW 结构体（SHBrowseForFolderW 用）。"""
+
+    _fields_ = [
+        ("hwndOwner", ctypes.c_void_p),
+        ("pidlRoot", ctypes.c_void_p),
+        ("pszDisplayName", ctypes.c_void_p),
+        ("lpszTitle", ctypes.c_wchar_p),
+        ("ulFlags", ctypes.c_uint),
+        ("lpfn", ctypes.c_void_p),
+        ("lParam", ctypes.c_ssize_t),
+        ("iImage", ctypes.c_int),
+    ]
+
+
+def pick_directory(*, title: str = "选择目录") -> Path | None:
+    """弹出系统「浏览文件夹」对话框；用户取消返回 None。"""
+    if sys.platform != "win32":
+        raise FileDialogUnavailable("当前平台不支持原生目录选择对话框")
+
+    result: Path | None = None
+    failure: BaseException | None = None
+
+    def work() -> None:
+        nonlocal result, failure
+        try:
+            result = _show_directory_dialog(title)
+        except BaseException as exc:  # 原样抛回调用线程
+            failure = exc
+
+    thread = threading.Thread(target=work, name="se-manager-dir-dialog", daemon=True)
+    thread.start()
+    thread.join()
+    if failure is not None:
+        raise failure
+    return result
+
+
+def _show_directory_dialog(title: str) -> Path | None:
+    shell32 = ctypes.WinDLL("shell32")
+    ole32 = ctypes.WinDLL("ole32")
+    shell32.SHBrowseForFolderW.argtypes = [ctypes.POINTER(_BrowseInfo)]
+    shell32.SHBrowseForFolderW.restype = ctypes.c_void_p
+    shell32.SHGetPathFromIDListW.argtypes = [ctypes.c_void_p, ctypes.c_void_p]
+    shell32.SHGetPathFromIDListW.restype = ctypes.c_int
+    ole32.CoTaskMemFree.argtypes = [ctypes.c_void_p]
+    ole32.CoInitialize(None)
+    try:
+        display = ctypes.create_unicode_buffer(_MAX_PATH)
+        info = _BrowseInfo()
+        # 与文件对话框一致，不挂 hwndOwner（见 _show_dialog 的说明）。
+        info.hwndOwner = None
+        info.pszDisplayName = ctypes.cast(display, ctypes.c_void_p)
+        info.lpszTitle = title
+        info.ulFlags = _BIF_RETURNONLYFSDIRS | _BIF_USENEWUI
+        pidl = shell32.SHBrowseForFolderW(ctypes.byref(info))
+        if not pidl:
+            return None
+        try:
+            buffer = ctypes.create_unicode_buffer(_MAX_PATH)
+            copied = shell32.SHGetPathFromIDListW(pidl, ctypes.cast(buffer, ctypes.c_void_p))
+            if not copied:
+                raise FileDialogUnavailable("目录选择对话框没有返回可用路径")
+            selected = buffer.value.strip()
+            return Path(selected) if selected else None
+        finally:
+            ole32.CoTaskMemFree(pidl)
     finally:
         ole32.CoUninitialize()
