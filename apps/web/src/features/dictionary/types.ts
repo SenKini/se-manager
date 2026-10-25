@@ -1,4 +1,5 @@
 /** 字典大类固定 id（0002_seed.sql）。 */
+export const DOWNLOAD_STATUS_ROOT_ID = 1
 export const RESOURCE_TYPE_ROOT_ID = 2
 export const RESOURCE_CORRECTION_ROOT_ID = 5
 export const FAVORITE_STATUS_ROOT_ID = 6

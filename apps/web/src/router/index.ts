@@ -21,6 +21,21 @@ export const routes: RouteRecordRaw[] = [
     component: () => import('@/features/resource/pages/ResourceFormView.vue'),
   },
   {
+    path: '/downloads',
+    name: 'downloads',
+    component: () => import('@/features/download/pages/DownloadListView.vue'),
+  },
+  {
+    path: '/downloads/new',
+    name: 'download-new',
+    component: () => import('@/features/download/pages/DownloadFormView.vue'),
+  },
+  {
+    path: '/downloads/:id(\\d+)/edit',
+    name: 'download-edit',
+    component: () => import('@/features/download/pages/DownloadFormView.vue'),
+  },
+  {
     path: '/authors',
     name: 'authors',
     component: () => import('@/features/author/pages/AuthorListView.vue'),
