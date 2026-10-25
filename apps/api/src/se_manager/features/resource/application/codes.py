@@ -48,6 +48,16 @@ def allocate_code(conn: sqlite3.Connection, type_id: int | None) -> str:
     return compose_code(prefix, int(row["last_serial"]))
 
 
+def peek_code(conn: sqlite3.Connection, type_id: int | None, *, offset: int = 0) -> str:
+    """只读预览下一个编号，不推进流水号（归档清单预览用）。"""
+    prefix = prefix_for_type(conn, type_id)
+    row = conn.execute(
+        "SELECT last_serial FROM resource_code_sequence WHERE prefix = ?", (prefix,)
+    ).fetchone()
+    last = int(row["last_serial"]) if row is not None else _max_existing_serial(conn, prefix)
+    return compose_code(prefix, last + 1 + offset)
+
+
 def _max_existing_serial(conn: sqlite3.Connection, prefix: str) -> int:
     rows = conn.execute(
         "SELECT code FROM resource WHERE code LIKE ?",

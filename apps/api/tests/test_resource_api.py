@@ -10,6 +10,7 @@ from fastapi.testclient import TestClient
 
 from se_manager import create_app
 from se_manager.core.config import Settings
+from se_manager.core.db import Database
 
 COMIC = 201
 
@@ -102,3 +103,84 @@ def test_patch_updates_title_and_path(client: TestClient, tmp_path: Path) -> Non
 def test_patch_missing_resource_returns_404(client: TestClient) -> None:
     response = client.patch("/api/resources/9999", json={"title": "x"})
     assert response.status_code == 404
+
+
+def test_create_child_under_parent(client: TestClient, tmp_path: Path) -> None:
+    parent_dir = tmp_path / "父目录"
+    parent_dir.mkdir()
+    parent = _create(client, type_id=COMIC, file_path=str(parent_dir), title="父资源")
+    child_path = parent_dir / "ch1.cbz"
+    child_path.write_bytes(b"x")
+
+    child = _create(
+        client,
+        type_id=COMIC,
+        title="第一话",
+        parent_id=parent["id"],
+        file_path=str(child_path),
+    )
+
+    assert child["parent_id"] == parent["id"]
+    assert child["level"] == 1
+    listing = client.get("/api/resources").json()
+    assert listing["total"] == 1
+    children = client.get(f"/api/resources/{parent['id']}/children").json()
+    assert children["total"] == 1
+    assert children["items"][0]["code"] == child["code"]
+
+
+def test_create_child_outside_parent_directory_rejected(client: TestClient, tmp_path: Path) -> None:
+    parent_dir = tmp_path / "父目录"
+    parent_dir.mkdir()
+    parent = _create(client, type_id=COMIC, file_path=str(parent_dir))
+    outside = tmp_path / "外部.cbz"
+    outside.write_bytes(b"x")
+
+    response = client.post(
+        "/api/resources",
+        json={
+            "title": "越界二级",
+            "type_id": COMIC,
+            "parent_id": parent["id"],
+            "file_path": str(outside),
+        },
+    )
+
+    assert response.status_code == 400
+    assert response.json()["code"] == "invalid_request"
+
+
+def test_delete_parent_cascades_children_and_extras(
+    client: TestClient, database: Database, tmp_path: Path
+) -> None:
+    parent_dir = tmp_path / "父目录"
+    parent_dir.mkdir()
+    parent = _create(client, type_id=COMIC, file_path=str(parent_dir))
+    child_path = parent_dir / "ch1.cbz"
+    child_path.write_bytes(b"x")
+    child = _create(
+        client,
+        type_id=COMIC,
+        title="第一话",
+        parent_id=parent["id"],
+        file_path=str(child_path),
+    )
+    with database.transaction() as conn:
+        conn.execute(
+            "INSERT INTO resource_extra (resource_id, field_id, value) VALUES (?, ?, ?)",
+            (child["id"], 701, "12"),
+        )
+
+    response = client.post("/api/resources/delete", json={"ids": [parent["id"], 9999]})
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["deleted"] == [parent["id"]]
+    assert body["cascaded"] == [child["id"]]
+    assert body["skipped"] == [{"id": 9999, "reason": "资源不存在"}]
+    assert client.get("/api/resources").json()["total"] == 0
+    with database.session() as conn:
+        assert conn.execute("SELECT COUNT(*) AS total FROM resource_extra").fetchone()["total"] == 0
+    logs = client.get("/api/logs", params={"keyword": "删除资源"}).json()["items"]
+    assert logs[0]["summary"].startswith("删除资源：COMIC_000001")  # type: ignore[union-attr]
+    assert "1 条二级" in str(logs[0]["summary"])

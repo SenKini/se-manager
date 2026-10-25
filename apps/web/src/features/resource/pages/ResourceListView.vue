@@ -1,13 +1,15 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
+import { ElMessage, ElMessageBox } from 'element-plus'
 
 import AppShell from '@/components/AppShell.vue'
 
 import { listOptions } from '@/features/dictionary/api'
 import { RESOURCE_TYPE_ROOT_ID } from '@/features/dictionary/types'
-import { listResources } from '../api'
+import { deleteResources, listResources } from '../api'
 import ResourceCardGrid from '../components/ResourceCardGrid.vue'
+import ResourceChildrenDialog from '../components/ResourceChildrenDialog.vue'
 import type { DictNode } from '@/features/dictionary/types'
 import type { Resource } from '../types'
 
@@ -76,8 +78,40 @@ onMounted(() => {
   void load()
 })
 
+const childrenVisible = ref(false)
+const childrenParent = ref<Resource | null>(null)
+
 const goNew = () => router.push({ name: 'resource-new' })
 const goEdit = (id: number) => router.push({ name: 'resource-edit', params: { id } })
+
+function openChildren(row: Resource) {
+  childrenParent.value = row
+  childrenVisible.value = true
+}
+
+async function remove(row: Resource) {
+  try {
+    await ElMessageBox.confirm(
+      '确定删除「' +
+        row.code +
+        ' ' +
+        row.title +
+        '」吗？其二级资源与扩展值会一并删除，磁盘文件保留。',
+      '删除资源',
+      { type: 'warning', confirmButtonText: '删除', cancelButtonText: '取消' },
+    )
+  } catch {
+    return
+  }
+  try {
+    const result = await deleteResources([row.id])
+    const cascaded = result.cascaded.length
+    ElMessage.success(cascaded ? '已删除，连带 ' + cascaded + ' 条二级' : '已删除')
+    await load()
+  } catch (cause) {
+    error.value = cause instanceof Error ? cause.message : String(cause)
+  }
+}
 </script>
 
 <template>
@@ -143,9 +177,11 @@ const goEdit = (id: number) => router.push({ name: 'resource-edit', params: { id
               ><span class="dt">{{ row.date ?? '—' }}</span></template
             >
           </el-table-column>
-          <el-table-column label="操作" width="96" align="right">
+          <el-table-column label="操作" width="170" align="right">
             <template #default="{ row }">
               <el-button link type="primary" @click="goEdit(row.id)">编辑</el-button>
+              <el-button link type="primary" @click="openChildren(row)">二级</el-button>
+              <el-button link type="danger" @click="remove(row)">删除</el-button>
             </template>
           </el-table-column>
           <template #empty>还没有资源，点右上角「新增资源」开始。</template>
@@ -166,6 +202,12 @@ const goEdit = (id: number) => router.push({ name: 'resource-edit', params: { id
         />
       </footer>
     </section>
+
+    <ResourceChildrenDialog
+      v-model:visible="childrenVisible"
+      :parent="childrenParent"
+      @changed="load"
+    />
   </AppShell>
 </template>
 

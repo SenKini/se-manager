@@ -74,6 +74,8 @@ function resource(overrides: Partial<Resource> = {}): Resource {
     file_path: null,
     file_type_id: null,
     remark: null,
+    parent_id: null,
+    level: 0,
     ...overrides,
   }
 }
@@ -171,6 +173,26 @@ describe('ResourceFormView 扩展字段', () => {
     expect(api.updateResource).toHaveBeenCalledWith(
       1,
       expect.objectContaining({ extras: [{ field_id: 9, value: '130' }] }),
+    )
+  })
+})
+
+describe('ResourceFormView 二级资源', () => {
+  it('从父资源进入时继承类型并提交 parent_id', async () => {
+    api.getResource.mockResolvedValue(resource({ id: 7, code: 'COMIC_000007', title: '父资源' }))
+    api.createResource.mockResolvedValue(resource({ parent_id: 7, level: 1 }))
+    const { wrapper } = await mountForm('/resources/new?parent_id=7')
+
+    expect(wrapper.text()).toContain('新增二级资源')
+    const parentInput = wrapper.get('[data-test="parent"]')
+    expect((parentInput.element as HTMLInputElement).value).toContain('COMIC_000007')
+
+    await wrapper.get('[data-test="title"]').setValue('第一话')
+    await wrapper.get('form').trigger('submit')
+    await flushPromises()
+
+    expect(api.createResource).toHaveBeenCalledWith(
+      expect.objectContaining({ parent_id: 7, type_id: 201, title: '第一话' }),
     )
   })
 })

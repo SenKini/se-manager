@@ -11,7 +11,7 @@ import { createResource, getResource, pickFile, updateResource } from '../api'
 import ExtraFieldSection from '../components/ExtraFieldSection.vue'
 import type { AuthorOption } from '@/features/author/types'
 import type { DictNode } from '@/features/dictionary/types'
-import type { ExtraInput, ResourceInput } from '../types'
+import type { ExtraInput, Resource, ResourceInput } from '../types'
 
 const route = useRoute()
 const router = useRouter()
@@ -28,6 +28,7 @@ const form = reactive({
   remark: '',
 })
 
+const parent = ref<Resource | null>(null)
 const extras = ref<Record<number, string>>({})
 const code = ref('')
 const types = ref<DictNode[]>([])
@@ -43,6 +44,15 @@ const resourceId = computed(() => {
 })
 const isEdit = computed(() => resourceId.value !== null)
 const canSubmit = computed(() => form.title.trim().length > 0 && !submitting.value)
+const isChild = computed(() => parent.value !== null)
+const heading = computed(() => {
+  if (isEdit.value) return isChild.value ? '编辑二级资源' : '编辑资源'
+  return isChild.value ? '新增二级资源' : '新增资源'
+})
+const parentId = computed(() => {
+  const raw = route.query.parent_id
+  return typeof raw === 'string' && /^\d+$/.test(raw) ? Number(raw) : null
+})
 
 function blankToNull(value: string): string | null {
   const text = value.trim()
@@ -72,6 +82,7 @@ async function loadExisting(id: number) {
   form.coverPath = data.cover_path ?? ''
   form.filePath = data.file_path ?? ''
   form.remark = data.remark ?? ''
+  if (data.parent_id !== null) parent.value = await getResource(data.parent_id)
   extras.value = Object.fromEntries(
     (data.extras ?? []).map((item) => [item.field_id, item.value ?? '']),
   )
@@ -92,6 +103,7 @@ async function save() {
     file_path: blankToNull(form.filePath),
     remark: blankToNull(form.remark),
     extras: buildExtras(),
+    parent_id: isEdit.value ? undefined : (parent.value?.id ?? null),
   }
   try {
     if (resourceId.value === null) {
@@ -138,10 +150,19 @@ async function pickCover() {
 
 const goBack = () => router.push({ name: 'resources' })
 
+async function loadParentContext() {
+  const id = parentId.value
+  if (isEdit.value || id === null) return
+  const data = await getResource(id)
+  parent.value = data
+  form.typeId = data.type_id
+}
+
 onMounted(async () => {
   try {
     await loadOptions()
     if (resourceId.value !== null) await loadExisting(resourceId.value)
+    else await loadParentContext()
   } catch (cause) {
     error.value = cause instanceof Error ? cause.message : String(cause)
   }
@@ -152,7 +173,7 @@ onMounted(async () => {
   <AppShell>
     <header class="top">
       <div class="titles">
-        <h1>{{ isEdit ? '编辑资源' : '新增资源' }}</h1>
+        <h1>{{ heading }}</h1>
         <p class="sub">{{ isEdit ? '修改后会写一条编辑日志' : '编号在保存时按类型自动生成' }}</p>
       </div>
       <div class="acts">
@@ -181,6 +202,14 @@ onMounted(async () => {
           show-icon
         />
 
+        <el-form-item v-if="isChild" label="上级资源">
+          <el-input
+            data-test="parent"
+            :model-value="parent ? parent.code + ' ' + parent.title : ''"
+            readonly
+          />
+        </el-form-item>
+
         <div class="form-grid">
           <el-form-item label="标题" required>
             <el-input data-test="title" v-model="form.title" placeholder="资源标题" clearable />
@@ -190,6 +219,7 @@ onMounted(async () => {
               data-test="type"
               v-model="form.typeId"
               placeholder="选择类型"
+              :disabled="isChild"
               clearable
               @change="onTypeChange"
             >

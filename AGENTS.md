@@ -59,6 +59,7 @@ pytest（`filterwarnings=error`）、前端 typecheck、ESLint、Prettier、Vite
 - 字典项/字段被引用时不要硬删：字典批量删返回 `skipped` 与中文原因，字段删除依赖 `resource_extra` 的级联；
 - 作者类型只接受资源类型 201–205（`author_type` 去重）；删作者必须手动级联（`resource_extra → 二级 → 一级 → author_type → author`），先调 `GET /api/authors/{id}/delete-preview` 展示影响面；
 - 目录配置类型固定 401–404，同类型只能有一个主目录（部分唯一索引兜底）；归档/对账取主目录一律用 `get_main_dir`，不要自己查 `config` 表；主目录删除会被跳过，需先切主；
+- 二级资源只挂在父资源目录内（`parent_id`，`level=1`），不占资源列表行；父级删除用 `POST /api/resources/delete`，级联删除二级与扩展值、只删库不动磁盘（二级改名同步磁盘文件的入口尚未定义，见 open-questions Q-2）；
 - 下载记录状态只能单向 101 待下载 → 102 待归档（103 已归档由归档流程写）；转 102 必须绝对路径且磁盘存在；批量推进（`POST /api/downloads/promote`）是整批语义——任一条不合规就整批不改并逐条返回 `rejected`；删记录不删磁盘文件；
 - 数据库连接必须经由 `core/db.py` 的 `Database`（已开启 `PRAGMA foreign_keys=ON` 与 WAL），不要自己 `sqlite3.connect`；
 - 时间一律存 `YYYY-MM-DD HH:MM:SS` 文本（本地时区），排序即时间序。

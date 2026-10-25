@@ -1,6 +1,13 @@
 import { api } from '@/api/client'
 
-import type { Resource, ResourceInput, ResourceListParams, ResourcePage } from './types'
+import type {
+  DeleteResult,
+  Resource,
+  ResourceChildren,
+  ResourceInput,
+  ResourceListParams,
+  ResourcePage,
+} from './types'
 
 function query(params: ResourceListParams): string {
   const search = new URLSearchParams()
@@ -18,6 +25,14 @@ export function listResources(params: ResourceListParams = {}): Promise<Resource
 
 export function getResource(id: number): Promise<Resource> {
   return api.get<Resource>(`/resources/${id}`)
+}
+
+export function listChildren(parentId: number): Promise<ResourceChildren> {
+  return api.get<ResourceChildren>(`/resources/${parentId}/children`)
+}
+
+export function deleteResources(ids: number[]): Promise<DeleteResult> {
+  return api.post<DeleteResult>('/resources/delete', { ids })
 }
 
 export function createResource(payload: ResourceInput): Promise<Resource> {

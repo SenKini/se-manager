@@ -36,6 +36,7 @@ _DIFF_LABELS: tuple[tuple[str, str], ...] = (
 def create_resource(
     conn: sqlite3.Connection,
     *,
+    code: str | None = None,
     title: str | None = None,
     type_id: int | None = None,
     alias: str | None = None,
@@ -46,12 +47,16 @@ def create_resource(
     file_path: str | None = None,
     remark: str | None = None,
     extras: list[Mapping[str, Any]] | None = None,
+    parent_id: int | None = None,
 ) -> dict[str, Any]:
     _ensure_type(conn, type_id)
     normalized_path = _normalize_path(file_path)
+    parent = _resolve_parent(conn, parent_id, normalized_path)
     data: dict[str, Any] = {
-        "code": allocate_code(conn, type_id),
+        "code": code or allocate_code(conn, type_id),
         "title": _require_title(title),
+        "parent_id": parent_id,
+        "level": 0 if parent is None else int(parent["level"]) + 1,
         "type_id": type_id,
         "alias": _optional_text(alias),
         "cover_path": _optional_text(cover_path),
@@ -86,6 +91,28 @@ def update_resource(
     if parts:
         write_log(conn, content=f"编辑资源 {after['code']}：" + "；".join(parts))
     return after
+
+
+def delete_resources(conn: sqlite3.Connection, resource_ids: list[int]) -> dict[str, Any]:
+    """删除资源：一级资源级联删除二级与全部扩展值（R-020），只删库不动磁盘。"""
+    deleted: list[int] = []
+    cascaded: list[int] = []
+    skipped: list[dict[str, Any]] = []
+    for resource_id in resource_ids:
+        row = repository.get_resource(conn, resource_id)
+        if row is None:
+            skipped.append({"id": resource_id, "reason": "资源不存在"})
+            continue
+        children = repository.list_children(conn, resource_id)
+        child_ids = [int(child["id"]) for child in children]
+        repository.delete_extras(conn, [resource_id, *child_ids])
+        repository.delete_resources(conn, child_ids)
+        repository.delete_resources(conn, [resource_id])
+        deleted.append(resource_id)
+        cascaded.extend(child_ids)
+        detail = f"，含 {len(child_ids)} 条二级" if child_ids else ""
+        write_log(conn, content=f"删除资源：{row['code']} {row['title']}{detail}")
+    return {"deleted": deleted, "cascaded": cascaded, "skipped": skipped}
 
 
 def _describe_changes(
@@ -164,6 +191,26 @@ def _describe_extra_changes(before: list[dict[str, Any]], after: list[dict[str, 
         if old_value != new_value:
             parts.append(f"扩展字段 {label} {old_value}→{new_value}")
     return parts
+
+
+def _resolve_parent(
+    conn: sqlite3.Connection, parent_id: int | None, file_path: str | None
+) -> Mapping[str, Any] | None:
+    """二级资源：父级必须存在、最多两级、文件必须落在父目录内（R-004）。"""
+    if parent_id is None:
+        return None
+    parent = repository.get_resource(conn, parent_id)
+    if parent is None:
+        raise ValidationError(f"父资源不存在: {parent_id}")
+    if int(parent["level"]) >= 1:
+        raise ValidationError("最多两级，二级资源下不能再挂子级")
+    parent_path = parent["file_path"]
+    if file_path and parent_path:
+        try:
+            Path(file_path).resolve().relative_to(Path(str(parent_path)).resolve())
+        except ValueError as exc:
+            raise ValidationError(f"二级资源必须位于一级资源目录内: {file_path}") from exc
+    return cast("Mapping[str, Any]", parent)
 
 
 def _ensure_type(conn: sqlite3.Connection, type_id: int | None) -> None:

@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import Any
 
 from fastapi import APIRouter, Query, Request, status
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
 from se_manager.core.db import Database
 from se_manager.features.resource.application import commands, queries
@@ -35,6 +35,13 @@ class ResourcePayload(BaseModel):
     file_path: str | None = None
     remark: str | None = None
     extras: list[ExtraPayload] | None = None
+    parent_id: int | None = None
+
+
+class IdsPayload(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    ids: list[int] = Field(min_length=1, max_length=200)
 
 
 @router.get("")
@@ -55,16 +62,30 @@ def get_resource(request: Request, resource_id: int) -> dict[str, Any]:
         return queries.get_detail(conn, resource_id)
 
 
+@router.get("/{resource_id}/children")
+def list_children(request: Request, resource_id: int) -> dict[str, Any]:
+    with _database(request).session() as conn:
+        return queries.list_children(conn, resource_id)
+
+
 @router.post("", status_code=status.HTTP_201_CREATED)
 def create_resource(request: Request, payload: ResourcePayload) -> dict[str, Any]:
     with _database(request).transaction() as conn:
         return commands.create_resource(conn, **payload.model_dump(exclude_unset=True))
 
 
+@router.post("/delete")
+def delete_resources(request: Request, payload: IdsPayload) -> dict[str, Any]:
+    with _database(request).transaction() as conn:
+        return commands.delete_resources(conn, payload.ids)
+
+
 @router.patch("/{resource_id}")
 def update_resource(request: Request, resource_id: int, payload: ResourcePayload) -> dict[str, Any]:
+    data = payload.model_dump(exclude_unset=True)
+    data.pop("parent_id", None)
     with _database(request).transaction() as conn:
-        return commands.update_resource(conn, resource_id, **payload.model_dump(exclude_unset=True))
+        return commands.update_resource(conn, resource_id, **data)
 
 
 def _database(request: Request) -> Database:

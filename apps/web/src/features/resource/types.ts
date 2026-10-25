@@ -15,7 +15,20 @@ export interface Resource {
   file_path: string | null
   file_type_id: number | null
   remark: string | null
+  parent_id: number | null
+  level: number
   extras?: ExtraValue[]
+}
+
+export interface DeleteResult {
+  deleted: number[]
+  cascaded: number[]
+  skipped: { id: number; reason: string }[]
+}
+
+export interface ResourceChildren {
+  items: Resource[]
+  total: number
 }
 
 export interface ResourcePage {
@@ -49,6 +62,7 @@ export interface ResourceInput {
   file_path?: string | null
   remark?: string | null
   extras?: ExtraInput[]
+  parent_id?: number | null
 }
 
 export interface ResourceListParams {

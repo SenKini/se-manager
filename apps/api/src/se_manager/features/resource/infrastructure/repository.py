@@ -59,6 +59,15 @@ def list_resources(
     return list(rows), total
 
 
+def list_children(conn: sqlite3.Connection, parent_id: int) -> list[sqlite3.Row]:
+    """一级资源下的二级条目（R-016 / R-020）。"""
+    rows = conn.execute(
+        f"{_SELECT_SQL} WHERE r.parent_id = ? ORDER BY r.id",
+        (parent_id,),
+    ).fetchall()
+    return list(rows)
+
+
 def get_resource(conn: sqlite3.Connection, resource_id: int) -> sqlite3.Row | None:
     row = conn.execute(f"{_SELECT_SQL} WHERE r.id = ?", (resource_id,)).fetchone()
     return cast("sqlite3.Row | None", row)
@@ -114,6 +123,24 @@ def replace_extras(
         conn.executemany(
             "INSERT INTO resource_extra (resource_id, field_id, value) VALUES (?, ?, ?)", rows
         )
+
+
+def delete_extras(conn: sqlite3.Connection, resource_ids: Sequence[int]) -> None:
+    if not resource_ids:
+        return
+    conn.executemany(
+        "DELETE FROM resource_extra WHERE resource_id = ?",
+        [(resource_id,) for resource_id in resource_ids],
+    )
+
+
+def delete_resources(conn: sqlite3.Connection, resource_ids: Sequence[int]) -> None:
+    if not resource_ids:
+        return
+    conn.executemany(
+        "DELETE FROM resource WHERE id = ?",
+        [(resource_id,) for resource_id in resource_ids],
+    )
 
 
 def _where(type_id: int | None, keyword: str | None) -> tuple[str, list[Any]]:
