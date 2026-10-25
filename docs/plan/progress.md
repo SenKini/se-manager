@@ -7,8 +7,8 @@
 
 | 里程碑 | 状态 | 已完成的切片 | 下一步 |
 |---|---|---|---|
-| M1 资源最小闭环 | 未开始 | — | S1：T001–T004 |
-| M2 字典与扩展字段 | 未开始 | — | 待 M1 验收后展开任务 |
+| M1 资源最小闭环 | 已完成 | S1 仓储与编号 / S2 列表 API / S3 列表页 / S4 表单 / S5 日志 / S6 汇合 | 验收后展开 M2 任务 |
+| M2 字典与扩展字段 | 未开始 | — | 展开 tasks/M2.md（含本文件列出的结构债） |
 | M3 作者与目录配置 | 未开始 | — | 待 M2 |
 | M4 下载记录 | 未开始 | — | 待 M3 |
 | M5 归档 | 未开始 | — | 待 M4；开工前确认 A-1/A-3/A-4 |
@@ -17,25 +17,35 @@
 
 ## 当前切片
 
-- 里程碑：M1　切片：S1 资源仓储与编号分配　状态：未开始
-- 本轮落盘：`docs/plan/` 9 份文件；业务代码只改了一处——「数据目录随 exe」的便携形态（用户本轮要求），其余未动。
+- 里程碑：M1　切片：S6 汇合　状态：已完成（2026-10-25），等待用户验收
+- 本轮落盘：后端 resource / log 两个 feature（domain / application / infrastructure / api 四层）、前端资源列表页、卡片视图、
+  新增-编辑表单、扩展字段占位、日志页与侧栏外壳；删除 `HomeView.vue`，`/` 重定向 `/resources`。
+- 提交：2b3e952（S1）→ a494b47（S2）→ 617fa09（S3）→ 819a952（S4）→ 47fdae5（S5）→ 收尾提交（S6）。
 
-## 已验证的事实（骨架层，供后续引用）
+## 已验证的事实
 
-- `pnpm check` 10 步门禁全绿（ruff format/check、mypy、import-linter 4 契约、体积预算、pytest 12 passed、前端 typecheck/lint/prettier/vitest）；
-- 单文件 300 行 / 单函数 50 行预算由 `scripts/check_size.py` 与 ESLint `max-lines` 强制；
-- 迁移 0001–0003 可空库一次重放；`resource_code_sequence` 已建表但尚无代码使用；
-- 数据目录已改为随 exe（冻结态 `paths.default_data_dir()` → exe 所在目录），开发态仍是用户数据目录；
-  实测：`build/nuitka/se-manager.exe --serve` 首次启动在 exe 同目录生成 `se-manager.db`（139 KB），迁移 0001–0003 全量应用。
+- `pytest` 32 passed（resource 16 + log 4 + 骨架 12），`filterwarnings=error` 下无警告；ruff format/check、mypy（39 files）、
+  import-linter（4 契约）、`check_size.py` 全绿；
+- 前端 typecheck / ESLint / Prettier / Vitest（2 文件 5 例）/ build 全绿；`LogListView`、`ResourceListView`、`ResourceFormView` 已分包；
+- 桌面形态（`python -m se_manager.desktop`）实测通过：自选端口、health 200、新建资源得 `COMIC_000002`、编辑写入 diff 日志、
+  `/` 返回含 `id="app"` 的 SPA、可见窗口标题 `se-manager`（截图 `build/artifacts/m1-desktop.png`）；
+- 编号规则：前缀取 `resource_type.key` 大写（无类型回退 `OTHER`），`前缀_000001`，删除后流水号不复用，首现按现存最大号补算；
+- 日志：`log.type` 存 INFO/WARN/ERROR，content 自带「资源新增：」「编辑资源 CODE：字段 旧→新」前缀（Q-6 决定不加事件类别列）。
+
+## 结构债（M2 处理）
+
+- `structure_scan.py --compare .structure-baseline.json`：新增 12 组 5 行重复块，集中在分页查询样板（log/resource 的
+  `size: int = 20`、`rows = conn.execute(`）与两个列表页的 `load()` / 详情弹窗状态；本轮如实记账、不改基线；
+- M1 遗留（计划内）：作者下拉禁用（M6）、修正情况下拉缺（M2 字典 API）、扩展字段只读占位（M2）、批量条（M7）、二级资源入口（M5-S2）。
 
 ## 阻塞与风险
 
-- A-1（是否存在 403 日志目录类型）、A-3（删资源是否删磁盘文件）、A-4（未登记文件扫描深度）未确认，影响 M5/M6，先记在 `open-questions.md`；
-- M2 若不紧跟 M1，资源表单里的类型下拉会长期停留在种子 id 写死状态，属于计划内可接受的临时债，但要在 M2-S6 清掉；
-- M6 与 M7 的先后仍可能按用户偏好调整，调整时同步改 `plan.md` 顺序表。
+- A-1（403 日志目录类型）、A-3（删资源是否删磁盘文件）、A-4（未登记文件扫描深度）仍未确认，影响 M5/M6，见 `open-questions.md`；
+- `resource.file_type_id` 只在保存时按磁盘形态判定一次，文件后续变动不会自动刷新——R-022 的「自动维护」目前是保存时机语义，M5 归档时需复核；
+- 本机沙箱下桌面窗口要求 ASCII 路径（.NET Framework 限制），验收用开发态 `pnpm dev`。
 
-## 下一步（下一轮开工时照此执行）
+## 下一步
 
-1. 读 `docs/plan/tasks/M1.md`，认领 T001–T004（S1）；
-2. 先写 `apps/api/tests/test_resource_repo.py` 的失败用例，再实现仓储与编号；
-3. 完成 S1 后更新本文件的「当前切片」与 `log/M1.md`。
+1. 用户验收 M1（`pnpm dev`，或桌面预览）；
+2. 展开 `docs/plan/tasks/M2.md`：字典树读写 API + 扩展字段取值落库 + 类型/修正下拉接字典；
+3. M2 收尾时抽出分页查询与列表 loading 的共用件，复跑结构门禁并把基线下调。
