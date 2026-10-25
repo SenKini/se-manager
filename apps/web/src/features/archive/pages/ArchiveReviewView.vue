@@ -12,11 +12,12 @@ import ArchiveFillBar from '../components/ArchiveFillBar.vue'
 import ArchiveItemDialog from '../components/ArchiveItemDialog.vue'
 import ArchiveResultDialog from '../components/ArchiveResultDialog.vue'
 import { executeArchive, previewCodes } from '../api'
+import { confirmArchive } from '../confirm'
+import { toInput } from '../mapping'
 import { clearBatch, formatSize, loadBatch } from '../state'
 import type {
   ArchiveBatchItem,
   ArchiveFillFields,
-  ArchiveItemInput,
   ArchiveMode,
   ArchiveResult,
   DictOption,
@@ -44,26 +45,6 @@ const targets = computed(() => (selected.value.length > 0 ? selected.value : ite
 const childTotal = computed(() =>
   items.value.reduce((sum, item) => sum + (item.children?.length ?? 0), 0),
 )
-
-function orNull<T>(value: T | null | undefined): T | null {
-  return value ?? null
-}
-
-function toInput(item: ArchiveBatchItem): ArchiveItemInput {
-  return {
-    download_id: orNull(item.download_id),
-    path: orNull(item.path),
-    title: orNull(item.title),
-    type_id: orNull(item.type_id),
-    author_id: orNull(item.author_id),
-    correction_id: orNull(item.correction_id),
-    date: orNull(item.date),
-    remark: orNull(item.remark),
-    cover_path: orNull(item.cover_path),
-    extras: orNull(item.extras) ?? [],
-    children: orNull(item.children) ?? [],
-  }
-}
 
 async function loadOptions() {
   try {
@@ -140,6 +121,7 @@ async function submit() {
     error.value = '覆盖归档要求每条都选择作者：会先删除该作者名下的全部资源。'
     return
   }
+  if (!(await confirmArchive(mode.value, rows))) return
   running.value = true
   error.value = ''
   try {

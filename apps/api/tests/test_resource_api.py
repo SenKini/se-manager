@@ -249,3 +249,21 @@ def test_batch_fill_requires_at_least_one_field(client: TestClient) -> None:
 
     assert response.status_code == 400
     assert response.json()["message"] == "请选择要填写的字段"
+
+
+def test_child_code_prefix_keeps_key_casing(client: TestClient, tmp_path: Path) -> None:
+    parent_dir = tmp_path / "剧集父目录"
+    parent_dir.mkdir()
+    parent = _create(client, type_id=203, file_path=str(parent_dir), title="动画父资源")
+    child_path = parent_dir / "01.mkv"
+    child_path.write_bytes(b"x")
+
+    child = _create(
+        client,
+        type_id=606,
+        title="第一话",
+        parent_id=parent["id"],
+        file_path=str(child_path),
+    )
+
+    assert child["code"] == "episode_000001"

@@ -110,3 +110,17 @@
   剩余「重复块」条目经人工核对均为 `.vue` 模板 5 行窗口假阳性（如 `:key="option.id"`、`</el-button>`），
   `AuthorListView` 与 `AuthorDeleteDialog` 的 preview 重复同属窗口跨组件误报。
 - 门禁：后端 pytest 126 passed；前端 13 文件 35 例、typecheck/ESLint/Prettier 全绿。
+
+## 修正（用户反馈三项）
+
+- 归档前二次确认：归档改成「预填写的资源新增」后，`ArchiveReviewView` 点「开始归档」直接落库，风险等于批量删除。
+  新增 `apps/web/src/features/archive/confirm.ts`（`confirmArchive(mode, rows)`）按模式给出不同文案（覆盖模式明确
+  会删除作者名下全部一级资源），新增 `apps/web/src/features/archive/mapping.ts` 把 `toInput` 从页面抽出以守住 300 行；
+  `submit()` 在调用 `executeArchive` 前 await 确认，取消即返回。
+- 编号前缀大小写：`resource/application/codes.py` 的 `prefix_for_type` 原先 `.upper()`，导致 606 剧集的 key `episode`
+  生成的编号变成 `EPISODE_000001`，与库内既有的 `episode_*` 不一致。改为返回 key 原样（`str(row["key"])`），
+  `0002_seed.sql` 的 606 已是 `episode`；新增测试 `test_child_code_prefix_keeps_key_casing` 断言 `episode_000001`。
+  实测临时服务：父 `ANIME_000001` 下新增二级得到 `episode_000001`；dev 库既有 758 条 `episode_*` 继续按序补号。
+- 字典操作列换行：`DictionaryView` 的列宽调整为 selection 40 / key 104 / value 104 / 标签 min 120 / 属性 72 / 子项 52 /
+  操作 192，「改标签 新增二级 删除」三个按钮同处一行且完整可见（原先 168px 时折行且删除被裁）。
+- 文档：`AGENTS.md` 代码约定补「归档执行前必须二次确认」与「编号前缀取 `resource_type.key` 原样、无 key 用 OTHER」。

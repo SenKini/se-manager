@@ -1,7 +1,7 @@
 # 进度
 
 > 每次会话结束重写本文件（≤120 行）。事实只写已发生的，计划写进 plan.md。
-> 最后更新：2026-10-25（维护轮 2）
+> 最后更新：2026-10-25（修正轮：归档确认、编号前缀、字典操作列）
 
 ## 里程碑状态
 
@@ -60,6 +60,14 @@
   模板目录仍被 `scripts/new_feature.py` 使用，保留。
 - 去重：新增 `apps/web/tests/support/fixtures.ts`，六个测试文件的字典节点字面量改为复用；
   `.structure-baseline.json` 重新生成，`structure_scan.py --compare` 退出码 0。
+
+## 修正轮（2026-10-25，用户反馈三项）
+
+- 归档前二次确认：`features/archive/confirm.ts` 的 `confirmArchive(mode, rows)` 按增量/覆盖给不同文案，
+  `ArchiveReviewView` 提交前 await，取消即返回；`mapping.ts` 承接 `toInput` 以守住 300 行。
+- 编号前缀取 key 原样：`codes.py` 的 `prefix_for_type` 去掉 `.upper()`，606 的子资源编号回到 `episode_000001`；
+  新增 `test_child_code_prefix_keeps_key_casing`。
+- 字典操作列：列宽改为 40/104/104/120/72/52/192，「改标签 新增二级 删除」单行显示（截图 dict-ops2.png）。
 
 ## 已验证的事实
 

@@ -168,30 +168,30 @@ onMounted(() => {
         <div class="panel-body">
           <el-table :data="rows" height="100%" row-key="id" @selection-change="onPicked">
             <el-table-column type="selection" width="40" />
-            <el-table-column label="key" width="120">
+            <el-table-column label="key" width="104">
               <template #default="{ row }"
                 ><span class="mono">{{ row.key || '—' }}</span></template
               >
             </el-table-column>
-            <el-table-column label="value" width="110">
+            <el-table-column label="value" width="104">
               <template #default="{ row }"
                 ><span class="mono">{{ row.value || '—' }}</span></template
               >
             </el-table-column>
-            <el-table-column label="标签" min-width="140">
+            <el-table-column label="标签" min-width="120">
               <template #default="{ row }">{{ row.label }}</template>
             </el-table-column>
-            <el-table-column label="属性" width="86">
+            <el-table-column label="属性" width="72">
               <template #default="{ row }">
                 <el-tag size="small" effect="plain" :type="row.builtin ? 'info' : 'warning'">
                   {{ attribute(row) }}
                 </el-tag>
               </template>
             </el-table-column>
-            <el-table-column label="子项" width="60">
+            <el-table-column label="子项" width="52">
               <template #default="{ row }">{{ row.children.length }}</template>
             </el-table-column>
-            <el-table-column label="操作" width="168" align="right">
+            <el-table-column label="操作" width="192" align="right">
               <template #default="{ row }">
                 <el-button link type="primary" @click="openEdit(row)">改标签</el-button>
                 <el-button v-if="row.depth < 3" link type="primary" @click="openCreateChild(row)">

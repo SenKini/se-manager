@@ -131,6 +131,9 @@ describe('ArchiveReviewView', () => {
     expect(wrapper.text()).toContain('Comic')
     await wrapper.find('[data-test="execute-archive"]').trigger('click')
     await flushPromises()
+    expect(document.body.textContent).toContain('确认归档')
+    ;(document.querySelector('.el-message-box__btns .el-button--primary') as HTMLElement).click()
+    await flushPromises()
     expect(api.executeArchive).toHaveBeenCalledWith(
       'download',
       [expect.objectContaining({ download_id: 1, title: 'Comic', type_id: 201 })],

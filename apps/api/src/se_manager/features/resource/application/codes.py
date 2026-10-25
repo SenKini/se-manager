@@ -17,7 +17,9 @@ def prefix_for_type(conn: sqlite3.Connection, type_id: int | None) -> str:
     row = conn.execute("SELECT key FROM resource_type WHERE id = ?", (type_id,)).fetchone()
     if row is None or not row["key"]:
         return FALLBACK_PREFIX
-    return str(row["key"]).upper()
+    # 编号前缀与字典 key 保持完全一致（含大小写）：606 的 key 是小写 episode，
+    # 编码就应是 episode_000001，不再强制转大写。
+    return str(row["key"])
 
 
 def allocate_code(conn: sqlite3.Connection, type_id: int | None) -> str:
