@@ -32,10 +32,3 @@ export interface FieldUpdate {
   type?: FieldType
   sort_order?: number | null
 }
-
-export interface FieldTypeConflict {
-  resource_id: number
-  resource_code: string
-  title: string
-  value: string
-}

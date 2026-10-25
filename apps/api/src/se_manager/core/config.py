@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-from functools import lru_cache
 from pathlib import Path
 
 from pydantic import Field
@@ -33,8 +32,3 @@ class Settings(BaseSettings):
     @property
     def database_path(self) -> Path:
         return self.data_dir / "se-manager.db"
-
-
-@lru_cache(maxsize=1)
-def get_settings() -> Settings:
-    return Settings()

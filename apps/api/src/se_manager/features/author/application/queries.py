@@ -6,7 +6,6 @@ import sqlite3
 from typing import Any
 
 from se_manager.features.author.application.errors import AuthorNotFoundError
-from se_manager.features.author.domain.models import Author
 from se_manager.features.author.infrastructure import repository
 
 
@@ -54,10 +53,6 @@ def delete_preview(conn: sqlite3.Connection, author_id: int) -> dict[str, Any]:
         raise AuthorNotFoundError(f"作者不存在: {author_id}")
     counts = repository.delete_preview(conn, author_id)
     return {"author": {"id": author_id, "name": str(row["name"])}, **counts}
-
-
-def author_from_row(row: sqlite3.Row, type_ids: list[int]) -> Author:
-    return Author.from_mapping({**dict(row), "type_ids": type_ids})
 
 
 def export_rows(

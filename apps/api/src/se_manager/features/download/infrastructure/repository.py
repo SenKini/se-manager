@@ -158,16 +158,6 @@ def delete_records(conn: sqlite3.Connection, ids: Iterable[int]) -> list[int]:
     return found
 
 
-def urls_by_ids(conn: sqlite3.Connection, ids: Sequence[int]) -> dict[int, str]:
-    if not ids:
-        return {}
-    placeholders = ", ".join("?" for _ in ids)
-    rows = conn.execute(
-        f"SELECT id, url FROM download_record WHERE id IN ({placeholders})", list(ids)
-    ).fetchall()
-    return {int(row["id"]): str(row["url"]) for row in rows}
-
-
 def type_labels(conn: sqlite3.Connection, type_ids: Sequence[int]) -> dict[int, str]:
     if not type_ids:
         return {}

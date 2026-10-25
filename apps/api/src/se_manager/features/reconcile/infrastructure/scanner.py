@@ -27,10 +27,6 @@ class ScanResult:
     cancelled: bool
 
 
-class ScanCancelledError(RuntimeError):
-    """扫描被用户中断（保留已扫描条目由调用方处理）。"""
-
-
 def scan_tree(
     root: Path,
     *,

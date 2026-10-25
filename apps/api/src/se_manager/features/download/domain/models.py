@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import re
-from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
 
@@ -28,20 +27,6 @@ _DATE_PATTERN = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 
 class DownloadValidationError(ValueError):
     """下载记录字段或状态流转不合法，由用例层转成 400。"""
-
-
-@dataclass(frozen=True, slots=True)
-class DownloadRecord:
-    id: int
-    url: str
-    author: str | None = None
-    type_id: int | None = None
-    date: str | None = None
-    unzip_code: str | None = None
-    extraction_code: str | None = None
-    download_status_id: int = STATUS_PENDING
-    remark: str | None = None
-    path: str | None = None
 
 
 def normalize_url(value: object) -> str:
