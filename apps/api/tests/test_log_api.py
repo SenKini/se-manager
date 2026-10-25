@@ -1,0 +1,77 @@
+"""日志写入与查询（T015-T016）。"""
+
+from __future__ import annotations
+
+from collections.abc import Iterator
+
+import pytest
+from fastapi.testclient import TestClient
+
+from se_manager import create_app
+from se_manager.core.config import Settings
+from se_manager.core.db import Database
+from se_manager.features.log.application.queries import SUMMARY_LIMIT
+from se_manager.features.log.application.writer import write_log
+
+COMIC = 201
+
+
+@pytest.fixture
+def client(settings: Settings) -> Iterator[TestClient]:
+    with TestClient(create_app(settings)) as test_client:
+        yield test_client
+
+
+def _create(client: TestClient, title: str = "测试资源") -> dict[str, object]:
+    response = client.post("/api/resources", json={"title": title, "type_id": COMIC})
+    assert response.status_code == 201, response.text
+    body: dict[str, object] = response.json()
+    return body
+
+
+def test_create_and_update_append_logs(client: TestClient) -> None:
+    created = _create(client)
+    assert (
+        client.patch(f"/api/resources/{created['id']}", json={"title": "改名"}).status_code == 200
+    )
+
+    body = client.get("/api/logs").json()
+    assert body["total"] == 2
+    latest, first = body["items"]
+    assert latest["type"] == "INFO"
+    assert "编辑资源 COMIC_000001" in latest["summary"]
+    assert "标题 测试资源→改名" in latest["summary"]
+    assert "资源新增：COMIC_000001 测试资源" in first["summary"]
+
+    detail = client.get(f"/api/logs/{latest['id']}").json()
+    assert detail["content"].startswith("编辑资源 COMIC_000001")
+
+
+def test_filter_by_level_and_keyword(client: TestClient) -> None:
+    _create(client)
+
+    info = client.get("/api/logs", params={"level": "INFO"}).json()
+    errors = client.get("/api/logs", params={"level": "ERROR"}).json()
+    keyword = client.get("/api/logs", params={"keyword": "资源新增"}).json()
+
+    assert info["total"] == 1
+    assert errors["total"] == 0
+    assert keyword["total"] == 1
+
+
+def test_list_truncates_long_content(settings: Settings, database: Database) -> None:
+    long_content = "x" * (SUMMARY_LIMIT + 20)
+    with database.transaction() as conn:
+        write_log(conn, content=long_content)
+
+    with TestClient(create_app(settings)) as client:
+        item = client.get("/api/logs").json()["items"][0]
+
+    assert item["summary"].endswith("…")
+    assert len(item["summary"]) == SUMMARY_LIMIT + 1
+
+
+def test_missing_log_returns_404(client: TestClient) -> None:
+    response = client.get("/api/logs/999999")
+    assert response.status_code == 404
+    assert response.json()["code"] == "log_not_found"

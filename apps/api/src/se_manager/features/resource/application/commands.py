@@ -3,9 +3,11 @@
 from __future__ import annotations
 
 import sqlite3
+from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 
+from se_manager.features.log.application.writer import write_log
 from se_manager.features.resource.application import queries
 from se_manager.features.resource.application.codes import allocate_code
 from se_manager.features.resource.application.errors import ValidationError
@@ -14,6 +16,19 @@ from se_manager.features.resource.infrastructure import repository
 
 _TEXT_FIELDS = ("alias", "cover_path", "date", "remark")
 _INT_FIELDS = ("type_id", "author_id", "correction_id")
+
+# 变更日志用的字段中文名（R-047：记改前值 → 改后值）。
+_DIFF_LABELS: tuple[tuple[str, str], ...] = (
+    ("title", "标题"),
+    ("alias", "别名"),
+    ("type_id", "类型"),
+    ("author_id", "作者"),
+    ("correction_id", "修正情况"),
+    ("date", "日期"),
+    ("file_path", "文件路径"),
+    ("cover_path", "封面路径"),
+    ("remark", "备注"),
+)
 
 
 def create_resource(
@@ -45,13 +60,15 @@ def create_resource(
         "remark": _optional_text(remark),
     }
     resource_id = repository.insert_resource(conn, data)
-    return queries.get_detail(conn, resource_id)
+    detail = queries.get_detail(conn, resource_id)
+    write_log(conn, content=f"资源新增：{detail['code']} {detail['title']}")
+    return detail
 
 
 def update_resource(
     conn: sqlite3.Connection, resource_id: int, **changes: object
 ) -> dict[str, Any]:
-    queries.get_detail(conn, resource_id)
+    before = queries.get_detail(conn, resource_id)
     data: dict[str, Any] = {}
     if "title" in changes:
         data["title"] = _require_title(changes["title"])
@@ -68,7 +85,33 @@ def update_resource(
         data["file_path"] = normalized_path
         data["file_type_id"] = _detect_file_type(normalized_path)
     repository.update_resource(conn, resource_id, data)
-    return queries.get_detail(conn, resource_id)
+    after = queries.get_detail(conn, resource_id)
+    parts = _describe_changes(before, after, data)
+    if parts:
+        write_log(conn, content=f"编辑资源 {after['code']}：" + "；".join(parts))
+    return after
+
+
+def _describe_changes(
+    before: Mapping[str, Any],
+    after: Mapping[str, Any],
+    changed: Mapping[str, Any],
+) -> list[str]:
+    parts: list[str] = []
+    for name, label in _DIFF_LABELS:
+        if name not in changed:
+            continue
+        old = _display(before.get(name))
+        new = _display(after.get(name))
+        if old != new:
+            parts.append(f"{label} {old}→{new}")
+    return parts
+
+
+def _display(value: object) -> str:
+    if value is None or value == "":
+        return "无"
+    return str(value)
 
 
 def _ensure_type(conn: sqlite3.Connection, type_id: int | None) -> None:
