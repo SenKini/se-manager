@@ -9,7 +9,7 @@ interface NavItem {
 
 const navItems: NavItem[] = [
   { label: '资源', to: '/resources' },
-  { label: '归档' },
+  { label: '归档', to: '/archive' },
   { label: '下载记录', to: '/downloads' },
   { label: '作者', to: '/authors' },
   { label: '目录配置', to: '/configs' },

@@ -1,0 +1,101 @@
+"""归档读用例：预检、来源清单、扫描范围与编号预览（R-001 – R-006）。"""
+
+from __future__ import annotations
+
+import sqlite3
+from pathlib import Path
+from typing import Any
+
+from se_manager.features.archive.application.errors import ArchiveInvalidError
+from se_manager.features.archive.domain import models
+from se_manager.features.archive.infrastructure import files
+from se_manager.features.config.application import queries as config_queries
+from se_manager.features.config.application.errors import MainDirMissingError
+from se_manager.features.config.domain.models import DIR_TYPE_ARCHIVE, DIR_TYPE_RESOURCE
+from se_manager.features.download.application import queries as download_queries
+from se_manager.features.resource.application.codes import peek_code
+
+
+def preflight(conn: sqlite3.Connection) -> dict[str, Any]:
+    """入口页需要的两侧主目录与可归档数量；缺任一侧只给原因，不抛错。"""
+    archive = _main_dir(conn, DIR_TYPE_ARCHIVE)
+    data = _main_dir(conn, DIR_TYPE_RESOURCE)
+    archivable = download_queries.list_archivable(conn)
+    blocked: str | None = None
+    if archive is None:
+        blocked = "还没有设置归档目录主目录，请先到目录配置里指定"
+    elif data is None:
+        blocked = "还没有设置数据目录主目录，无法归档"
+    return {
+        "archive_dir": archive,
+        "data_dir": data,
+        "archivable_downloads": archivable["total"],
+        "archive_subdirs": 0
+        if archive is None
+        else len(files.scan_directory(Path(archive["path"]))),
+        "blocked_reason": blocked,
+    }
+
+
+def list_downloads(conn: sqlite3.Connection) -> dict[str, Any]:
+    return download_queries.list_archivable(conn)
+
+
+def list_subdirs(conn: sqlite3.Connection) -> dict[str, Any]:
+    archive = _require_main_dir(conn, DIR_TYPE_ARCHIVE)
+    root = Path(str(archive["path"]))
+    if not root.is_dir():
+        raise ArchiveInvalidError(f"归档主目录不存在: {root}")
+    items = [
+        {
+            "name": entry.name,
+            "path": entry.path,
+            "entry_count": len(entry.children),
+            "modified_at": entry.modified_at,
+        }
+        for entry in files.scan_directory(root)
+        if entry.is_dir
+    ]
+    return {"root": str(root), "items": items}
+
+
+def scan_scope(conn: sqlite3.Connection, raw_path: object) -> dict[str, Any]:
+    archive = _require_main_dir(conn, DIR_TYPE_ARCHIVE)
+    root = Path(str(archive["path"]))
+    scope = models.normalize_path(raw_path)
+    if not models.is_within(scope, root):
+        raise ArchiveInvalidError(f"扫描范围必须是归档主目录下的子目录: {scope}")
+    if not scope.is_dir():
+        raise ArchiveInvalidError(f"扫描范围不存在: {scope}")
+    entries = files.scan_directory(scope)
+    return {
+        "root": str(root),
+        "scope": str(scope),
+        "items": [entry.to_dict() for entry in entries],
+        "total": len(entries),
+    }
+
+
+def preview_codes(conn: sqlite3.Connection, type_ids: list[int | None]) -> dict[str, Any]:
+    """只读预览下一批编号，不占用流水号（设计 09）。"""
+    counters: dict[int | None, int] = {}
+    codes: list[str | None] = []
+    for type_id in type_ids:
+        offset = counters.get(type_id, 0)
+        counters[type_id] = offset + 1
+        codes.append(peek_code(conn, type_id, offset=offset))
+    return {"codes": codes}
+
+
+def _main_dir(conn: sqlite3.Connection, type_id: int) -> dict[str, Any] | None:
+    try:
+        return config_queries.main_dir(conn, type_id)
+    except MainDirMissingError:
+        return None
+
+
+def _require_main_dir(conn: sqlite3.Connection, type_id: int) -> dict[str, Any]:
+    directory = _main_dir(conn, type_id)
+    if directory is None:
+        raise ArchiveInvalidError("还没有设置归档目录主目录，请先到目录配置里指定")
+    return directory

@@ -1,0 +1,126 @@
+export type ArchiveSource = 'download' | 'scan'
+
+export interface ArchiveDir {
+  id: number
+  path: string
+  type_id: number | null
+  type_label: string | null
+}
+
+export interface Preflight {
+  archive_dir: ArchiveDir | null
+  data_dir: ArchiveDir | null
+  archivable_downloads: number
+  archive_subdirs: number
+  blocked_reason: string | null
+}
+
+export interface ArchivableDownload {
+  id: number
+  url: string
+  author: string | null
+  type_id: number | null
+  date: string | null
+  path: string | null
+  type_label: string | null
+}
+
+export interface ArchiveSubdir {
+  name: string
+  path: string
+  entry_count: number
+  modified_at: string
+}
+
+export interface ScanEntry {
+  name: string
+  path: string
+  is_dir: boolean
+  size_bytes: number
+  modified_at: string
+  children: ScanEntry[]
+}
+
+export interface ArchiveChildInput {
+  name: string
+  title?: string | null
+  type_id?: number | null
+  author_id?: number | null
+  date?: string | null
+  remark?: string | null
+}
+
+export interface ArchiveItemInput {
+  download_id?: number | null
+  path?: string | null
+  title?: string | null
+  type_id?: number | null
+  author_id?: number | null
+  correction_id?: number | null
+  date?: string | null
+  remark?: string | null
+  children?: ArchiveChildInput[]
+}
+
+export interface ScanChildOption {
+  name: string
+  path: string
+  is_dir: boolean
+  size_bytes: number
+}
+
+export interface ArchiveBatchItem extends ArchiveItemInput {
+  key: string
+  display_path: string
+  size_bytes: number
+  modified_at: string
+  child_options: ScanChildOption[]
+}
+
+export interface DictOption {
+  id: number
+  label: string
+  value: string | null
+}
+
+export interface ArchiveBatch {
+  source: ArchiveSource
+  items: ArchiveBatchItem[]
+}
+
+export interface ArchiveResultChild {
+  resource_id: number
+  code: string
+  title: string
+}
+
+export interface ArchiveResultItem {
+  resource_id: number
+  code: string
+  title: string
+  file_path: string
+  children: ArchiveResultChild[]
+  download_id?: number
+  url?: string
+}
+
+export interface ArchiveErrorItem {
+  index: number
+  title: string
+  reason: string
+}
+
+export interface ArchiveResult {
+  source: ArchiveSource
+  succeeded: number
+  failed: number
+  items: ArchiveResultItem[]
+  errors: ArchiveErrorItem[]
+}
+
+export interface ScanScope {
+  root: string
+  scope: string
+  items: ScanEntry[]
+  total: number
+}
