@@ -4,15 +4,18 @@ import { useRouter } from 'vue-router'
 
 import AppShell from '@/components/AppShell.vue'
 
-import { listResources, listResourceTypes } from '../api'
+import { listOptions } from '@/features/dictionary/api'
+import { RESOURCE_TYPE_ROOT_ID } from '@/features/dictionary/types'
+import { listResources } from '../api'
 import ResourceCardGrid from '../components/ResourceCardGrid.vue'
-import type { Resource, ResourceTypeOption } from '../types'
+import type { DictNode } from '@/features/dictionary/types'
+import type { Resource } from '../types'
 
 const PAGE_SIZE = 20
 
 const router = useRouter()
 const items = ref<Resource[]>([])
-const types = ref<ResourceTypeOption[]>([])
+const types = ref<DictNode[]>([])
 const total = ref(0)
 const page = ref(1)
 const typeId = ref<number | null>(null)
@@ -45,7 +48,7 @@ async function load() {
 
 async function loadTypes() {
   try {
-    types.value = await listResourceTypes()
+    types.value = await listOptions(RESOURCE_TYPE_ROOT_ID)
   } catch (cause) {
     error.value = cause instanceof Error ? cause.message : String(cause)
   }

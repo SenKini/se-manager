@@ -7,9 +7,27 @@ import * as resourceApi from '@/features/resource/api'
 import ResourceFormView from '@/features/resource/pages/ResourceFormView.vue'
 import type { Resource } from '@/features/resource/types'
 
+vi.mock('@/features/field/api', () => ({
+  listFields: vi.fn(async () => [
+    {
+      id: 9,
+      type_id: 201,
+      key: 'pages',
+      label: '页数',
+      type: 'number',
+      sort_order: 0,
+      value_count: 0,
+    },
+  ]),
+}))
+
+vi.mock('@/features/dictionary/api', () => ({
+  listOptions: vi.fn(async () => [
+    { id: 201, parent_id: 2, key: 'COMIC', value: null, label: '漫画', depth: 2, builtin: true },
+  ]),
+}))
+
 vi.mock('@/features/resource/api', () => ({
-  listResourceTypes: vi.fn(async () => [{ id: 201, key: 'COMIC', label: '漫画' }]),
-  listFieldDefinitions: vi.fn(async () => []),
   getResource: vi.fn(),
   createResource: vi.fn(),
   updateResource: vi.fn(),
@@ -114,6 +132,41 @@ describe('ResourceFormView 封面选择', () => {
 
     expect((wrapper.get('[data-test="cover"]').element as HTMLInputElement).value).toBe(
       'existing.png',
+    )
+  })
+})
+
+describe('ResourceFormView 扩展字段', () => {
+  it('按字段类型渲染输入并在保存时提交扩展值', async () => {
+    api.getResource.mockResolvedValue(
+      resource({
+        extras: [
+          {
+            field_id: 9,
+            field_key: 'pages',
+            field_label: '页数',
+            field_type: 'number',
+            value: '120',
+          },
+        ],
+      }),
+    )
+    api.updateResource.mockResolvedValue(resource())
+    const { wrapper } = await mountForm('/resources/1/edit')
+
+    expect(wrapper.text()).toContain('扩展字段')
+    expect(wrapper.text()).toContain('页数')
+    const numberInput = wrapper.find('.el-input-number input')
+    expect(numberInput.exists()).toBe(true)
+    expect((numberInput.element as HTMLInputElement).value).toBe('120')
+
+    await numberInput.setValue('130')
+    await wrapper.get('form').trigger('submit')
+    await flushPromises()
+
+    expect(api.updateResource).toHaveBeenCalledWith(
+      1,
+      expect.objectContaining({ extras: [{ field_id: 9, value: '130' }] }),
     )
   })
 })

@@ -85,6 +85,37 @@ def update_resource(conn: sqlite3.Connection, resource_id: int, data: Mapping[st
     )
 
 
+_EXTRA_SELECT = """
+    SELECT e.field_id, e.value,
+           f.key   AS field_key,
+           f.label AS field_label,
+           f.type  AS field_type
+      FROM resource_extra e
+      JOIN resource_type_field f ON f.id = e.field_id
+     WHERE e.resource_id = ?
+     ORDER BY f.sort_order, f.id
+"""
+
+
+def list_extras(conn: sqlite3.Connection, resource_id: int) -> list[dict[str, Any]]:
+    rows = conn.execute(_EXTRA_SELECT, (resource_id,)).fetchall()
+    return [dict(row) for row in rows]
+
+
+def replace_extras(
+    conn: sqlite3.Connection, resource_id: int, values: Mapping[int, str | None]
+) -> None:
+    """整体替换某资源的扩展值：先清空再写入非空值。"""
+    conn.execute("DELETE FROM resource_extra WHERE resource_id = ?", (resource_id,))
+    rows = [
+        (resource_id, field_id, value) for field_id, value in values.items() if value is not None
+    ]
+    if rows:
+        conn.executemany(
+            "INSERT INTO resource_extra (resource_id, field_id, value) VALUES (?, ?, ?)", rows
+        )
+
+
 def _where(type_id: int | None, keyword: str | None) -> tuple[str, list[Any]]:
     clauses = ["r.parent_id IS NULL", "r.level = 0"]
     params: list[Any] = []
@@ -99,24 +130,6 @@ def _where(type_id: int | None, keyword: str | None) -> tuple[str, list[Any]]:
 
 def rows_to_mappings(rows: Sequence[sqlite3.Row]) -> list[dict[str, Any]]:
     return [dict(row) for row in rows]
-
-
-def list_resource_types(conn: sqlite3.Connection) -> list[sqlite3.Row]:
-    """可用于资源表单一层的类型（资源类型大类下的直接子节点）。"""
-    rows = conn.execute(
-        "SELECT id, key, label FROM resource_type WHERE parent_id = ? ORDER BY id",
-        (RESOURCE_TYPE_ROOT_ID,),
-    ).fetchall()
-    return list(rows)
-
-
-def list_field_definitions(conn: sqlite3.Connection, type_id: int) -> list[sqlite3.Row]:
-    rows = conn.execute(
-        "SELECT id, key, label, type, sort_order FROM resource_type_field "
-        "WHERE type_id = ? ORDER BY sort_order, id",
-        (type_id,),
-    ).fetchall()
-    return list(rows)
 
 
 def type_belongs_to_resources(conn: sqlite3.Connection, type_id: int) -> bool:

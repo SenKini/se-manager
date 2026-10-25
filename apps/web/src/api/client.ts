@@ -1,12 +1,14 @@
 export class ApiError extends Error {
   readonly status: number
   readonly code: string
+  readonly details: unknown
 
-  constructor(status: number, code: string, message: string) {
+  constructor(status: number, code: string, message: string, details?: unknown) {
     super(message)
     this.name = 'ApiError'
     this.status = status
     this.code = code
+    this.details = details
   }
 }
 
@@ -16,11 +18,16 @@ interface RequestOptions extends Omit<RequestInit, 'body'> {
 
 async function readError(response: Response): Promise<ApiError> {
   try {
-    const payload = (await response.json()) as { code?: string; message?: string }
+    const payload = (await response.json()) as {
+      code?: string
+      message?: string
+      details?: unknown
+    }
     return new ApiError(
       response.status,
       payload.code ?? 'unknown_error',
       payload.message ?? response.statusText,
+      payload.details,
     )
   } catch {
     return new ApiError(response.status, 'unknown_error', response.statusText)

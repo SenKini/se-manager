@@ -4,9 +4,12 @@ import { useRoute, useRouter } from 'vue-router'
 
 import AppShell from '@/components/AppShell.vue'
 
-import { createResource, getResource, listResourceTypes, pickFile, updateResource } from '../api'
+import { listOptions } from '@/features/dictionary/api'
+import { RESOURCE_TYPE_ROOT_ID } from '@/features/dictionary/types'
+import { createResource, getResource, pickFile, updateResource } from '../api'
 import ExtraFieldSection from '../components/ExtraFieldSection.vue'
-import type { ResourceInput, ResourceTypeOption } from '../types'
+import type { DictNode } from '@/features/dictionary/types'
+import type { ExtraInput, ResourceInput } from '../types'
 
 const route = useRoute()
 const router = useRouter()
@@ -22,9 +25,10 @@ const form = reactive({
   remark: '',
 })
 
+const extras = ref<Record<number, string>>({})
 const code = ref('')
 const authorName = ref('')
-const types = ref<ResourceTypeOption[]>([])
+const types = ref<DictNode[]>([])
 const submitting = ref(false)
 const picking = ref(false)
 const error = ref('')
@@ -42,7 +46,7 @@ function blankToNull(value: string): string | null {
 }
 
 async function loadTypes() {
-  types.value = await listResourceTypes()
+  types.value = await listOptions(RESOURCE_TYPE_ROOT_ID)
 }
 
 async function loadExisting(id: number) {
@@ -57,6 +61,9 @@ async function loadExisting(id: number) {
   form.coverPath = data.cover_path ?? ''
   form.filePath = data.file_path ?? ''
   form.remark = data.remark ?? ''
+  extras.value = Object.fromEntries(
+    (data.extras ?? []).map((item) => [item.field_id, item.value ?? '']),
+  )
 }
 
 async function save() {
@@ -72,6 +79,7 @@ async function save() {
     cover_path: blankToNull(form.coverPath),
     file_path: blankToNull(form.filePath),
     remark: blankToNull(form.remark),
+    extras: buildExtras(),
   }
   try {
     if (resourceId.value === null) {
@@ -85,6 +93,17 @@ async function save() {
   } finally {
     submitting.value = false
   }
+}
+
+function onTypeChange() {
+  extras.value = {}
+}
+
+function buildExtras(): ExtraInput[] {
+  return Object.entries(extras.value).map(([fieldId, value]) => ({
+    field_id: Number(fieldId),
+    value: blankToNull(value),
+  }))
 }
 
 async function pickCover() {
@@ -155,7 +174,13 @@ onMounted(async () => {
             <el-input data-test="title" v-model="form.title" placeholder="资源标题" clearable />
           </el-form-item>
           <el-form-item label="类型">
-            <el-select data-test="type" v-model="form.typeId" placeholder="选择类型" clearable>
+            <el-select
+              data-test="type"
+              v-model="form.typeId"
+              placeholder="选择类型"
+              clearable
+              @change="onTypeChange"
+            >
               <el-option
                 v-for="type in types"
                 :key="type.id"
@@ -206,7 +231,7 @@ onMounted(async () => {
           <el-input v-model="form.remark" type="textarea" :rows="3" placeholder="补充说明" />
         </el-form-item>
 
-        <ExtraFieldSection :type-id="form.typeId" />
+        <ExtraFieldSection v-model="extras" :type-id="form.typeId" />
 
         <footer class="form-foot">
           <el-button @click="goBack">取消</el-button>

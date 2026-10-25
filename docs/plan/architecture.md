@@ -31,6 +31,7 @@
 - **事务**：`core.db.Database.session()` 的 contextmanager 是用例的事务边界，一个用例一个连接一个事务；仓储不自开事务。
 - **归档**：`archive.application` 调 `resource.application` 分配编号（同一事务内）、`core` 的文件操作、`download.application` 改状态、`log` 写日志。文件移动不可回滚，所以顺序固定为「校验 → 编号 → 移动 → 写库 → 提交」，移动后任何异常都必须把文件移回。
 - **对账**：后台线程扫描（不阻塞 HTTP），进度写内存状态，取消用 `threading.Event`；结果只落内存与导出，不写表。
+- **下拉与扩展字段**：所有下拉（资源类型、修正情况、下载状态、作者类型）统一读 `GET /api/dictionaries/options?root_id=`，不再有大类专用端点；资源表单的扩展字段由 `GET /api/fields?type_id=` 动态渲染，保存时整组提交 `extras`，后端按 `applicable_definitions`（自身类型优先、再祖先链）校验字段归属与值类型。
 - **前端**：Pinia 只放跨页状态（当前筛选、字典缓存）；每页自己的表单状态留在组件里。
 
 ## 关键实体

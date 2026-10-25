@@ -1,13 +1,6 @@
 import { api } from '@/api/client'
 
-import type {
-  FieldDefinition,
-  Resource,
-  ResourceInput,
-  ResourceListParams,
-  ResourcePage,
-  ResourceTypeOption,
-} from './types'
+import type { Resource, ResourceInput, ResourceListParams, ResourcePage } from './types'
 
 function query(params: ResourceListParams): string {
   const search = new URLSearchParams()
@@ -21,14 +14,6 @@ function query(params: ResourceListParams): string {
 
 export function listResources(params: ResourceListParams = {}): Promise<ResourcePage> {
   return api.get<ResourcePage>(`/resources${query(params)}`)
-}
-
-export function listResourceTypes(): Promise<ResourceTypeOption[]> {
-  return api.get<ResourceTypeOption[]>('/resources/types')
-}
-
-export function listFieldDefinitions(typeId: number): Promise<FieldDefinition[]> {
-  return api.get<FieldDefinition[]>(`/resources/field-definitions?type_id=${typeId}`)
 }
 
 export function getResource(id: number): Promise<Resource> {

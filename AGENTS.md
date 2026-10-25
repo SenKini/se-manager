@@ -52,8 +52,11 @@ pytest（`filterwarnings=error`）、前端 typecheck、ESLint、Prettier、Vite
 - Python：ruff format（行宽 100）、ruff check（E/F/W/I/UP/B/SIM/C4/RUF/C90）、mypy strict；公共 API 要类型标注；
 - 前端：TypeScript strict（含 `noUncheckedIndexedAccess`）、Vue 3 `<script setup lang="ts">`、Prettier（无分号、单引号、100 列）；
 - 界面一律用 Element Plus（`el-table`/`el-form`/`el-dialog`/`el-menu` 等），主题变量只在 `apps/web/src/styles/element-theme.css` 映射到设计 token，不在页面里手写等价控件；
-- HTTP 错误统一抛 `se_manager.core.errors.AppError(code, status_code, message)`，由全局处理器转成 JSON；
+- HTTP 错误统一抛 `se_manager.core.errors.AppError(code, status_code, message)`（需要带冲突清单时传 `details=`），由全局处理器转成 JSON；
 - 需要用户挑本地文件（封面等）时调 `POST /api/files/pick`（后端 `core/filedialog.py` 弹 Windows 原生对话框，取消返回 `{"path": null}`，非 Windows 返回 501），前端用 `features/resource/api.ts` 的 `pickFile()`；
+- 下拉选项一律走字典：`GET /api/dictionaries/options?root_id=`（资源类型 2、修正情况 5…），前端用 `features/dictionary/api.ts` 的 `listOptions(rootId)`，不要新增大类专用的选项端点；
+- 扩展字段定义只挂资源类型（201–205 与三级 606）的下级：`GET /api/fields?type_id=` 取定义、`PATCH /api/fields/{id}` 改类型（存量值解析失败返回 409 与 `details.conflicts`），资源读写的 `extras: [{field_id, value}]` 由后端按定义校验类型；
+- 字典项/字段被引用时不要硬删：字典批量删返回 `skipped` 与中文原因，字段删除依赖 `resource_extra` 的级联；
 - 数据库连接必须经由 `core/db.py` 的 `Database`（已开启 `PRAGMA foreign_keys=ON` 与 WAL），不要自己 `sqlite3.connect`；
 - 时间一律存 `YYYY-MM-DD HH:MM:SS` 文本（本地时区），排序即时间序。
 
@@ -74,7 +77,7 @@ pytest（`filterwarnings=error`）、前端 typecheck、ESLint、Prettier、Vite
 
 ## 文档
 
-- 架构决策：`docs/adr/`（monorepo 分片、SQLite 迁移、Nuitka 打包、桌面外壳与单文件发行）
+- 架构决策：`docs/adr/`（monorepo 分片、SQLite 迁移、Nuitka 打包、桌面外壳与单文件发行、Element Plus）
 - 开发计划（里程碑/切片/任务）：`docs/plan/`，开工先看 `progress.md` 与 `tasks/<当前里程碑>.md`
 - 工程健康基线：`docs/health/baseline.md`
 - 需求与设计稿：`docs/需求文档.md`、`docs/design/`

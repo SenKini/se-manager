@@ -15,6 +15,7 @@ export interface Resource {
   file_path: string | null
   file_type_id: number | null
   remark: string | null
+  extras?: ExtraValue[]
 }
 
 export interface ResourcePage {
@@ -24,18 +25,17 @@ export interface ResourcePage {
   size: number
 }
 
-export interface ResourceTypeOption {
-  id: number
-  key: string
-  label: string
+export interface ExtraValue {
+  field_id: number
+  field_key: string
+  field_label: string
+  field_type: string
+  value: string | null
 }
 
-export interface FieldDefinition {
-  id: number
-  key: string
-  label: string
-  type: string
-  sort_order: number
+export interface ExtraInput {
+  field_id: number
+  value: string | null
 }
 
 export interface ResourceInput {
@@ -48,6 +48,7 @@ export interface ResourceInput {
   date?: string | null
   file_path?: string | null
   remark?: string | null
+  extras?: ExtraInput[]
 }
 
 export interface ResourceListParams {

@@ -12,15 +12,16 @@ class AppError(Exception):
     code = "app_error"
     status_code = 400
 
-    def __init__(self, message: str) -> None:
+    def __init__(self, message: str, *, details: object | None = None) -> None:
         super().__init__(message)
         self.message = message
+        self.details = details
 
 
 def register_error_handlers(app: FastAPI) -> None:
     @app.exception_handler(AppError)
     async def handle_app_error(_request: Request, exc: AppError) -> JSONResponse:
-        return JSONResponse(
-            status_code=exc.status_code,
-            content={"code": exc.code, "message": exc.message},
-        )
+        content: dict[str, object] = {"code": exc.code, "message": exc.message}
+        if exc.details is not None:
+            content["details"] = exc.details
+        return JSONResponse(status_code=exc.status_code, content=content)

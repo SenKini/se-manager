@@ -1,0 +1,115 @@
+"""资源扩展值的读写与类型校验（R-018）。"""
+
+from __future__ import annotations
+
+from collections.abc import Iterator
+
+import pytest
+from fastapi.testclient import TestClient
+
+from se_manager import create_app
+from se_manager.core.config import Settings
+
+COMIC = 201
+ANIME = 203
+
+
+@pytest.fixture
+def client(settings: Settings) -> Iterator[TestClient]:
+    with TestClient(create_app(settings)) as test_client:
+        yield test_client
+
+
+def _field(client: TestClient, *, type_id: int = COMIC, key: str = "pages", **extra: object) -> int:
+    payload = {"type_id": type_id, "key": key, "label": "页数", **extra}
+    response = client.post("/api/fields", json=payload)
+    assert response.status_code == 201, response.text
+    field_id: int = response.json()["id"]
+    return field_id
+
+
+def _create(client: TestClient, field_id: int, value: object) -> dict[str, object]:
+    response = client.post(
+        "/api/resources",
+        json={
+            "title": "扩展值测试",
+            "type_id": COMIC,
+            "extras": [{"field_id": field_id, "value": value}],
+        },
+    )
+    assert response.status_code == 201, response.text
+    body: dict[str, object] = response.json()
+    return body
+
+
+def test_create_resource_with_extras(client: TestClient) -> None:
+    field_id = _field(client, type="number")
+    body = _create(client, field_id, "120")
+    resource_id = body["id"]
+
+    extras = body["extras"]
+    assert isinstance(extras, list)
+    assert extras[0]["field_key"] == "pages"
+    assert extras[0]["field_label"] == "页数"
+    assert extras[0]["value"] == "120"
+
+    detail = client.get(f"/api/resources/{resource_id}").json()
+    assert detail["extras"][0]["value"] == "120"
+
+
+def test_invalid_extra_value_is_rejected(client: TestClient) -> None:
+    field_id = _field(client)
+    response = client.post(
+        "/api/resources",
+        json={
+            "title": "非法值",
+            "type_id": COMIC,
+            "extras": [{"field_id": field_id, "value": None}],
+        },
+    )
+    assert response.status_code == 201
+
+    other = _field(client, key="volume", type="number", label="卷数")
+    bad = client.post(
+        "/api/resources",
+        json={
+            "title": "非法值",
+            "type_id": COMIC,
+            "extras": [{"field_id": other, "value": "第一"}],
+        },
+    )
+    assert bad.status_code == 400
+    assert bad.json()["code"] == "invalid_request"
+    assert "不是合法数字" in bad.json()["message"]
+
+    foreign = _field(client, type_id=ANIME, key="studio", label="制作公司")
+    rejected = client.post(
+        "/api/resources",
+        json={
+            "title": "越类型",
+            "type_id": COMIC,
+            "extras": [{"field_id": foreign, "value": "x"}],
+        },
+    )
+    assert rejected.status_code == 400
+    assert "没有此扩展字段" in rejected.json()["message"]
+
+
+def test_update_replaces_extras_and_logs_diff(client: TestClient) -> None:
+    field_id = _field(client)
+    body = _create(client, field_id, "20")
+    resource_id = body["id"]
+
+    updated = client.patch(
+        f"/api/resources/{resource_id}", json={"extras": [{"field_id": field_id, "value": "30"}]}
+    )
+    assert updated.status_code == 200, updated.text
+    assert updated.json()["extras"][0]["value"] == "30"
+
+    cleared = client.patch(f"/api/resources/{resource_id}", json={"extras": []})
+    assert cleared.status_code == 200, cleared.text
+    assert cleared.json()["extras"] == []
+
+    logs = client.get("/api/logs", params={"keyword": "扩展字段"}).json()
+    assert any("扩展字段 页数 20→30" in item["summary"] for item in logs["items"])
+    assert any("扩展字段 页数 30→无" in item["summary"] for item in logs["items"])

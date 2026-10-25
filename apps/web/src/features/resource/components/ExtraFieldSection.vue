@@ -1,28 +1,39 @@
 <script setup lang="ts">
 import { ref, watch } from 'vue'
 
-import { listFieldDefinitions } from '../api'
-import type { FieldDefinition } from '../types'
+import { listFields } from '@/features/field/api'
+import type { FieldDefinition } from '@/features/field/types'
+
+import ExtraFieldInput from './ExtraFieldInput.vue'
 
 const props = defineProps<{ typeId: number | null }>()
+const values = defineModel<Record<number, string>>({ required: true })
 const fields = ref<FieldDefinition[]>([])
 
 watch(
   () => props.typeId,
   async (typeId) => {
-    fields.value = typeId === null ? [] : await listFieldDefinitions(typeId)
+    fields.value = typeId === null ? [] : await listFields(typeId)
   },
   { immediate: true },
 )
+
+function setValue(fieldId: number, value: string) {
+  values.value = { ...values.value, [fieldId]: value }
+}
 </script>
 
 <template>
   <section v-if="fields.length" class="extra">
     <h2>扩展字段</h2>
-    <p class="hint">字段定义来自「字段」模块，按资源类型自动带出。</p>
+    <p class="hint">字段定义来自「字段」模块，按资源类型自动带出，保存时按字段类型校验。</p>
     <div class="form-grid">
       <el-form-item v-for="field in fields" :key="field.id" :label="field.label">
-        <el-input disabled placeholder="待接入" />
+        <ExtraFieldInput
+          :field="field"
+          :model-value="values[field.id] ?? ''"
+          @update:model-value="(value: string) => setValue(field.id, value)"
+        />
       </el-form-item>
     </div>
   </section>

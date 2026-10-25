@@ -13,6 +13,13 @@ from se_manager.features.resource.application import commands, queries
 router = APIRouter(prefix="/resources", tags=["resource"])
 
 
+class ExtraPayload(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    field_id: int
+    value: str | None = None
+
+
 class ResourcePayload(BaseModel):
     """新增与编辑共用：未出现的字段不改，出现的空值清空。"""
 
@@ -27,6 +34,7 @@ class ResourcePayload(BaseModel):
     date: str | None = None
     file_path: str | None = None
     remark: str | None = None
+    extras: list[ExtraPayload] | None = None
 
 
 @router.get("")
@@ -39,18 +47,6 @@ def list_resources(
 ) -> dict[str, Any]:
     with _database(request).session() as conn:
         return queries.list_page(conn, type_id=type_id, keyword=keyword, page=page, size=size)
-
-
-@router.get("/types")
-def list_types(request: Request) -> list[dict[str, Any]]:
-    with _database(request).session() as conn:
-        return queries.list_types(conn)
-
-
-@router.get("/field-definitions")
-def list_field_definitions(request: Request, type_id: int = Query(...)) -> list[dict[str, Any]]:
-    with _database(request).session() as conn:
-        return queries.list_fields(conn, type_id)
 
 
 @router.get("/{resource_id}")

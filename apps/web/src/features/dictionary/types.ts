@@ -1,3 +1,7 @@
+/** 字典大类固定 id（0002_seed.sql）。 */
+export const RESOURCE_TYPE_ROOT_ID = 2
+export const RESOURCE_CORRECTION_ROOT_ID = 5
+
 export interface DictNode {
   id: number
   parent_id: number | null

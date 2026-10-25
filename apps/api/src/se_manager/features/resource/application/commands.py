@@ -5,8 +5,10 @@ from __future__ import annotations
 import sqlite3
 from collections.abc import Mapping
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
+from se_manager.features.field.application import queries as field_queries
+from se_manager.features.field.domain.models import FieldValidationError, parse_value
 from se_manager.features.log.application.writer import write_log
 from se_manager.features.resource.application import queries
 from se_manager.features.resource.application.codes import allocate_code
@@ -43,6 +45,7 @@ def create_resource(
     date: str | None = None,
     file_path: str | None = None,
     remark: str | None = None,
+    extras: list[Mapping[str, Any]] | None = None,
 ) -> dict[str, Any]:
     _ensure_type(conn, type_id)
     normalized_path = _normalize_path(file_path)
@@ -60,6 +63,8 @@ def create_resource(
         "remark": _optional_text(remark),
     }
     resource_id = repository.insert_resource(conn, data)
+    if extras is not None:
+        _replace_extras(conn, resource_id, type_id, extras)
     detail = queries.get_detail(conn, resource_id)
     write_log(conn, content=f"资源新增：{detail['code']} {detail['title']}")
     return detail
@@ -69,24 +74,15 @@ def update_resource(
     conn: sqlite3.Connection, resource_id: int, **changes: object
 ) -> dict[str, Any]:
     before = queries.get_detail(conn, resource_id)
-    data: dict[str, Any] = {}
-    if "title" in changes:
-        data["title"] = _require_title(changes["title"])
-    for name in _TEXT_FIELDS:
-        if name in changes:
-            data[name] = _optional_text(changes[name])
-    for name in _INT_FIELDS:
-        if name in changes:
-            data[name] = _optional_int(changes[name])
-    if "type_id" in changes:
-        _ensure_type(conn, data["type_id"])
-    if "file_path" in changes:
-        normalized_path = _normalize_path(_optional_text(changes["file_path"]))
-        data["file_path"] = normalized_path
-        data["file_type_id"] = _detect_file_type(normalized_path)
+    extras = cast("list[Mapping[str, Any]] | None", changes.pop("extras", None))
+    data = _collect_changes(conn, changes)
     repository.update_resource(conn, resource_id, data)
+    if extras is not None:
+        _replace_extras(conn, resource_id, data.get("type_id", before["type_id"]), extras)
     after = queries.get_detail(conn, resource_id)
     parts = _describe_changes(before, after, data)
+    if extras is not None:
+        parts.extend(_describe_extra_changes(before["extras"], after["extras"]))
     if parts:
         write_log(conn, content=f"编辑资源 {after['code']}：" + "；".join(parts))
     return after
@@ -112,6 +108,62 @@ def _display(value: object) -> str:
     if value is None or value == "":
         return "无"
     return str(value)
+
+
+def _collect_changes(conn: sqlite3.Connection, changes: Mapping[str, object]) -> dict[str, Any]:
+    data: dict[str, Any] = {}
+    if "title" in changes:
+        data["title"] = _require_title(changes["title"])
+    for name in _TEXT_FIELDS:
+        if name in changes:
+            data[name] = _optional_text(changes[name])
+    for name in _INT_FIELDS:
+        if name in changes:
+            data[name] = _optional_int(changes[name])
+    if "type_id" in changes:
+        _ensure_type(conn, data["type_id"])
+    if "file_path" in changes:
+        normalized_path = _normalize_path(_optional_text(changes["file_path"]))
+        data["file_path"] = normalized_path
+        data["file_type_id"] = _detect_file_type(normalized_path)
+    return data
+
+
+def _replace_extras(
+    conn: sqlite3.Connection,
+    resource_id: int,
+    type_id: int | None,
+    extras: list[Mapping[str, Any]],
+) -> None:
+    definitions = field_queries.applicable_definitions(conn, type_id) if type_id else {}
+    values: dict[int, str | None] = {}
+    for item in extras:
+        field_id = _optional_int(item.get("field_id"))
+        if field_id is None:
+            raise ValidationError("扩展字段缺少 field_id")
+        definition = definitions.get(field_id)
+        if definition is None:
+            raise ValidationError(f"该资源类型没有此扩展字段: {field_id}")
+        try:
+            values[field_id] = parse_value(item.get("value"), str(definition["type"]))
+        except FieldValidationError as exc:
+            raise ValidationError(str(exc)) from exc
+    repository.replace_extras(conn, resource_id, values)
+
+
+def _describe_extra_changes(before: list[dict[str, Any]], after: list[dict[str, Any]]) -> list[str]:
+    old = {int(item["field_id"]): item for item in before}
+    new = {int(item["field_id"]): item for item in after}
+    parts: list[str] = []
+    for field_id in sorted(old.keys() | new.keys()):
+        previous = old.get(field_id)
+        current = new.get(field_id)
+        label = (current or previous or {})["field_label"]
+        old_value = _display(previous["value"] if previous else None)
+        new_value = _display(current["value"] if current else None)
+        if old_value != new_value:
+            parts.append(f"扩展字段 {label} {old_value}→{new_value}")
+    return parts
 
 
 def _ensure_type(conn: sqlite3.Connection, type_id: int | None) -> None:

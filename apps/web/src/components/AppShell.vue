@@ -15,7 +15,7 @@ const navItems: NavItem[] = [
   { label: '目录配置' },
   { label: '对账' },
   { label: '字典', to: '/dictionaries' },
-  { label: '字段' },
+  { label: '字段', to: '/fields' },
   { label: '日志', to: '/logs' },
 ]
 

@@ -102,11 +102,3 @@ def test_patch_updates_title_and_path(client: TestClient, tmp_path: Path) -> Non
 def test_patch_missing_resource_returns_404(client: TestClient) -> None:
     response = client.patch("/api/resources/9999", json={"title": "x"})
     assert response.status_code == 404
-
-
-def test_type_and_field_options(client: TestClient) -> None:
-    types = client.get("/api/resources/types").json()
-    fields = client.get("/api/resources/field-definitions", params={"type_id": 204}).json()
-
-    assert [item["id"] for item in types] == [201, 202, 203, 204, 205]
-    assert [item["key"] for item in fields] == ["actor", "code"]
