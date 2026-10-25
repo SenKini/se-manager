@@ -7,8 +7,9 @@ import AppShell from '@/components/AppShell.vue'
 import { listAuthorOptions } from '@/features/author/api'
 import { fetchTree, listOptions } from '@/features/dictionary/api'
 import { RESOURCE_CORRECTION_ROOT_ID } from '@/features/dictionary/types'
-import { createResource, getResource, pickFile, updateResource } from '../api'
+import { createResource, getResource, updateResource } from '../api'
 import ExtraFieldSection from '../components/ExtraFieldSection.vue'
+import ResourceCoverField from '../components/ResourceCoverField.vue'
 import { buildTypeOptions } from '../typeOptions'
 import type { AuthorOption } from '@/features/author/types'
 import type { DictNode } from '@/features/dictionary/types'
@@ -37,7 +38,6 @@ const currentTypeLabel = ref('')
 const corrections = ref<DictNode[]>([])
 const authors = ref<AuthorOption[]>([])
 const submitting = ref(false)
-const picking = ref(false)
 const error = ref('')
 
 const resourceId = computed(() => {
@@ -141,24 +141,6 @@ function buildExtras(): ExtraInput[] {
     field_id: Number(fieldId),
     value: blankToNull(value),
   }))
-}
-
-async function pickCover() {
-  if (picking.value) return
-  picking.value = true
-  error.value = ''
-  try {
-    const selected = await pickFile({
-      title: '选择封面图片',
-      filterLabel: '图片',
-      filterPattern: '*.png;*.jpg;*.jpeg;*.webp;*.bmp',
-    })
-    if (selected) form.coverPath = selected
-  } catch (cause) {
-    error.value = cause instanceof Error ? cause.message : String(cause)
-  } finally {
-    picking.value = false
-  }
 }
 
 const goBack = () => router.push({ name: 'resources' })
@@ -272,18 +254,11 @@ onMounted(async () => {
             />
           </el-form-item>
           <el-form-item label="封面路径">
-            <el-input
+            <ResourceCoverField
               v-model="form.coverPath"
-              data-test="cover"
-              placeholder="点「选择文件」或直接填写路径"
-              clearable
-            >
-              <template #append>
-                <el-button data-test="pick-cover" :loading="picking" @click="pickCover">
-                  选择文件
-                </el-button>
-              </template>
-            </el-input>
+              @clear-error="error = ''"
+              @error="error = $event"
+            />
           </el-form-item>
           <el-form-item label="修正情况">
             <el-select v-model="form.correctionId" placeholder="选择修正情况" clearable>
