@@ -1,0 +1,164 @@
+{
+  "root": "C:\\Users\\SenKini\\文件\\dsh_workspace\\se-manager",
+  "files_scanned": 52,
+  "total_lines": 3117,
+  "max_lines_budget": 800,
+  "over_budget": [
+    {
+      "file": "docs\\design\\build.mjs",
+      "lines": 1470
+    }
+  ],
+  "largest": [
+    {
+      "file": "docs\\design\\build.mjs",
+      "lines": 1470
+    },
+    {
+      "file": "scripts\\degradation_report.py",
+      "lines": 249
+    },
+    {
+      "file": "apps\\api\\src\\se_manager\\desktop.py",
+      "lines": 174
+    },
+    {
+      "file": "packaging\\nuitka\\build.py",
+      "lines": 127
+    },
+    {
+      "file": "scripts\\new_feature.py",
+      "lines": 81
+    },
+    {
+      "file": "scripts\\check_size.py",
+      "lines": 66
+    },
+    {
+      "file": "apps\\api\\src\\se_manager\\app.py",
+      "lines": 64
+    },
+    {
+      "file": "apps\\web\\src\\api\\client.ts",
+      "lines": 58
+    },
+    {
+      "file": "apps\\api\\tests\\test_desktop.py",
+      "lines": 56
+    },
+    {
+      "file": "apps\\api\\src\\se_manager\\core\\paths.py",
+      "lines": 56
+    },
+    {
+      "file": "apps\\api\\tests\\test_migrations.py",
+      "lines": 53
+    },
+    {
+      "file": "scripts\\check.mjs",
+      "lines": 52
+    },
+    {
+      "file": "scripts\\dev.mjs",
+      "lines": 45
+    },
+    {
+      "file": "apps\\api\\src\\se_manager\\core\\config.py",
+      "lines": 40
+    },
+    {
+      "file": "apps\\api\\src\\se_manager\\core\\migrations.py",
+      "lines": 39
+    }
+  ],
+  "duplicates": [
+    {
+      "key": "67c1b77f437706de",
+      "occurrences": 4,
+      "lines": 5,
+      "sample": "'<div class=\"sect-h\"><h4>基础信息</h4><div class=\"line\"></div>' +",
+      "locations": [
+        "docs\\design\\build.mjs:209-213",
+        "docs\\design\\build.mjs:214-218",
+        "docs\\design\\build.mjs:522-526",
+        "docs\\design\\build.mjs:527-531"
+      ]
+    },
+    {
+      "key": "af974e47e7dc9393",
+      "occurrences": 3,
+      "lines": 5,
+      "sample": "'<button class=\"reset\">重置</button>' +",
+      "locations": [
+        "docs\\design\\build.mjs:610-614",
+        "docs\\design\\build.mjs:735-739",
+        "docs\\design\\build.mjs:848-852"
+      ]
+    },
+    {
+      "key": "6d5e8776561ca883",
+      "occurrences": 2,
+      "lines": 5,
+      "sample": "<style scoped>",
+      "locations": [
+        "apps\\web\\src\\views\\HomeView.vue:10-15",
+        "apps\\web\\src\\views\\NotFoundView.vue:11-15"
+      ]
+    },
+    {
+      "key": "233ba7f2de1934da",
+      "occurrences": 2,
+      "lines": 5,
+      "sample": "'<h2>潮声 Echoes of the Tide</h2>' +",
+      "locations": [
+        "docs\\design\\build.mjs:201-205",
+        "docs\\design\\build.mjs:513-517"
+      ]
+    },
+    {
+      "key": "b498f0475e2c4945",
+      "occurrences": 2,
+      "lines": 5,
+      "sample": "'<div class=\"rule\"><span class=\"k\">失败处理</span><span class=\"v\">单条失败整条回滚，来源保持原状态并写",
+      "locations": [
+        "docs\\design\\build.mjs:376-380",
+        "docs\\design\\build.mjs:442-446"
+      ]
+    },
+    {
+      "key": "44b73b9e5030433d",
+      "occurrences": 2,
+      "lines": 5,
+      "sample": "'<span class=\"stp\"><b>2</b>确认一级清单</span><span class=\"bar\"></span>' +",
+      "locations": [
+        "docs\\design\\build.mjs:414-418",
+        "docs\\design\\build.mjs:488-492"
+      ]
+    },
+    {
+      "key": "425fe401b78292b5",
+      "occurrences": 2,
+      "lines": 5,
+      "sample": "{ code: 'ANIME_000087', title: '潮声 Echoes of the Tide', size: '1.42 GB', subs: [",
+      "locations": [
+        "docs\\design\\build.mjs:452-456",
+        "docs\\design\\build.mjs:548-552"
+      ]
+    },
+    {
+      "key": "b4954a96ab6348c3",
+      "occurrences": 2,
+      "lines": 5,
+      "sample": "'<div class=\"alias\">作者类型与资源类型取自同一份字典</div>' +",
+      "locations": [
+        "docs\\design\\build.mjs:761-765",
+        "docs\\design\\build.mjs:872-876"
+      ]
+    }
+  ],
+  "config": {
+    "window": 5,
+    "min_occurrences": 2,
+    "max_diff": 1
+  }
+}
