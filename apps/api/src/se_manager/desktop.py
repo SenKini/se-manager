@@ -11,6 +11,7 @@ import contextlib
 import ctypes
 import logging
 import socket
+import sys
 import threading
 import time
 import urllib.request
@@ -144,8 +145,22 @@ def report_error(message: str) -> None:
 
 def main(argv: Sequence[str] | None = None) -> int:
     args = parse_args(argv)
-    settings = Settings()
-    configure_logging(settings.log_level, log_file=default_log_file(settings))
+    try:
+        settings = Settings()
+    except Exception as exc:  # 配置问题也要弹窗，否则无控制台时静默退出
+        report_error(f"读取配置失败：{exc}")
+        return 1
+
+    try:
+        configure_logging(settings.log_level, log_file=default_log_file(settings))
+    except OSError as exc:
+        # exe 所在目录不可写（比如放进 Program Files）时退回内存日志，避免无声退出
+        configure_logging(settings.log_level)
+        logger.warning("日志文件不可写：%s", exc)
+
+    logger.info(
+        "启动：executable=%s frozen=%s data_dir=%s", sys.executable, is_frozen(), settings.data_dir
+    )
 
     try:
         handle = start_server(settings, settings.port if args.serve else None)

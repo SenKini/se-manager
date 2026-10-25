@@ -1,7 +1,7 @@
 # 进度
 
 > 每次会话结束重写本文件（≤120 行）。事实只写已发生的，计划写进 plan.md。
-> 最后更新：2026-10-25（日志格式轮：统一日志文案、字典列宽与树箭头）
+> 最后更新：2026-10-25（打包轮：onefile 缓存解包、启动失败兜底）
 
 ## 里程碑状态
 
@@ -84,6 +84,18 @@
   树状展开箭头与 key 文字基线对齐（`.mono` 不再设 `display:block`，否则箭头会被挤到上一行）。
 - 体积：归档写入抽成 `features/archive/application/writer.py`（`Prepared` + `archive_one`），
   下载字段展示抽成 `features/download/application/changes.py`，资源删除明细抽 `_detail_rows`。
+
+## 打包轮（2026-10-25，用户反馈「exe 无法启动 / 想快速启动」）
+
+- 快速启动：`packaging/nuitka/build.py` 改为 `--onefile-cache-mode=cached` +
+  `--onefile-tempdir-spec={TEMP}/se-manager/{VERSION}`，版本号取自 `se_manager/version.py`
+  （补成 4 段传给 `--file-version/--product-version`）。解包目录保留复用，命中时只做 CRC 校验；
+  实测冷启动 1.3 s、热启动 0.2 s 就绪，缓存内 `python3.dll` 的 mtime 未被重写（未重复解压）。
+- 启动兜底：`desktop.main()` 把 `Settings()` 与 `configure_logging()` 也纳入异常处理
+  （exe 放在只读目录时退回内存日志并回写 WARNING），并在启动时记录
+  `executable / frozen / data_dir`，避免无控制台时静默退出。
+- 产物：`build/nuitka/se-manager.exe` 33,625,600 字节（32.1 MB）；`--serve` 冒烟 health 200、
+  数据库与 `logs/se-manager.log` 落在数据目录。
 
 ## 已验证的事实
 

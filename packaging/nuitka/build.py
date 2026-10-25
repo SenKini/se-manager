@@ -9,6 +9,7 @@ from __future__ import annotations
 import argparse
 import importlib.util
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -23,6 +24,12 @@ ICON = REPO_ROOT / "packaging" / "icons" / "se-manager.ico"
 EXE_NAME = "se-manager.exe" if sys.platform == "win32" else "se-manager"
 LEGACY_DIST_DIR = OUTPUT_DIR / "se-manager.dist"
 BUILD_TMP = REPO_ROOT / "build" / "tmp" / "nuitka"
+VERSION_FILE = REPO_ROOT / "apps" / "api" / "src" / "se_manager" / "version.py"
+
+# onefile 默认每次启动都解包到 %TEMP% 的随机目录，启动要几秒。
+# cached 模式把解包结果固定到 {TEMP}/se-manager/{VERSION}，第二次启动只做 CRC 校验、
+# 不再解压写盘；目录里的 {VERSION} 由 --file-version/--product-version 提供。
+ONEFILE_CACHE_SPEC = "{TEMP}/se-manager/{VERSION}"
 
 # pywebview 由 Nuitka 内置插件（始终启用）负责，包含 WebView2 加载器等数据文件；
 # pythonnet 与 clr_loader 是动态加载的 .NET 桥，需显式纳入。
@@ -42,6 +49,16 @@ def run(command: list[str]) -> None:
     env["TMP"] = str(BUILD_TMP)
     env["TEMP"] = str(BUILD_TMP)
     subprocess.run(command, cwd=REPO_ROOT, check=True, env=env)
+
+
+def app_version() -> str:
+    """从 version.py 读版本号，补成 Nuitka 要求的四段格式。"""
+    text = VERSION_FILE.read_text(encoding="utf-8")
+    match = re.search(r'__version__\s*=\s*"([0-9.]+)"', text)
+    if match is None:
+        raise SystemExit(f"无法从 {VERSION_FILE} 读取 __version__")
+    parts = ([*match.group(1).split("."), "0", "0", "0", "0"])[:4]
+    return ".".join(parts)
 
 
 def ensure_nuitka() -> None:
@@ -83,6 +100,10 @@ def nuitka_command() -> list[str]:
         f"--include-data-dir={MIGRATIONS}=migrations",
         "--include-package=se_manager",
         "--include-package=uvicorn",
+        "--onefile-cache-mode=cached",
+        f"--onefile-tempdir-spec={ONEFILE_CACHE_SPEC}",
+        f"--product-version={app_version()}",
+        f"--file-version={app_version()}",
     ]
     command += [f"--include-package={name}" for name in DOTNET_PACKAGES]
     if sys.platform == "win32":

@@ -44,7 +44,9 @@ exe 会被占用，脚本会提示先关闭窗口（或 `taskkill /IM se-manager
 
 ## 运行行为
 
-- 双击 exe：解包到 `%TEMP%`（数秒）→ 挑空闲端口起本地服务 → 打开 1280×820 窗口；
+- 双击 exe：首次启动解包到 `%TEMP%\se-manager\<版本号>`（数秒），之后复用该目录
+  （`--onefile-cache-mode=cached`，命中时只做 CRC 校验，不再解压写盘）→ 挑空闲端口起本地服务
+  → 打开 1280×820 窗口；删掉该目录或升级版本号会让下次启动重新解包；
 - 数据：与 exe 同目录的 `se-manager.db`（便携形态，`SE_MANAGER_DATA_DIR` 可覆盖），exe 不可放在只读目录；
 - 日志：exe 同目录 `logs\se-manager.log`；启动失败会弹窗提示；
 - 排查：`se-manager.exe --serve` 只起服务（默认 8765，`SE_MANAGER_PORT` 可改），用浏览器访问。
@@ -52,7 +54,8 @@ exe 会被占用，脚本会提示先关闭窗口（或 `taskkill /IM se-manager
 ## 已知限制
 
 - 仅 Windows（pywebview 的 WinForms 后端 + WebView2）；
-- onefile 首次启动有解包开销，杀毒软件可能对自解压行为敏感；
+- onefile 首次启动有解包开销（之后走缓存），杀毒软件可能对自解压行为敏感；
+- 解包缓存目录占用约 100 MB，位置在 `%TEMP%\se-manager\<版本号>`，可随时删除；
 - **路径必须纯 ASCII**：.NET Framework 从含中文/日文等字符的路径加载程序集会失败
   （报 `System.NotSupportedException: 尝试从一个网络位置加载程序集` 或 `0x80131515`），
   所以 exe 所在目录与 `%TEMP%`（onefile 解包目录）都不应含非 ASCII 字符，否则窗口起不来

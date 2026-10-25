@@ -28,7 +28,9 @@
 
 ## 后果
 
-- 发行包约 70–90 MB（onefile 内含 Python 与依赖），首次启动需解包到 `%TEMP%`（数秒）。
+- 发行包约 70–90 MB（onefile 内含 Python 与依赖），首次启动需解包到 `%TEMP%\se-manager\<版本号>`（数秒）。
+  2026-10-25 起改用 `--onefile-cache-mode=cached` + 固定 `--onefile-tempdir-spec`：解包目录保留，
+  之后每次启动只做 CRC 校验（实测 1.3 s → 0.2 s 就绪），代价是约 100 MB 缓存占用、可随时删除。
 - 仅支持 Windows；CI 与测试环境不安装 pywebview，靠 `se_manager.desktop` 的懒加载隔离 GUI 依赖。
 - 开发态仍用 `pnpm dev` + 浏览器（热更新更快）；桌面形态预览需先 `pnpm build:web`，
   再 `.venv/Scripts/python -m se_manager.desktop`。
