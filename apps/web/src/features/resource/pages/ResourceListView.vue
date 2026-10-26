@@ -94,7 +94,8 @@ watch(keyword, () => {
   clearTimeout(timer)
   timer = setTimeout(applyFilter, 250)
 })
-watch([typeId, authorId, dateRange, page], applyFilter)
+watch([typeId, authorId, dateRange], applyFilter)
+watch(page, () => void load())
 onMounted(() => {
   void loadTypes()
   void load()
@@ -264,7 +265,7 @@ async function remove(row: Resource) {
           <template #empty>还没有资源，点右上角「新增资源」开始。</template>
         </el-table>
       </div>
-      <ResourceCardGrid v-else class="cards-view" :items="items" @open="goEdit" />
+      <ResourceCardGrid v-else :items="items" @open="goEdit" />
 
       <div v-if="view === 'table' && selected.length > 0" class="batchbar">
         <span>已选 {{ selected.length }} 项</span>
@@ -294,9 +295,3 @@ async function remove(row: Resource) {
     />
   </AppShell>
 </template>
-
-<style scoped>
-.cards-view {
-  flex: 1;
-}
-</style>

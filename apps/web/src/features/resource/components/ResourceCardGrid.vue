@@ -39,11 +39,15 @@ const DOT_CLASS: Record<string, string> = {
 
 <style scoped>
 .cards {
+  /* 固定卡片高度：封面 140 + 两行标题 + 作者/页脚，避免卡片随行数被拉伸 */
+  --card-h: 288px;
   display: grid;
+  flex: 1;
   grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
-  grid-auto-rows: 1fr;
+  grid-auto-rows: var(--card-h);
   align-content: start;
   gap: 16px;
+  min-height: 0;
   padding: 16px 24px;
   overflow: auto;
 }
@@ -51,7 +55,9 @@ const DOT_CLASS: Record<string, string> = {
 .card {
   display: flex;
   flex-direction: column;
+  height: var(--card-h);
   padding: 0;
+  overflow: hidden;
   border-color: var(--line);
   background: var(--surface);
   cursor: pointer;
@@ -83,10 +89,13 @@ const DOT_CLASS: Record<string, string> = {
 }
 
 .calias {
+  overflow: hidden;
   font-size: 10px;
   letter-spacing: 0.08em;
   color: var(--mute-2);
+  text-overflow: ellipsis;
   text-transform: uppercase;
+  white-space: nowrap;
 }
 
 .ctitle {
@@ -107,11 +116,19 @@ const DOT_CLASS: Record<string, string> = {
   display: flex;
   align-items: center;
   gap: 6px;
+  min-width: 0;
   font-size: 11px;
   color: var(--mute);
 }
 
+.cmeta span:last-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .dot {
+  flex: none;
   width: 6px;
   height: 6px;
   border-radius: 50%;
