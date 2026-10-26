@@ -2,6 +2,7 @@
 import { computed, onMounted, ref, watch } from 'vue'
 
 import AppShell from '@/components/AppShell.vue'
+import { keepFilters } from '@/lib/listFilters'
 import PagerFooter from '@/components/PagerFooter.vue'
 
 import ExportButton from '@/components/ExportButton.vue'
@@ -25,6 +26,7 @@ const page = ref(1)
 const level = ref<string | null>(null)
 const keyword = ref('')
 const dateRange = ref<[string, string] | null>(null)
+keepFilters('log', { keyword, level, dateRange })
 const loading = ref(false)
 const error = ref('')
 const detail = ref<LogDetail | null>(null)

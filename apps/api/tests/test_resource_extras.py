@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Iterator
+from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
@@ -117,3 +118,41 @@ def test_update_replaces_extras_and_logs_diff(client: TestClient) -> None:
         for content in contents
     )
     assert any("扩展字段 页数（pages）: 无" in content for content in contents)
+
+
+def test_children_list_includes_extras(client: TestClient, tmp_path: Path) -> None:
+    """二级列表要给回 extras，否则前端编辑弹窗以空值回写会清空扩展字段（回归）。"""
+    parent_dir = tmp_path / "动画父目录"
+    parent_dir.mkdir()
+    parent = client.post(
+        "/api/resources",
+        json={"title": "动画父", "type_id": ANIME, "file_path": str(parent_dir)},
+    ).json()
+    child_path = parent_dir / "01.mkv"
+    child_path.write_bytes(b"x")
+    field_id = _field(client, type_id=ANIME, key="episode_no", label="集号")
+    child = client.post(
+        "/api/resources",
+        json={
+            "title": "第一话",
+            "type_id": ANIME,
+            "parent_id": parent["id"],
+            "file_path": str(child_path),
+            "extras": [{"field_id": field_id, "value": "E-01"}],
+        },
+    ).json()
+
+    children = client.get(f"/api/resources/{parent['id']}/children").json()
+
+    assert children["total"] == 1
+    extras = children["items"][0]["extras"]
+    assert extras == [
+        {
+            "resource_id": child["id"],
+            "field_id": field_id,
+            "value": "E-01",
+            "field_key": "episode_no",
+            "field_label": "集号",
+            "field_type": "text",
+        }
+    ]

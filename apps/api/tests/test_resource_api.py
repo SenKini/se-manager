@@ -13,6 +13,8 @@ from se_manager.core.config import Settings
 from se_manager.core.db import Database
 
 COMIC = 201
+ANIME = 203
+EPISODE = 606
 
 
 @pytest.fixture
@@ -316,3 +318,51 @@ def test_batch_fill_rejects_illegal_child_type(client: TestClient, tmp_path: Pat
     assert body["updated"] == []
     assert body["skipped"][0]["id"] == child["id"]
     assert "二级资源的类型" in body["skipped"][0]["reason"]
+
+
+def test_create_rejects_second_level_type_without_parent(client: TestClient) -> None:
+    response = client.post("/api/resources", json={"title": "根级剧集", "type_id": EPISODE})
+
+    assert response.status_code == 400, response.text
+    body = response.json()
+    assert body["code"] == "invalid_request"
+    assert "一级资源类型" in body["message"]
+
+
+def test_patch_rejects_switching_root_resource_to_second_level_type(client: TestClient) -> None:
+    created = _create(client, type_id=COMIC)
+
+    response = client.patch(f"/api/resources/{created['id']}", json={"type_id": EPISODE})
+
+    assert response.status_code == 400, response.text
+    assert "一级资源类型" in response.json()["message"]
+
+
+def test_create_rejects_unknown_author_and_correction(client: TestClient) -> None:
+    bad_author = client.post(
+        "/api/resources", json={"title": "作者不存在", "type_id": COMIC, "author_id": 9999}
+    )
+    assert bad_author.status_code == 400, bad_author.text
+    assert bad_author.json()["code"] == "invalid_request"
+    assert bad_author.json()["message"] == "作者不存在: 9999"
+
+    bad_correction = client.post(
+        "/api/resources", json={"title": "修正不存在", "type_id": COMIC, "correction_id": 9999}
+    )
+    assert bad_correction.status_code == 400, bad_correction.text
+    assert bad_correction.json()["message"] == "修正情况不存在: 9999"
+    assert client.get("/api/resources").json()["total"] == 0
+
+
+def test_patch_and_batch_reject_unknown_author(client: TestClient) -> None:
+    created = _create(client, type_id=ANIME, title="有作者前")
+
+    patched = client.patch(f"/api/resources/{created['id']}", json={"author_id": 9999})
+    assert patched.status_code == 400, patched.text
+    assert "作者不存在" in patched.json()["message"]
+    assert client.get(f"/api/resources/{created['id']}").json()["author_id"] is None
+
+    batch = client.post("/api/resources/batch", json={"ids": [created["id"]], "author_id": 9999})
+    assert batch.status_code == 400, batch.text
+    assert "作者不存在" in batch.json()["message"]
+    assert client.get(f"/api/resources/{created['id']}").json()["author_id"] is None

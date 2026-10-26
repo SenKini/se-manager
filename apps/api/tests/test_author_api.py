@@ -205,3 +205,19 @@ def test_batch_fill_requires_at_least_one_field(client: TestClient) -> None:
 
     assert response.status_code == 400
     assert response.json()["message"] == "请选择要填写的字段"
+
+
+def test_blank_name_returns_400(client: TestClient) -> None:
+    response = client.post("/api/authors", json={"name": "   "})
+
+    assert response.status_code == 400, response.text
+    assert response.json()["code"] == "author_invalid"
+    assert client.get("/api/authors").json()["total"] == 0
+
+
+def test_unknown_favorite_status_returns_400(client: TestClient) -> None:
+    response = client.post("/api/authors", json={"name": "甲", "favorite_status_id": 999})
+
+    assert response.status_code == 400, response.text
+    assert response.json()["code"] == "author_invalid"
+    assert client.get("/api/authors").json()["total"] == 0

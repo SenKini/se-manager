@@ -13,6 +13,7 @@ from se_manager.features.config.application import queries as config_queries
 from se_manager.features.config.application.errors import MainDirMissingError
 from se_manager.features.config.domain.models import DIR_TYPE_ARCHIVE, DIR_TYPE_RESOURCE
 from se_manager.features.download.application import queries as download_queries
+from se_manager.features.resource.application import queries as resource_queries
 from se_manager.features.resource.application.codes import peek_code, prefix_for_type
 from se_manager.features.resource.application.type_choices import child_type_id
 
@@ -97,19 +98,43 @@ def preview_codes(
     """
     counters: dict[str, int] = {}
     if items is None:
-        return {"codes": [_take(conn, type_id, counters) for type_id in type_ids or []]}
+        wanted = [_ensure_preview_type(conn, type_id) for type_id in type_ids or []]
+        return {"codes": [_take(conn, type_id, counters) for type_id in wanted]}
     codes: list[str | None] = []
     child_codes: list[list[str | None]] = []
     for item in items:
-        parent_type = item.get("type_id")
+        parent_type = _ensure_preview_type(conn, item.get("type_id"))
         codes.append(_take(conn, parent_type, counters))
         child_codes.append(
             [
-                _take(conn, child_type_id(conn, parent_type, child), counters)
+                _take(conn, _ensure_preview_child_type(conn, parent_type, child), counters)
                 for child in item.get("children") or []
             ]
         )
     return {"codes": codes, "children": child_codes}
+
+
+def _ensure_preview_type(conn: sqlite3.Connection, type_id: object) -> int | None:
+    """编号预览的类型必须真实存在，且一级条目只能是一级资源类型（不再静默回退 OTHER）。"""
+    if type_id is None:
+        return None
+    resolved = int(str(type_id))
+    if not resource_queries.is_resource_type(conn, resolved):
+        raise ArchiveInvalidError(f"资源类型不存在: {type_id}")
+    if not resource_queries.is_root_resource_type(conn, resolved):
+        raise ArchiveInvalidError(f"一级条目只能使用一级资源类型: {type_id}")
+    return resolved
+
+
+def _ensure_preview_child_type(
+    conn: sqlite3.Connection, parent_type_id: int | None, requested: object
+) -> int | None:
+    """二级条目沿用下级类型规则，指定了不存在的类型时报错。"""
+    resolved = None if requested is None else int(str(requested))
+    actual = child_type_id(conn, parent_type_id, resolved)
+    if actual is not None and not resource_queries.is_resource_type(conn, actual):
+        raise ArchiveInvalidError(f"资源类型不存在: {requested}")
+    return actual
 
 
 def _take(conn: sqlite3.Connection, type_id: int | None, counters: dict[str, int]) -> str:

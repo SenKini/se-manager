@@ -4,6 +4,7 @@ import { useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 
 import AppShell from '@/components/AppShell.vue'
+import { keepFilters } from '@/lib/listFilters'
 import PagerFooter from '@/components/PagerFooter.vue'
 
 import ExportButton from '@/components/ExportButton.vue'
@@ -32,6 +33,7 @@ const keyword = ref('')
 const statusId = ref<number | null>(null)
 const typeId = ref<number | null>(null)
 const dateRange = ref<[string, string] | null>(null)
+keepFilters('download', { keyword, statusId, typeId, dateRange })
 const stats = ref<DownloadStats | null>(null)
 const types = ref<DictNode[]>([])
 const statuses = ref<DictNode[]>([])

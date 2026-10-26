@@ -118,3 +118,31 @@ def test_unknown_field_returns_404(client: TestClient) -> None:
     response = client.patch("/api/fields/999999", json={"label": "x"})
     assert response.status_code == 404
     assert response.json()["code"] == "field_not_found"
+
+
+def test_invalid_field_type_returns_400(client: TestClient) -> None:
+    created = _create(client, key="valid_key")
+    assert created.status_code == 201, created.text
+
+    for payload in (
+        {"type_id": COMIC, "key": "bad_type", "label": "坏类型", "type": "int"},
+        {"type_id": COMIC, "key": "bad_type2", "label": "坏类型", "type": "bogus"},
+    ):
+        response = client.post("/api/fields", json=payload)
+        assert response.status_code == 400, response.text
+        assert response.json()["code"] == "field_invalid"
+
+    patched = client.patch(f"/api/fields/{created.json()['id']}", json={"type": "bogus"})
+    assert patched.status_code == 400, patched.text
+    assert patched.json()["code"] == "field_invalid"
+    assert client.get("/api/fields", params={"type_id": COMIC}).json()[0]["type"] == "text"
+
+
+def test_invalid_field_key_returns_400(client: TestClient) -> None:
+    response = client.post(
+        "/api/fields", json={"type_id": COMIC, "key": "bad key!", "label": "坏键"}
+    )
+
+    assert response.status_code == 400, response.text
+    assert response.json()["code"] == "field_invalid"
+    assert client.get("/api/fields", params={"type_id": COMIC}).json() == []

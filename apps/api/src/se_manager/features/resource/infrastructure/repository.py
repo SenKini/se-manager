@@ -250,7 +250,9 @@ def extras_by_resource(
     rows = conn.execute(
         f"""
         SELECT e.resource_id, e.field_id, e.value,
-               f.label AS field_label, f.type AS field_type
+               f.key   AS field_key,
+               f.label AS field_label,
+               f.type  AS field_type
           FROM resource_extra e
           JOIN resource_type_field f ON f.id = e.field_id
          WHERE e.resource_id IN ({placeholders})

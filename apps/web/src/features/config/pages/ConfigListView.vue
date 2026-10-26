@@ -3,6 +3,7 @@ import { onMounted, ref, watch } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 
 import AppShell from '@/components/AppShell.vue'
+import { keepFilters } from '@/lib/listFilters'
 import PagerFooter from '@/components/PagerFooter.vue'
 
 import { listOptions } from '@/features/dictionary/api'
@@ -20,6 +21,7 @@ const total = ref(0)
 const page = ref(1)
 const keyword = ref('')
 const typeId = ref<number | null>(null)
+keepFilters('config', { keyword, typeId })
 const stats = ref<ConfigStats[]>([])
 const types = ref<DictNode[]>([])
 const loading = ref(false)

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 
 import AppShell from '@/components/AppShell.vue'
@@ -11,7 +11,7 @@ import ArchiveResultDialog from '../components/ArchiveResultDialog.vue'
 import { executeArchive } from '../api'
 import { confirmArchive } from '../confirm'
 import { toInput } from '../mapping'
-import { clearBatch, loadBatch } from '../state'
+import { clearBatch, loadBatch, saveBatch } from '../state'
 import { useArchiveOptions } from '../useArchiveOptions'
 import { usePreviewCodes } from '../usePreviewCodes'
 import type { ArchiveBatchItem, ArchiveFillFields, ArchiveMode, ArchiveResult } from '../types'
@@ -30,9 +30,7 @@ const {
   load: loadArchiveOptions,
 } = useArchiveOptions()
 const mode = ref<ArchiveMode>('incremental')
-const keyword = ref('')
-const typeId = ref<number | null>(null)
-const authorId = ref<number | null>(null)
+const submitted = ref<ArchiveBatchItem[]>([])
 const batchVisible = ref(false)
 const editing = ref<ArchiveBatchItem | null>(null)
 const dialogVisible = ref(false)
@@ -49,20 +47,7 @@ const error = ref('')
 const result = ref<ArchiveResult | null>(null)
 const resultVisible = ref(false)
 
-const filtered = computed(() => {
-  const text = keyword.value.trim().toLowerCase()
-  return items.value.filter((row) => {
-    if (typeId.value !== null && row.type_id !== typeId.value) return false
-    if (authorId.value !== null && row.author_id !== authorId.value) return false
-    if (!text) return true
-    return (
-      (row.title ?? '').toLowerCase().includes(text) ||
-      (row.alias ?? '').toLowerCase().includes(text) ||
-      row.display_path.toLowerCase().includes(text)
-    )
-  })
-})
-const targets = computed(() => (selected.value.length > 0 ? selected.value : filtered.value))
+const targets = computed(() => (selected.value.length > 0 ? selected.value : items.value))
 const childTotal = computed(() =>
   items.value.reduce((sum, item) => sum + (item.children?.length ?? 0), 0),
 )
@@ -83,17 +68,6 @@ function onSelectionChange(rows: ArchiveBatchItem[]) {
   selected.value = rows
   reloadCodes()
 }
-
-function resetFilters() {
-  keyword.value = ''
-  typeId.value = null
-  authorId.value = null
-}
-
-watch([keyword, typeId, authorId], () => {
-  selected.value = []
-  reloadCodes()
-})
 
 function applyFill(fields: ArchiveFillFields) {
   if (selected.value.length === 0) return
@@ -153,12 +127,31 @@ async function submit() {
       mode.value,
     )
     resultVisible.value = true
+    submitted.value = rows
     if (result.value.failed === 0) clearBatch()
   } catch (cause) {
     error.value = cause instanceof Error ? cause.message : String(cause)
   } finally {
     running.value = false
   }
+}
+
+/** 关闭结果弹窗后刷新确认清单：已成功的条目移出清单，只留下失败项。 */
+function onResultClosed() {
+  const failed = new Set((result.value?.errors ?? []).map((error) => error.index))
+  const submittedKeys = new Set(submitted.value.map((row) => row.key))
+  const failedKeys = new Set(
+    submitted.value.filter((_row, index) => failed.has(index)).map((row) => row.key),
+  )
+  items.value = items.value.filter(
+    (item) => !submittedKeys.has(item.key) || failedKeys.has(item.key),
+  )
+  selected.value = []
+  submitted.value = []
+  if (items.value.length === 0) clearBatch()
+  else saveBatch({ source, items: items.value })
+  reloadCodes()
+  result.value = null
 }
 
 const backToEntry = () => router.push({ name: 'archive' })
@@ -185,6 +178,10 @@ onMounted(() => {
         </p>
       </div>
       <div class="acts">
+        <el-radio-group v-model="mode" class="seg" size="small">
+          <el-radio-button value="incremental">增量归档</el-radio-button>
+          <el-radio-button value="replace">覆盖作者资源</el-radio-button>
+        </el-radio-group>
         <el-button data-test="back-entry" @click="backToEntry">返回入口</el-button>
         <el-button
           type="primary"
@@ -197,39 +194,6 @@ onMounted(() => {
         </el-button>
       </div>
     </header>
-
-    <section class="filters">
-      <el-input v-model="keyword" class="search" placeholder="搜索标题 / 路径" clearable />
-      <el-select v-model="typeId" style="width: 128px" placeholder="全部类型" clearable>
-        <el-option
-          v-for="option in typeOptions"
-          :key="option.id"
-          :label="option.label"
-          :value="option.id"
-        />
-      </el-select>
-      <el-select
-        v-model="authorId"
-        style="width: 150px"
-        placeholder="全部作者"
-        filterable
-        clearable
-      >
-        <el-option
-          v-for="option in authorOptions"
-          :key="option.id"
-          :label="option.label"
-          :value="option.id"
-        />
-      </el-select>
-      <el-button link type="primary" @click="resetFilters">重置</el-button>
-      <div class="fright">
-        <el-radio-group v-model="mode" class="seg" size="small">
-          <el-radio-button value="incremental">增量归档</el-radio-button>
-          <el-radio-button value="replace">覆盖作者资源</el-radio-button>
-        </el-radio-group>
-      </div>
-    </section>
 
     <section class="content">
       <el-alert
@@ -253,7 +217,7 @@ onMounted(() => {
       </div>
       <ArchiveReviewTable
         v-else
-        :items="filtered"
+        :items="items"
         :codes="codes"
         :child-codes="childCodes"
         :type-tree="typeTree"
@@ -300,6 +264,11 @@ onMounted(() => {
       @save="saveChild"
     />
 
-    <ArchiveResultDialog v-model:visible="resultVisible" :result="result" @done="goResources" />
+    <ArchiveResultDialog
+      v-model:visible="resultVisible"
+      :result="result"
+      @done="goResources"
+      @close="onResultClosed"
+    />
   </AppShell>
 </template>

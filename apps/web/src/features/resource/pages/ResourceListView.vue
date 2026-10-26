@@ -5,6 +5,7 @@ import { ElMessage, ElMessageBox } from 'element-plus'
 
 import AppShell from '@/components/AppShell.vue'
 import PagerFooter from '@/components/PagerFooter.vue'
+import { keepFilters } from '@/lib/listFilters'
 
 import ExportButton from '@/components/ExportButton.vue'
 import { listAuthorOptions } from '@/features/author/api'
@@ -32,6 +33,7 @@ const authorId = ref<number | null>(null)
 const dateRange = ref<[string, string] | null>(null)
 const keyword = ref('')
 const view = ref<'table' | 'cards'>('table')
+keepFilters('resource', { keyword, typeId, authorId, dateRange, view })
 const loading = ref(false)
 const error = ref('')
 const selected = ref<Resource[]>([])

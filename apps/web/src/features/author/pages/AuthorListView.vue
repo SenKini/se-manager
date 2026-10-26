@@ -3,6 +3,7 @@ import { onMounted, ref, watch } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 
 import AppShell from '@/components/AppShell.vue'
+import { keepFilters } from '@/lib/listFilters'
 import PagerFooter from '@/components/PagerFooter.vue'
 
 import ExportButton from '@/components/ExportButton.vue'
@@ -24,6 +25,7 @@ const page = ref(1)
 const keyword = ref('')
 const favoriteStatusId = ref<number | null>(null)
 const typeId = ref<number | null>(null)
+keepFilters('author', { keyword, favoriteStatusId, typeId })
 const stats = ref<AuthorStats | null>(null)
 const types = ref<DictNode[]>([])
 const statuses = ref<DictNode[]>([])

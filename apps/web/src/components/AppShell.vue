@@ -2,6 +2,12 @@
 import { computed } from 'vue'
 import { useRoute } from 'vue-router'
 
+import { clearFilters } from '@/lib/listFilters'
+
+function onSelect() {
+  clearFilters()
+}
+
 interface NavItem {
   label: string
   to?: string
@@ -37,7 +43,7 @@ const activePath = computed(() => {
           <small>本地单机 · SQLite</small>
         </div>
       </div>
-      <el-menu class="nav" :default-active="activePath" router>
+      <el-menu class="nav" :default-active="activePath" router @select="onSelect">
         <el-menu-item
           v-for="item in navItems"
           :key="item.label"

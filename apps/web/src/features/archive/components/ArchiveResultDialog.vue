@@ -9,7 +9,13 @@ defineProps<{
 const emit = defineEmits<{
   'update:visible': [value: boolean]
   done: []
+  close: []
 }>()
+
+function close() {
+  emit('update:visible', false)
+  emit('close')
+}
 </script>
 
 <template>
@@ -37,7 +43,7 @@ const emit = defineEmits<{
       </ul>
     </template>
     <template #footer>
-      <el-button @click="emit('update:visible', false)">关闭</el-button>
+      <el-button @click="close">关闭</el-button>
       <el-button type="primary" @click="emit('done')">查看资源列表</el-button>
     </template>
   </el-dialog>

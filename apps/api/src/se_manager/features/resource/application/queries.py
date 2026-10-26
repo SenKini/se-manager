@@ -6,6 +6,7 @@ import sqlite3
 from typing import Any
 
 from se_manager.features.resource.application.errors import ResourceNotFoundError
+from se_manager.features.resource.domain.models import RESOURCE_TYPE_ROOT_ID
 from se_manager.features.resource.infrastructure import repository
 
 
@@ -53,7 +54,21 @@ def list_children(conn: sqlite3.Connection, parent_id: int) -> dict[str, Any]:
     if parent is None:
         raise ResourceNotFoundError(f"资源不存在: {parent_id}")
     rows = repository.list_children(conn, parent_id)
-    return {"items": repository.rows_to_mappings(rows), "total": len(rows)}
+    items = repository.rows_to_mappings(rows)
+    extras = repository.extras_by_resource(conn, [int(row["id"]) for row in rows])
+    for item in items:
+        item["extras"] = extras.get(int(item["id"]), [])
+    return {"items": items, "total": len(rows)}
+
+
+def is_resource_type(conn: sqlite3.Connection, type_id: int) -> bool:
+    """该类型是否挂在资源类型大类（根 2）下：一级 201–205 与三级 606 都算。"""
+    return repository.type_belongs_to_resources(conn, type_id)
+
+
+def is_root_resource_type(conn: sqlite3.Connection, type_id: int) -> bool:
+    """一级资源类型：父级是资源类型根（2）。"""
+    return repository.type_parent_id(conn, type_id) == RESOURCE_TYPE_ROOT_ID
 
 
 def type_options(conn: sqlite3.Connection) -> list[dict[str, Any]]:

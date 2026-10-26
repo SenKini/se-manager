@@ -9,6 +9,8 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from se_manager.core.web import get_database
 from se_manager.features.field.application import commands, queries
+from se_manager.features.field.application.errors import FieldValidationFailed
+from se_manager.features.field.domain import models
 
 router = APIRouter(prefix="/fields", tags=["field"])
 
@@ -57,13 +59,19 @@ def list_groups(
 @router.post("", status_code=status.HTTP_201_CREATED)
 def create_field(request: Request, payload: CreateFieldPayload) -> dict[str, Any]:
     with get_database(request).transaction() as conn:
-        return commands.create_field(conn, **payload.model_dump())
+        try:
+            return commands.create_field(conn, **payload.model_dump())
+        except models.FieldValidationError as error:
+            raise FieldValidationFailed(str(error)) from error
 
 
 @router.patch("/{field_id}")
 def update_field(request: Request, field_id: int, payload: UpdateFieldPayload) -> dict[str, Any]:
     with get_database(request).transaction() as conn:
-        return commands.update_field(conn, field_id, **payload.model_dump(exclude_unset=True))
+        try:
+            return commands.update_field(conn, field_id, **payload.model_dump(exclude_unset=True))
+        except models.FieldValidationError as error:
+            raise FieldValidationFailed(str(error)) from error
 
 
 @router.post("/delete")

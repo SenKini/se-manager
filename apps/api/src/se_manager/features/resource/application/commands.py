@@ -12,7 +12,7 @@ from se_manager.features.field.application import queries as field_queries
 from se_manager.features.field.domain.models import FieldValidationError, parse_value
 from se_manager.features.log.application.writer import write_log
 from se_manager.features.resource.application import logs as resource_logs
-from se_manager.features.resource.application import placement, queries
+from se_manager.features.resource.application import placement, queries, validation
 from se_manager.features.resource.application.codes import allocate_code
 from se_manager.features.resource.application.errors import ValidationError
 from se_manager.features.resource.domain.models import FILE_TYPE_DIRECTORY, FILE_TYPE_FILE
@@ -40,15 +40,15 @@ def create_resource(
     log_source: str = "手动新增",
     move_file: bool = False,
 ) -> dict[str, Any]:
-    _ensure_type(conn, type_id)
-    normalized_path = _normalize_path(file_path)
-    # 搬文件模式下来源还在别处，等搬进父目录后再校验归属
-    parent = _resolve_parent(conn, parent_id, None if move_file else normalized_path, type_id)
-    resolved_code = code or allocate_code(conn, type_id)
-    if move_file:
-        normalized_path = placement.place_new_file(conn, normalized_path, resolved_code, parent)
-    if parent is not None:
-        _ensure_inside_parent(parent, normalized_path)
+    _validate_new(conn, type_id, author_id, correction_id, parent_id)
+    normalized_path, resolved_code, parent = _prepare_storage(
+        conn,
+        type_id=type_id,
+        parent_id=parent_id,
+        file_path=file_path,
+        code=code,
+        move_file=move_file,
+    )
     data: dict[str, Any] = {
         "code": resolved_code,
         "title": _require_title(title),
@@ -71,6 +71,41 @@ def create_resource(
         content=resource_logs.created(detail, source=log_source, parent=parent),
     )
     return detail
+
+
+def _validate_new(
+    conn: sqlite3.Connection,
+    type_id: int | None,
+    author_id: int | None,
+    correction_id: int | None,
+    parent_id: int | None,
+) -> None:
+    """新增前的类型与引用校验：根级不能用二级类型，作者/修正情况必须存在。"""
+    validation.ensure_type(conn, type_id)
+    validation.ensure_references(conn, author_id, correction_id)
+    if parent_id is None:
+        validation.ensure_root_type(conn, type_id)
+
+
+def _prepare_storage(
+    conn: sqlite3.Connection,
+    *,
+    type_id: int | None,
+    parent_id: int | None,
+    file_path: str | None,
+    code: str | None,
+    move_file: bool,
+) -> tuple[str | None, str, Mapping[str, Any] | None]:
+    """解析目标路径与父级并完成编号分配；搬文件模式下先把文件搬进父目录。"""
+    normalized_path = _normalize_path(file_path)
+    # 搬文件模式下来源还在别处，等搬进父目录后再校验归属
+    parent = _resolve_parent(conn, parent_id, None if move_file else normalized_path, type_id)
+    resolved_code = code or allocate_code(conn, type_id)
+    if move_file:
+        normalized_path = placement.place_new_file(conn, normalized_path, resolved_code, parent)
+    if parent is not None:
+        _ensure_inside_parent(parent, normalized_path)
+    return normalized_path, resolved_code, parent
 
 
 def _persist_new(
@@ -101,7 +136,7 @@ def update_resource(
     extras = cast("list[Mapping[str, Any]] | None", changes.pop("extras", None))
     data = _collect_changes(conn, changes)
     if "type_id" in data:
-        _ensure_child_type_of(conn, resource_id, data["type_id"])
+        validation.ensure_type_for_resource(conn, resource_id, data["type_id"])
     repository.update_resource(conn, resource_id, data)
     if extras is not None:
         _replace_extras(conn, resource_id, data.get("type_id", before["type_id"]), extras)
@@ -129,9 +164,9 @@ def batch_update_resources(
         if row is None:
             skipped.append({"id": resource_id, "reason": "资源不存在"})
             continue
-        if "type_id" in data and row["parent_id"] is not None:
+        if "type_id" in data:
             try:
-                _ensure_child_type_of(conn, resource_id, data["type_id"])
+                validation.ensure_type_for_resource(conn, resource_id, data["type_id"])
             except ValidationError as exc:
                 skipped.append({"id": resource_id, "reason": str(exc)})
                 continue
@@ -164,7 +199,8 @@ def _collect_changes(conn: sqlite3.Connection, changes: Mapping[str, object]) ->
         if name in changes:
             data[name] = _optional_int(changes[name])
     if "type_id" in changes:
-        _ensure_type(conn, data["type_id"])
+        validation.ensure_type(conn, data["type_id"])
+    validation.ensure_references(conn, data.get("author_id"), data.get("correction_id"))
     if "file_path" in changes:
         normalized_path = _normalize_path(optional_text(changes["file_path"], strip=True))
         data["file_path"] = normalized_path
@@ -210,7 +246,7 @@ def _resolve_parent(
         raise ValidationError("最多两级，二级资源下不能再挂子级")
     resolved = cast("Mapping[str, Any]", parent)
     _ensure_inside_parent(resolved, file_path)
-    _ensure_child_type(conn, resolved["type_id"], type_id)
+    validation.ensure_child_type(conn, resolved["type_id"], type_id)
     return resolved
 
 
@@ -222,35 +258,6 @@ def _ensure_inside_parent(parent: Mapping[str, Any], file_path: str | None) -> N
         Path(file_path).resolve().relative_to(Path(str(parent_path)).resolve())
     except ValueError as exc:
         raise ValidationError(f"二级资源必须位于一级资源目录内: {file_path}") from exc
-
-
-def _ensure_child_type(
-    conn: sqlite3.Connection, parent_type_id: object, type_id: int | None
-) -> None:
-    """二级资源只能沿用上级类型，或选上级类型下的三级类型（如 203 动画 → 606 剧集）。"""
-    if type_id is None or parent_type_id is None:
-        return
-    parent_id = int(str(parent_type_id))
-    if type_id == parent_id or repository.type_parent_id(conn, type_id) == parent_id:
-        return
-    raise ValidationError("二级资源的类型必须是上级类型或其下的二级类型")
-
-
-def _ensure_child_type_of(conn: sqlite3.Connection, resource_id: int, type_id: int | None) -> None:
-    row = repository.get_resource(conn, resource_id)
-    if row is None or row["parent_id"] is None:
-        return
-    parent = repository.get_resource(conn, int(row["parent_id"]))
-    if parent is None:
-        return
-    _ensure_child_type(conn, parent["type_id"], type_id)
-
-
-def _ensure_type(conn: sqlite3.Connection, type_id: int | None) -> None:
-    if type_id is None:
-        return
-    if not repository.type_belongs_to_resources(conn, type_id):
-        raise ValidationError(f"资源类型不存在: {type_id}")
 
 
 def _require_title(value: object) -> str:

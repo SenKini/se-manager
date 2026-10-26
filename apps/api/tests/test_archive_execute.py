@@ -13,6 +13,7 @@ from se_manager.core.config import Settings
 
 ANIME = 203
 COMIC = 201
+EPISODE = 606
 ARCHIVE_DIR = 401
 DATA_DIR = 402
 
@@ -236,6 +237,24 @@ def test_preview_codes_is_read_only(client: TestClient, tmp_path: Path) -> None:
 
     assert first["codes"] == ["ANIME_000001", "ANIME_000002"]
     assert second["codes"] == ["ANIME_000001"]
+
+
+def test_preview_codes_rejects_unknown_or_second_level_type(
+    client: TestClient, tmp_path: Path
+) -> None:
+    _archive_dir, _data_dir = _configure(client, tmp_path)
+
+    unknown = client.post("/api/archive/preview-codes", json={"items": [{"type_id": 999}]})
+    assert unknown.status_code == 400, unknown.text
+    assert unknown.json()["code"] == "archive_invalid"
+
+    unknown_ids = client.post("/api/archive/preview-codes", json={"type_ids": [999]})
+    assert unknown_ids.status_code == 400, unknown_ids.text
+    assert unknown_ids.json()["code"] == "archive_invalid"
+
+    child = client.post("/api/archive/preview-codes", json={"items": [{"type_id": EPISODE}]})
+    assert child.status_code == 400, child.text
+    assert "一级资源类型" in child.json()["message"]
 
 
 def _author(client: TestClient, name: str) -> dict[str, object]:

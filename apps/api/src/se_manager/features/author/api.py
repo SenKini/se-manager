@@ -9,6 +9,8 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from se_manager.core.web import get_database
 from se_manager.features.author.application import commands, queries
+from se_manager.features.author.application.errors import AuthorValidationError
+from se_manager.features.author.domain import models
 
 router = APIRouter(prefix="/authors", tags=["author"])
 
@@ -97,13 +99,19 @@ def get_author(request: Request, author_id: int) -> dict[str, Any]:
 @router.post("", status_code=status.HTTP_201_CREATED)
 def create_author(request: Request, payload: CreateAuthorPayload) -> dict[str, Any]:
     with get_database(request).transaction() as conn:
-        return commands.create_author(conn, **payload.model_dump())
+        try:
+            return commands.create_author(conn, **payload.model_dump())
+        except models.AuthorValidationError as error:
+            raise AuthorValidationError(str(error)) from error
 
 
 @router.patch("/{author_id}")
 def update_author(request: Request, author_id: int, payload: UpdateAuthorPayload) -> dict[str, Any]:
     with get_database(request).transaction() as conn:
-        return commands.update_author(conn, author_id, **payload.model_dump(exclude_unset=True))
+        try:
+            return commands.update_author(conn, author_id, **payload.model_dump(exclude_unset=True))
+        except models.AuthorValidationError as error:
+            raise AuthorValidationError(str(error)) from error
 
 
 @router.post("/batch")
@@ -111,7 +119,10 @@ def batch_update_authors(request: Request, payload: BatchAuthorPayload) -> dict[
     data = payload.model_dump(exclude_unset=True)
     ids = data.pop("ids")
     with get_database(request).transaction() as conn:
-        return commands.batch_update_authors(conn, ids, **data)
+        try:
+            return commands.batch_update_authors(conn, ids, **data)
+        except models.AuthorValidationError as error:
+            raise AuthorValidationError(str(error)) from error
 
 
 @router.post("/delete")
