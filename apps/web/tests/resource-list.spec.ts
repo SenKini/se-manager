@@ -3,6 +3,7 @@ import ElementPlus from 'element-plus'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { triggerDownload } from '@/api/download'
 import ResourceCardGridSource from '@/features/resource/components/ResourceCardGrid.vue?raw'
 import ResourceListView from '@/features/resource/pages/ResourceListView.vue'
 import * as authorApi from '@/features/author/api'
@@ -21,9 +22,23 @@ vi.mock('@/features/author/api', () => ({ listAuthorOptions: vi.fn() }))
 
 vi.mock('@/features/dictionary/api', () => ({ listOptions: vi.fn() }))
 
+vi.mock('@/api/download', () => ({
+  triggerDownload: vi.fn(),
+  queryString: (params: Record<string, string | number | null | undefined>) => {
+    const search = new URLSearchParams()
+    for (const [key, value] of Object.entries(params)) {
+      if (value === undefined || value === null || value === '') continue
+      search.set(key, String(value))
+    }
+    const text = search.toString()
+    return text ? '?' + text : ''
+  },
+}))
+
 const api = vi.mocked(resourceApi)
 const authors = vi.mocked(authorApi)
 const dictionary = vi.mocked(dictionaryApi)
+const download = vi.mocked(triggerDownload)
 
 function resource(overrides: Partial<Resource> = {}): Resource {
   return {
@@ -116,6 +131,26 @@ describe('ResourceListView', () => {
     await cardsRadio!.find('input').setValue(true)
     await flushPromises()
     expect(wrapper.findAll('.card')).toHaveLength(1)
+  })
+
+  it('导出带上作者与日期筛选条件', async () => {
+    authors.listAuthorOptions.mockResolvedValue([{ id: 7, name: '甲作者' }])
+    const wrapper = await mountPage()
+    const authorSelect = wrapper.findAllComponents({ name: 'ElSelect' })[1]
+    expect(authorSelect).toBeTruthy()
+    authorSelect!.vm.$emit('update:modelValue', 7)
+    wrapper
+      .findComponent({ name: 'ElDatePicker' })
+      .vm.$emit('update:modelValue', ['2024-01-01', '2024-01-31'])
+    await flushPromises()
+
+    await wrapper.find('[data-test="export"]').trigger('click')
+
+    const calls = download.mock.calls
+    const path = String(calls[calls.length - 1]?.[0] ?? '')
+    expect(path).toContain('author_id=7')
+    expect(path).toContain('date_from=2024-01-01')
+    expect(path).toContain('date_to=2024-01-31')
   })
 })
 

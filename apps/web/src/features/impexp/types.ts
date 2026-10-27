@@ -27,6 +27,7 @@ export interface ExportFilters {
   type_id?: number
   status_id?: number
   author_id?: number
+  correction_id?: number
   date_from?: string
   date_to?: string
 }
