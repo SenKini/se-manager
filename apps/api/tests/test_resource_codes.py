@@ -10,7 +10,10 @@ from fastapi.testclient import TestClient
 
 from se_manager import create_app
 from se_manager.core.config import Settings
+from se_manager.core.db import Database
 from se_manager.core.xlsx import sheets_bytes
+from se_manager.features.resource.application import commands
+from se_manager.features.resource.application.errors import CodeConflictError
 
 COMIC = 201
 ANIME = 203
@@ -98,3 +101,15 @@ def test_incremental_import_rejects_repeated_code(client: TestClient) -> None:
     rejected = client.post("/api/impexp/import", json=payload)
     assert rejected.status_code == 400
     assert client.get("/api/resources").json()["total"] == 0
+
+
+def test_duplicate_code_surfaces_as_conflict(database: Database) -> None:
+    """绕过上层校验直接写同编号时由唯一索引兜底，抛 409 冲突而不是 500。"""
+    with database.transaction() as conn:
+        commands.create_resource(conn, code="COMIC_000030", title="甲", type_id=COMIC)
+
+    with pytest.raises(CodeConflictError) as excinfo, database.transaction() as conn:
+        commands.create_resource(conn, code="COMIC_000030", title="乙", type_id=COMIC)
+
+    assert excinfo.value.status_code == 409
+    assert "COMIC_000030" in str(excinfo.value)
