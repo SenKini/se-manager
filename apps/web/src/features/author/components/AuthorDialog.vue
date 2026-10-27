@@ -1,8 +1,10 @@
 <script setup lang="ts">
 import { computed, reactive, ref, watch } from 'vue'
+import { ElMessage } from 'element-plus'
 
 import DateField from '@/components/DateField.vue'
 import { dateIssue } from '@/lib/date'
+import { useFormError } from '@/lib/formErrors'
 import { blankToNull } from '@/lib/text'
 
 import { createAuthor, updateAuthor } from '../api'
@@ -30,7 +32,7 @@ const form = reactive({
 })
 
 const submitting = ref(false)
-const error = ref('')
+const { message: error, set: setError, clear: clearError } = useFormError()
 
 const title = computed(() => (props.author ? `编辑作者「${props.author.name}」` : '新增作者'))
 const canSubmit = computed(() => form.name.trim().length > 0 && !submitting.value)
@@ -58,8 +60,11 @@ function initialState(source: Author | null) {
 
 function reset() {
   Object.assign(form, initialState(props.author))
-  error.value = ''
+  clearError()
 }
+
+/** 用户一改输入，上一条报错就该消失（R-022）。 */
+watch(form, clearError, { deep: true })
 
 watch(
   () => [props.visible, props.author] as const,
@@ -81,11 +86,11 @@ function payload(): AuthorInput {
 
 async function save() {
   if (!canSubmit.value) return
-  error.value = ''
+  clearError()
   // 库里存着的非法日期回显后不能原样提交，否则等于永远改不掉（R-018）。
   const issue = dateIssue(form.deadline)
   if (issue !== null) {
-    error.value = issue
+    setError(issue)
     return
   }
   submitting.value = true
@@ -95,10 +100,11 @@ async function save() {
     } else {
       await createAuthor(payload())
     }
+    ElMessage.success('已保存')
     visible.value = false
     emit('saved')
   } catch (cause) {
-    error.value = cause instanceof Error ? cause.message : String(cause)
+    setError(cause)
   } finally {
     submitting.value = false
   }

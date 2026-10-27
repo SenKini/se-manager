@@ -1,7 +1,9 @@
 <script setup lang="ts">
 import { computed, reactive, ref, watch } from 'vue'
+import { ElMessage } from 'element-plus'
 
 import { pickDirectory } from '@/api/files'
+import { useFormError } from '@/lib/formErrors'
 import { createConfig, ensureDir, inspectDir, updateConfig } from '../api'
 import type { ConfigInput, DirConfig, PathState } from '../types'
 import type { DictNode } from '@/features/dictionary/types'
@@ -26,7 +28,7 @@ const form = reactive({
 const state = ref<PathState | null>(null)
 const checking = ref(false)
 const submitting = ref(false)
-const error = ref('')
+const { message: error, set: setError, clear: clearError } = useFormError()
 
 const title = computed(() => (props.config ? '编辑 目录配置' : '新增 目录配置'))
 const canSubmit = computed(
@@ -67,7 +69,7 @@ function reset() {
   form.typeId = source?.type_id ?? null
   form.isMain = source?.is_main ?? false
   state.value = null
-  error.value = ''
+  clearError()
   if (props.visible) void check()
 }
 
@@ -81,7 +83,7 @@ async function check() {
   try {
     state.value = await inspectDir(path)
   } catch (cause) {
-    error.value = cause instanceof Error ? cause.message : String(cause)
+    setError(cause)
   } finally {
     checking.value = false
   }
@@ -101,6 +103,8 @@ watch(
     timer = setTimeout(() => void check(), 300)
   },
 )
+/** 用户一改输入，上一条报错就该消失（R-022）。 */
+watch(form, clearError, { deep: true })
 
 async function browse() {
   try {
@@ -113,11 +117,11 @@ async function browse() {
 
 async function createMissing() {
   checking.value = true
-  error.value = ''
+  clearError()
   try {
     state.value = await ensureDir(form.path.trim())
   } catch (cause) {
-    error.value = cause instanceof Error ? cause.message : String(cause)
+    setError(cause)
   } finally {
     checking.value = false
   }
@@ -126,7 +130,7 @@ async function createMissing() {
 async function save() {
   if (!canSubmit.value || form.typeId === null) return
   submitting.value = true
-  error.value = ''
+  clearError()
   const payload: ConfigInput = {
     path: form.path.trim(),
     type_id: form.typeId,
@@ -138,10 +142,11 @@ async function save() {
     } else {
       await createConfig(payload)
     }
+    ElMessage.success('已保存')
     visible.value = false
     emit('saved')
   } catch (cause) {
-    error.value = cause instanceof Error ? cause.message : String(cause)
+    setError(cause)
   } finally {
     submitting.value = false
   }

@@ -1,5 +1,5 @@
 import { flushPromises, mount } from '@vue/test-utils'
-import ElementPlus from 'element-plus'
+import ElementPlus, { ElMessageBox } from 'element-plus'
 import { createMemoryHistory, createRouter, type RouteRecordRaw } from 'vue-router'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -93,6 +93,22 @@ describe('ConfigListView', () => {
     await flushPromises()
     expect(configMock.setMainConfig).toHaveBeenCalledWith(1)
     expect(configMock.listConfigs).toHaveBeenCalledTimes(2)
+  })
+})
+
+describe('ConfigListView 单条删除', () => {
+  it('点删除先弹确认，取消则不调删除接口', async () => {
+    const confirm = vi.spyOn(ElMessageBox, 'confirm').mockRejectedValue(new Error('cancel'))
+    const wrapper = await mountPage()
+    const remove = wrapper.findAll('button').find((btn) => btn.text() === '删除')
+    expect(remove).toBeTruthy()
+
+    await remove!.trigger('click')
+    await flushPromises()
+
+    expect(confirm).toHaveBeenCalled()
+    expect(configMock.deleteConfigs).not.toHaveBeenCalled()
+    confirm.mockRestore()
   })
 })
 

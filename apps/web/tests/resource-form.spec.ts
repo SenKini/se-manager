@@ -277,6 +277,40 @@ describe('ResourceFormView 二级资源编辑', () => {
   })
 })
 
+describe('ResourceFormView 保存提示', () => {
+  it('保存成功提示「已保存」，改动输入后旧报错消失', async () => {
+    api.createResource.mockRejectedValueOnce(new Error('标题不能为空'))
+    api.createResource.mockResolvedValue(resource())
+    const { wrapper } = await mountForm('/resources/new')
+
+    await wrapper.get('[data-test="title"]').setValue('x')
+    await wrapper.get('form').trigger('submit')
+    await flushPromises()
+    expect(wrapper.get('.error').text()).toContain('标题不能为空')
+
+    await wrapper.get('[data-test="title"]').setValue('xy')
+    await flushPromises()
+    expect(wrapper.find('.error').exists()).toBe(false)
+
+    await wrapper.get('form').trigger('submit')
+    await flushPromises()
+    expect(document.body.textContent).toContain('已保存')
+  })
+
+  it('保存后回列表用 replace，浏览器 back 不会退回编辑页', async () => {
+    api.createResource.mockResolvedValue(resource())
+    const { wrapper, router } = await mountForm('/resources/new')
+    const replace = vi.spyOn(router, 'replace')
+
+    await wrapper.get('[data-test="title"]').setValue('新资源')
+    await wrapper.get('form').trigger('submit')
+    await flushPromises()
+
+    expect(replace).toHaveBeenCalledWith({ name: 'resources' })
+    replace.mockRestore()
+  })
+})
+
 describe('ResourceFormView 错误处理', () => {
   it('接口报错时显示错误信息', async () => {
     api.createResource.mockRejectedValue(new Error('标题不能为空'))

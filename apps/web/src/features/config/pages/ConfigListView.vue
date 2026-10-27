@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import { onMounted, ref, watch } from 'vue'
-import { ElMessage, ElMessageBox } from 'element-plus'
+import { ElMessage } from 'element-plus'
 
 import AppShell from '@/components/AppShell.vue'
+import { confirmAction } from '@/lib/confirm'
 import { keepFilters } from '@/lib/listFilters'
 import PagerFooter from '@/components/PagerFooter.vue'
 
@@ -107,6 +108,12 @@ function reportSkipped(result: ConfigDeleteResult) {
 }
 
 async function removeOne(config: DirConfig) {
+  const ok = await confirmAction(
+    `删除目录配置「${config.path}」？主目录需先切换为普通目录。`,
+    '删除目录配置',
+    '确认删除',
+  )
+  if (!ok) return
   try {
     const result = await deleteConfigs([config.id])
     reportSkipped(result)
@@ -119,15 +126,12 @@ async function removeOne(config: DirConfig) {
 
 async function batchDelete() {
   if (selected.value.length === 0) return
-  try {
-    await ElMessageBox.confirm(
-      `删除选中的 ${selected.value.length} 个目录配置？主目录需先切换为普通目录。`,
-      '批量删除目录配置',
-      { type: 'warning', confirmButtonText: '确认删除', cancelButtonText: '取消' },
-    )
-  } catch {
-    return
-  }
+  const ok = await confirmAction(
+    `删除选中的 ${selected.value.length} 个目录配置？主目录需先切换为普通目录。`,
+    '批量删除目录配置',
+    '确认删除',
+  )
+  if (!ok) return
   try {
     const result = await deleteConfigs(selected.value.map((item) => item.id))
     reportSkipped(result)

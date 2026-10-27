@@ -1,11 +1,12 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
-import { ElMessage, ElMessageBox } from 'element-plus'
+import { ElMessage } from 'element-plus'
 
 import AppShell from '@/components/AppShell.vue'
 import ListAlerts from '@/components/ListAlerts.vue'
 import PageHeader from '@/components/PageHeader.vue'
+import { confirmAction } from '@/lib/confirm'
 import { keepFilters } from '@/lib/listFilters'
 import PagerFooter from '@/components/PagerFooter.vue'
 import SelectAllBanner from '@/components/SelectAllBanner.vue'
@@ -159,6 +160,12 @@ async function promoteSelected() {
 }
 
 async function archiveOne(row: DownloadRecord) {
+  const ok = await confirmAction(
+    '把这条记录标记为「已归档」？标记后记录只读，不能再编辑。',
+    '标记为已归档',
+    '确认标记',
+  )
+  if (!ok) return
   try {
     const result = await archiveDownloads([row.id])
     if (result.rejected.length > 0) {
@@ -174,15 +181,12 @@ async function archiveOne(row: DownloadRecord) {
 }
 
 async function removeOne(row: DownloadRecord) {
-  try {
-    await ElMessageBox.confirm('删除这条下载记录？磁盘上的文件不会被删除。', '删除下载记录', {
-      type: 'warning',
-      confirmButtonText: '确认删除',
-      cancelButtonText: '取消',
-    })
-  } catch {
-    return
-  }
+  const ok = await confirmAction(
+    '删除这条下载记录？磁盘上的文件不会被删除。',
+    '删除下载记录',
+    '确认删除',
+  )
+  if (!ok) return
   try {
     await deleteDownloads([row.id])
     ElMessage.success('已删除')
@@ -195,15 +199,12 @@ async function removeOne(row: DownloadRecord) {
 async function batchDelete() {
   if (batchIds.value.length === 0) return
   const count = batchIds.value.length
-  try {
-    await ElMessageBox.confirm(`删除 ${count} 条下载记录？磁盘上的文件不会被删除。`, '批量删除', {
-      type: 'warning',
-      confirmButtonText: '确认删除',
-      cancelButtonText: '取消',
-    })
-  } catch {
-    return
-  }
+  const ok = await confirmAction(
+    `删除 ${count} 条下载记录？磁盘上的文件不会被删除。`,
+    '批量删除',
+    '确认删除',
+  )
+  if (!ok) return
   try {
     const result = await deleteDownloads(batchIds.value)
     const skipped = result.skipped.map((item) => `#${item.id}：${item.reason}`).join('；')

@@ -48,6 +48,19 @@ describe('listFilters', () => {
     expect(logLevel.value).toBe('WARN')
   })
 
+  it('页码一起被记住：第 2 页编辑完回来还是第 2 页', async () => {
+    const page = ref(1)
+    keepFilters('resource', { page })
+    page.value = 2
+    await nextTick()
+
+    const restored = ref(1)
+    keepFilters('resource', { page: restored })
+    expect(restored.value).toBe(2)
+  })
+})
+
+describe('listFilters 筛选项', () => {
   it('修正情况筛选同样会被记住', async () => {
     const correctionId = ref<number | null>(null)
     keepFilters('resource', { correctionId })

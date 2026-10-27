@@ -1,5 +1,8 @@
 <script setup lang="ts">
 import { computed, reactive, ref, watch } from 'vue'
+import { ElMessage } from 'element-plus'
+
+import { describeError, useFormError } from '@/lib/formErrors'
 
 import { createField, updateField } from '../api'
 import type { FieldDefinition, FieldType, FieldUpdate } from '../types'
@@ -14,7 +17,7 @@ const emit = defineEmits<{ 'update:visible': [value: boolean]; saved: [] }>()
 
 const form = reactive({ key: '', label: '', type: 'text' as FieldType, sortOrder: 0 })
 const submitting = ref(false)
-const error = ref('')
+const { message: error, set: setError, clear: clearError } = useFormError()
 
 const editing = computed(() => props.field !== null)
 const title = computed(() => (editing.value ? '编辑扩展字段' : '新增扩展字段'))
@@ -23,7 +26,7 @@ watch(
   () => props.visible,
   (open) => {
     if (!open) return
-    error.value = ''
+    clearError()
     form.key = props.field?.key ?? ''
     form.label = props.field?.label ?? ''
     form.type = props.field?.type ?? 'text'
@@ -44,15 +47,18 @@ function updatePayload(): FieldUpdate {
   }
 }
 
+/** 用户一改输入，上一条报错就该消失（R-022）。 */
+watch(form, clearError, { deep: true })
+
 async function submit() {
   if (submitting.value) return
-  error.value = ''
+  clearError()
   if (!form.key.trim()) {
-    error.value = 'key 不能为空'
+    setError('key 不能为空')
     return
   }
   if (!form.label.trim()) {
-    error.value = '标签不能为空'
+    setError('标签不能为空')
     return
   }
   submitting.value = true
@@ -68,26 +74,27 @@ async function submit() {
         sort_order: Number(form.sortOrder) || 0,
       })
     }
+    ElMessage.success('已保存')
     emit('saved')
     close()
   } catch (cause) {
-    error.value = describeError(cause)
+    setError(fieldError(cause))
   } finally {
     submitting.value = false
   }
 }
 
-function describeError(cause: unknown): string {
-  if (!(cause instanceof Error)) return String(cause)
+/** 字段删除被占用时后端会带 conflicts 明细，拼到主文案后面一起显示。 */
+function fieldError(cause: unknown): string {
   const details = (cause as { details?: unknown }).details
   const conflicts = (details as { conflicts?: { resource_code: string; value: string }[] })
     ?.conflicts
-  if (!conflicts?.length) return cause.message
+  if (!conflicts?.length) return describeError(cause)
   const lines = conflicts
     .slice(0, 5)
     .map((item) => item.resource_code + '：' + item.value)
     .join('、')
-  return cause.message + '（' + lines + '）'
+  return `${describeError(cause)}（${lines}）`
 }
 </script>
 

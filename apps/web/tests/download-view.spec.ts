@@ -1,5 +1,5 @@
 import { flushPromises, mount } from '@vue/test-utils'
-import ElementPlus from 'element-plus'
+import ElementPlus, { ElMessageBox } from 'element-plus'
 import { createMemoryHistory, createRouter, type RouteRecordRaw } from 'vue-router'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -18,6 +18,7 @@ vi.mock('@/features/download/api', () => ({
   createDownload: vi.fn(),
   updateDownload: vi.fn(),
   promoteDownloads: vi.fn(),
+  archiveDownloads: vi.fn(),
   deleteDownloads: vi.fn(),
 }))
 
@@ -122,6 +123,34 @@ describe('PromoteRejectDialog', () => {
     expect(text).toContain('整批都不会被修改')
     expect(text).toContain('未填写已下载路径')
     expect(text).toContain('已下载路径在磁盘上不存在')
+
+    // 整批不生效，没有「重试」可点：只给一个「知道了」（R-034）。
+    const ok = document.querySelector<HTMLButtonElement>('[data-test="reject-ok"]')
+    expect(ok).not.toBeNull()
+    expect(ok!.textContent).toContain('知道了')
+    expect(text).not.toContain('逐条处理后重试')
+  })
+})
+
+describe('DownloadListView 标记已归档', () => {
+  it('取消确认后不调归档接口', async () => {
+    const confirm = vi.spyOn(ElMessageBox, 'confirm').mockRejectedValue(new Error('cancel'))
+    downloadMock.listDownloads.mockResolvedValue({
+      items: [record({ download_status_id: 102, status_label: '待归档', path: 'D:/x' })],
+      total: 1,
+      page: 1,
+      size: 20,
+    })
+    const wrapper = await mountPage()
+    const archive = wrapper.findAll('button').find((btn) => btn.text() === '标记已归档')
+    expect(archive).toBeTruthy()
+
+    await archive!.trigger('click')
+    await flushPromises()
+
+    expect(confirm).toHaveBeenCalled()
+    expect(downloadMock.archiveDownloads).not.toHaveBeenCalled()
+    confirm.mockRestore()
   })
 })
 

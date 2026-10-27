@@ -33,9 +33,9 @@ function close() {
         <template #default="{ row }">{{ row.reason }}</template>
       </el-table-column>
     </el-table>
+    <!-- 整批不生效，没有「重试」可直接重来：用户关窗后重新勾选再推一次即可（R-034）。 -->
     <template #footer>
-      <el-button @click="close">取消</el-button>
-      <el-button type="primary" @click="close">逐条处理后重试</el-button>
+      <el-button type="primary" data-test="reject-ok" @click="close">知道了</el-button>
     </template>
   </el-dialog>
 </template>

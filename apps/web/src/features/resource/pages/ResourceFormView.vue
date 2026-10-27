@@ -1,9 +1,11 @@
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { ElMessage } from 'element-plus'
 
 import AppShell from '@/components/AppShell.vue'
 import { dateIssue } from '@/lib/date'
+import { useFormError } from '@/lib/formErrors'
 
 import { listAuthorOptions } from '@/features/author/api'
 import { fetchTree, listOptions } from '@/features/dictionary/api'
@@ -40,7 +42,9 @@ const currentTypeLabel = ref('')
 const corrections = ref<DictNode[]>([])
 const authors = ref<AuthorOption[]>([])
 const submitting = ref(false)
-const error = ref('')
+const { message: error, set: setError, clear: clearError } = useFormError()
+/** 用户一改输入，上一条报错就该消失（R-022）。 */
+watch(form, clearError, { deep: true })
 
 const resourceId = computed(() => {
   const raw = route.params.id
@@ -120,11 +124,11 @@ async function loadExisting(id: number) {
 
 async function save() {
   if (!canSubmit.value) return
-  error.value = ''
+  clearError()
   // 历史脏数据（如 2025-13-45）回显后原样提交，等于把库里已有的错值继续保住，这里先挡一道。
   const issue = dateIssue(form.date)
   if (issue !== null) {
-    error.value = issue
+    setError(issue)
     return
   }
   submitting.value = true
@@ -147,9 +151,10 @@ async function save() {
     } else {
       await updateResource(resourceId.value, payload)
     }
+    ElMessage.success('已保存')
     leave()
   } catch (cause) {
-    error.value = describeSaveError(cause)
+    setError(describeSaveError(cause))
   } finally {
     submitting.value = false
   }
@@ -159,14 +164,14 @@ function onTypeChange() {
   extras.value = {}
 }
 
-/** 二级资源无论新增还是编辑都回到它所属的二级资源列表。 */
+/** 二级资源无论新增还是编辑都回到它所属的二级资源列表；用 replace 免得 back 又退回编辑页。 */
 function leave() {
   const id = parent.value?.id
   if (id !== undefined) {
-    void router.push({ name: 'resource-children', params: { id: String(id) } })
+    void router.replace({ name: 'resource-children', params: { id: String(id) } })
     return
   }
-  void router.push({ name: 'resources' })
+  void router.replace({ name: 'resources' })
 }
 
 async function loadParentContext() {
@@ -186,7 +191,7 @@ onMounted(async () => {
     if (resourceId.value !== null) await loadExisting(resourceId.value)
     else await loadParentContext()
   } catch (cause) {
-    error.value = cause instanceof Error ? cause.message : String(cause)
+    setError(cause)
   }
 })
 </script>
