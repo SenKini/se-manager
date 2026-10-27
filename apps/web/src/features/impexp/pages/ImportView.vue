@@ -6,7 +6,7 @@ import { ElMessage, ElMessageBox } from 'element-plus'
 import AppShell from '@/components/AppShell.vue'
 import { triggerDownload } from '@/api/download'
 
-import { fileToBase64, runImport, runPreflight, templatePath } from '../api'
+import { backupFromError, fileToBase64, runImport, runPreflight, templatePath } from '../api'
 import ImportFormPanel from '../components/ImportFormPanel.vue'
 import ImportReportPanel from '../components/ImportReportPanel.vue'
 import ImportResultDialog from '../components/ImportResultDialog.vue'
@@ -28,7 +28,9 @@ const canImport = computed(
 )
 
 function fail(cause: unknown) {
-  error.value = cause instanceof Error ? cause.message : String(cause)
+  const message = cause instanceof Error ? cause.message : String(cause)
+  const backup = backupFromError(cause)
+  error.value = backup ? `${message}（已生成备份：${backup}）` : message
 }
 
 function downloadTemplate() {

@@ -3,9 +3,11 @@ import ElementPlus from 'element-plus'
 import { createMemoryHistory, createRouter, type RouteRecordRaw } from 'vue-router'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { ApiError } from '@/api/client'
 import { triggerDownload } from '@/api/download'
 import * as impexpApi from '@/features/impexp/api'
 import ImportView from '@/features/impexp/pages/ImportView.vue'
+import type { ImportReport } from '@/features/impexp/types'
 
 vi.mock('@/api/download', () => ({
   triggerDownload: vi.fn(),
@@ -20,6 +22,10 @@ vi.mock('@/features/impexp/api', () => ({
   ],
   formatSize: (bytes: number) => bytes + ' B',
   fileToBase64: vi.fn(async () => 'QkFTRTY0'),
+  backupFromError: (cause: unknown) => {
+    const details = (cause as { details?: { backup?: string | null } } | null)?.details
+    return details?.backup ?? null
+  },
   runPreflight: vi.fn(),
   runImport: vi.fn(),
   templatePath: (kind: string) => '/impexp/template?kind=' + kind,
@@ -91,21 +97,22 @@ describe('ImportView 预检失败', () => {
   })
 })
 
+function report(overrides: Partial<ImportReport> = {}): ImportReport {
+  return { kind: 'resource', mode: 'incremental', total: 1, valid: 1, errors: [], ...overrides }
+}
+
+async function preflightThenImport(wrapper: Awaited<ReturnType<typeof mountView>>) {
+  await wrapper.find('[data-test="preflight"]').trigger('click')
+  await flushPromises()
+  await wrapper.find('[data-test="start-import"]').trigger('click')
+  await flushPromises()
+}
+
 describe('ImportView 导入', () => {
   it('预检通过后执行导入并展示结果', async () => {
-    api.runPreflight.mockResolvedValue({
-      kind: 'author',
-      mode: 'incremental',
-      total: 2,
-      valid: 2,
-      errors: [],
-    })
+    api.runPreflight.mockResolvedValue(report())
     api.runImport.mockResolvedValue({
-      kind: 'author',
-      mode: 'incremental',
-      total: 2,
-      valid: 2,
-      errors: [],
+      ...report(),
       created: 1,
       updated: 1,
       deleted: 0,
@@ -123,5 +130,20 @@ describe('ImportView 导入', () => {
     expect(api.runImport).toHaveBeenCalledWith('resource', 'incremental', 'QkFTRTY0')
     expect(document.body.textContent).toContain('导入完成')
     expect(document.body.textContent).toContain('查看资源列表')
+  })
+
+  it('写入失败时提示已生成备份并给出路径', async () => {
+    api.runPreflight.mockResolvedValue(report({ mode: 'overwrite' }))
+    api.runImport.mockRejectedValue(
+      new ApiError(400, 'import_invalid', '写入失败：注入的写入失败', {
+        backup: 'D:/bak/import_resource_1.db',
+      }),
+    )
+    const wrapper = await mountView()
+    await chooseFile(wrapper)
+    await preflightThenImport(wrapper)
+
+    expect(wrapper.text()).toContain('已生成备份')
+    expect(wrapper.text()).toContain('D:/bak/import_resource_1.db')
   })
 })

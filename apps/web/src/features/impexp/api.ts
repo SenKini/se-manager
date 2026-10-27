@@ -1,4 +1,5 @@
 import { api } from '@/api/client'
+import { ApiError } from '@/api/client'
 import { queryString } from '@/api/download'
 
 import type { ExportFilters, ImportKind, ImportMode, ImportReport, ImportResult } from './types'
@@ -31,6 +32,13 @@ export async function runImport(
   content: string,
 ): Promise<ImportResult> {
   return api.post<ImportResult>('/impexp/import', { kind, mode, content })
+}
+
+export function backupFromError(cause: unknown): string | null {
+  if (!(cause instanceof ApiError)) return null
+  const details = cause.details as { backup?: string | null } | null | undefined
+  const backup = details?.backup
+  return typeof backup === 'string' && backup ? backup : null
 }
 
 export function fileToBase64(file: File): Promise<string> {
