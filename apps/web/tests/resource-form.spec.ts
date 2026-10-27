@@ -3,9 +3,10 @@ import ElementPlus from 'element-plus'
 import { createMemoryHistory, createRouter, type RouteRecordRaw } from 'vue-router'
 import { describe, expect, it, vi } from 'vitest'
 
+import DateField from '@/components/DateField.vue'
 import * as resourceApi from '@/features/resource/api'
 import ResourceFormView from '@/features/resource/pages/ResourceFormView.vue'
-import type { Resource } from '@/features/resource/types'
+import { animeParent, episodeChild, resourceFixture as resource } from './support/resourceFixtures'
 
 vi.mock('@/features/field/api', () => ({
   listFields: vi.fn(async () => [
@@ -110,30 +111,6 @@ async function mountForm(path: string) {
   return { wrapper, router }
 }
 
-function resource(overrides: Partial<Resource> = {}): Resource {
-  return {
-    id: 1,
-    code: 'COMIC_000001',
-    title: '旧标题',
-    alias: null,
-    cover_path: null,
-    type_id: 201,
-    type_key: 'COMIC',
-    type_label: '漫画',
-    author_id: null,
-    author_name: null,
-    correction_id: null,
-    correction_label: null,
-    date: null,
-    file_path: null,
-    file_type_id: null,
-    remark: null,
-    parent_id: null,
-    level: 0,
-    ...overrides,
-  }
-}
-
 describe('ResourceFormView', () => {
   it('标题为空时禁用提交', async () => {
     const { wrapper } = await mountForm('/resources/new')
@@ -231,31 +208,6 @@ describe('ResourceFormView 扩展字段', () => {
   })
 })
 
-function episodeChild(): Resource {
-  return resource({
-    id: 8,
-    code: 'ANIME_000008',
-    title: '第一话',
-    type_id: 606,
-    type_key: 'episode',
-    type_label: '剧集',
-    parent_id: 7,
-    level: 1,
-  })
-}
-
-function animeParent(overrides: Partial<Resource> = {}): Resource {
-  return resource({
-    id: 7,
-    code: 'ANIME_000007',
-    title: '某动画',
-    type_id: 203,
-    type_key: 'ANIME',
-    type_label: '动画',
-    ...overrides,
-  })
-}
-
 describe('ResourceFormView 二级资源', () => {
   it('从父资源进入时继承类型并提交 parent_id', async () => {
     api.getResource.mockResolvedValue(resource({ id: 7, code: 'COMIC_000007', title: '父资源' }))
@@ -335,5 +287,19 @@ describe('ResourceFormView 错误处理', () => {
     await flushPromises()
 
     expect(wrapper.get('.error').text()).toContain('标题不能为空')
+  })
+
+  it('回显的非法日期会拦住保存，不允许原样提交', async () => {
+    api.getResource.mockResolvedValue(resource({ date: '2025-13-45' }))
+    const { wrapper } = await mountForm('/resources/1/edit')
+
+    // 回显值可能已被日期控件规范化掉，这里重新写一遍，确保提交时表单里确实是这个脏值。
+    wrapper.findComponent(DateField).vm.$emit('update:modelValue', '2025-13-45')
+    await flushPromises()
+    await wrapper.get('form').trigger('submit')
+    await flushPromises()
+
+    expect(api.updateResource).not.toHaveBeenCalled()
+    expect(wrapper.get('.error').text()).toContain('日期不合法：2025-13-45')
   })
 })

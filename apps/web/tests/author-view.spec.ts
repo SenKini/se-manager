@@ -3,6 +3,7 @@ import ElementPlus from 'element-plus'
 import { createMemoryHistory, createRouter, type RouteRecordRaw } from 'vue-router'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
+import DateField from '@/components/DateField.vue'
 import * as authorApi from '@/features/author/api'
 import * as dictionaryApi from '@/features/dictionary/api'
 import AuthorDialog from '@/features/author/components/AuthorDialog.vue'
@@ -146,22 +147,32 @@ describe('AuthorListView 空字段作者', () => {
   })
 })
 
+async function mountDialog(source: Author | null) {
+  const wrapper = mount(AuthorDialog, {
+    props: { visible: true, author: source, types: [node()], statuses: [] },
+    global: { plugins: [ElementPlus] },
+    attachTo: document.body,
+  })
+  await new Promise((resolve) => setTimeout(resolve, 100))
+  return wrapper
+}
+
+function clickSave() {
+  const save = document.querySelector<HTMLButtonElement>('[data-test="author-save"]')
+  expect(save).not.toBeNull()
+  save!.click()
+}
+
 describe('AuthorDialog', () => {
   it('填写名称后保存调用新增接口', async () => {
     authorApiMock.createAuthor.mockResolvedValue(author())
-    const wrapper = mount(AuthorDialog, {
-      props: { visible: true, author: null, types: [node()], statuses: [] },
-      global: { plugins: [ElementPlus] },
-      attachTo: document.body,
-    })
-    await new Promise((resolve) => setTimeout(resolve, 100))
+    const wrapper = await mountDialog(null)
     const input = document.querySelector<HTMLInputElement>('[data-test="author-name"]')
     expect(input).not.toBeNull()
     input!.value = '新房昭之'
     input!.dispatchEvent(new Event('input'))
     await flushPromises()
-    const save = document.querySelector<HTMLButtonElement>('[data-test="author-save"]')
-    save!.click()
+    clickSave()
     await flushPromises()
     wrapper.unmount()
     expect(authorApiMock.createAuthor).toHaveBeenCalledTimes(1)
@@ -171,25 +182,28 @@ describe('AuthorDialog', () => {
 
   it('编辑 deadline/remark 为 null 的作者能保存并提交空值', async () => {
     authorApiMock.updateAuthor.mockResolvedValue(author({ deadline: null, remark: null }))
-    const wrapper = mount(AuthorDialog, {
-      props: {
-        visible: true,
-        author: author({ deadline: null, remark: null }),
-        types: [node()],
-        statuses: [],
-      },
-      global: { plugins: [ElementPlus] },
-      attachTo: document.body,
-    })
-    await new Promise((resolve) => setTimeout(resolve, 100))
-    const save = document.querySelector<HTMLButtonElement>('[data-test="author-save"]')
-    expect(save).not.toBeNull()
-    save!.click()
+    const wrapper = await mountDialog(author({ deadline: null, remark: null }))
+    clickSave()
     await flushPromises()
     wrapper.unmount()
 
     expect(authorApiMock.updateAuthor).toHaveBeenCalledTimes(1)
     const payload = authorApiMock.updateAuthor.mock.calls[0]![1]
     expect(payload).toMatchObject({ deadline: null, remark: null })
+  })
+})
+
+describe('AuthorDialog 日期兜底', () => {
+  it('回显的非法截至日期会拦住保存', async () => {
+    const wrapper = await mountDialog(author({ deadline: '2025-02-30' }))
+    // 日期控件可能已把脏值规范化掉，这里重新写回，确保提交时表单里确实是这个值。
+    wrapper.findComponent(DateField).vm.$emit('update:modelValue', '2025-02-30')
+    await flushPromises()
+    clickSave()
+    await flushPromises()
+
+    expect(authorApiMock.updateAuthor).not.toHaveBeenCalled()
+    expect(document.body.textContent).toContain('日期不合法：2025-02-30')
+    wrapper.unmount()
   })
 })

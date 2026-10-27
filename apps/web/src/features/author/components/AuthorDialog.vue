@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { computed, reactive, ref, watch } from 'vue'
 
+import DateField from '@/components/DateField.vue'
+import { dateIssue } from '@/lib/date'
 import { blankToNull } from '@/lib/text'
 
 import { createAuthor, updateAuthor } from '../api'
@@ -79,8 +81,14 @@ function payload(): AuthorInput {
 
 async function save() {
   if (!canSubmit.value) return
-  submitting.value = true
   error.value = ''
+  // 库里存着的非法日期回显后不能原样提交，否则等于永远改不掉（R-018）。
+  const issue = dateIssue(form.deadline)
+  if (issue !== null) {
+    error.value = issue
+    return
+  }
+  submitting.value = true
   try {
     if (props.author) {
       await updateAuthor(props.author.id, payload())
@@ -115,15 +123,7 @@ async function save() {
             />
           </el-select>
         </el-form-item>
-        <el-form-item label="截至日期">
-          <el-date-picker
-            v-model="form.deadline"
-            type="date"
-            value-format="YYYY-MM-DD"
-            placeholder="仅展示，不提醒"
-            style="width: 100%"
-          />
-        </el-form-item>
+        <DateField v-model="form.deadline" label="截至日期" placeholder="仅展示，不提醒" />
       </div>
       <el-form-item label="作者类型">
         <el-checkbox-group v-model="form.typeIds" class="type-chips">

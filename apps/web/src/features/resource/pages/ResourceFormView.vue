@@ -3,6 +3,7 @@ import { computed, onMounted, reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
 import AppShell from '@/components/AppShell.vue'
+import { dateIssue } from '@/lib/date'
 
 import { listAuthorOptions } from '@/features/author/api'
 import { fetchTree, listOptions } from '@/features/dictionary/api'
@@ -119,8 +120,14 @@ async function loadExisting(id: number) {
 
 async function save() {
   if (!canSubmit.value) return
-  submitting.value = true
   error.value = ''
+  // 历史脏数据（如 2025-13-45）回显后原样提交，等于把库里已有的错值继续保住，这里先挡一道。
+  const issue = dateIssue(form.date)
+  if (issue !== null) {
+    error.value = issue
+    return
+  }
+  submitting.value = true
   const payload: ResourceInput = {
     title: form.title.trim(),
     type_id: form.typeId,

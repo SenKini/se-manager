@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import DateField from '@/components/DateField.vue'
+
 import type { FormOption } from '../form'
 import ResourceCoverField from './ResourceCoverField.vue'
 import ResourceFilePathField from './ResourceFilePathField.vue'
@@ -82,15 +84,7 @@ const remark = defineModel<string>('remark', { default: '' })
         />
       </el-select>
     </el-form-item>
-    <el-form-item label="日期">
-      <el-date-picker
-        v-model="date"
-        type="date"
-        value-format="YYYY-MM-DD"
-        placeholder="选择日期"
-        style="width: 100%"
-      />
-    </el-form-item>
+    <DateField v-model="date" label="日期" />
     <el-form-item label="封面路径">
       <ResourceCoverField
         v-model="coverPath"
