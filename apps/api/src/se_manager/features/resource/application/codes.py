@@ -9,6 +9,7 @@ from se_manager.features.resource.domain.codes import (
     compose_code,
     split_code,
 )
+from se_manager.features.resource.domain.models import InvalidCodeError
 
 
 def prefix_for_type(conn: sqlite3.Connection, type_id: int | None) -> str:
@@ -29,6 +30,36 @@ def allocate_code(conn: sqlite3.Connection, type_id: int | None) -> str:
     因此不会出现「号被吃掉」的情况；删除资源不会回收流水号。
     """
     prefix = prefix_for_type(conn, type_id)
+    _ensure_sequence(conn, prefix)
+    row = conn.execute(
+        "UPDATE resource_code_sequence SET last_serial = last_serial + 1 "
+        "WHERE prefix = ? RETURNING last_serial",
+        (prefix,),
+    ).fetchone()
+    if row is None:
+        raise RuntimeError(f"编号流水号分配失败: {prefix}")
+    return compose_code(prefix, int(row["last_serial"]))
+
+
+def note_code(conn: sqlite3.Connection, code: str) -> None:
+    """把流水号抬到不小于显式指定的编号，保证后续分配不复用已占用的号。
+
+    导入或手工指定 `COMIC_000022` 之后，`allocate_code` 应从 23 开始；格式不合法的
+    编号不参与序列推进（它的合法性交由写库校验处理）。
+    """
+    try:
+        prefix, serial = split_code(code)
+    except InvalidCodeError:
+        return
+    _ensure_sequence(conn, prefix)
+    conn.execute(
+        "UPDATE resource_code_sequence SET last_serial = max(last_serial, ?) WHERE prefix = ?",
+        (serial, prefix),
+    )
+
+
+def _ensure_sequence(conn: sqlite3.Connection, prefix: str) -> None:
+    """确保前缀的序列行存在；首次出现时以资源表现存最大号补算起始值。"""
     inserted = conn.execute(
         "INSERT OR IGNORE INTO resource_code_sequence (prefix, last_serial) VALUES (?, 0)",
         (prefix,),
@@ -40,14 +71,6 @@ def allocate_code(conn: sqlite3.Connection, type_id: int | None) -> str:
                 "UPDATE resource_code_sequence SET last_serial = ? WHERE prefix = ?",
                 (existing, prefix),
             )
-    row = conn.execute(
-        "UPDATE resource_code_sequence SET last_serial = last_serial + 1 "
-        "WHERE prefix = ? RETURNING last_serial",
-        (prefix,),
-    ).fetchone()
-    if row is None:
-        raise RuntimeError(f"编号流水号分配失败: {prefix}")
-    return compose_code(prefix, int(row["last_serial"]))
 
 
 def peek_code(conn: sqlite3.Connection, type_id: int | None, *, offset: int = 0) -> str:
