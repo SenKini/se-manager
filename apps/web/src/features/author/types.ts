@@ -66,6 +66,7 @@ export interface AuthorDeletePreview {
   root_resources: number
   child_resources: number
   types: number
+  files: number
 }
 
 export interface AuthorSkippedItem {
@@ -79,4 +80,6 @@ export interface AuthorDeleteResult {
   skipped: AuthorSkippedItem[]
   root_resources: number
   child_resources: number
+  files_deleted: string[]
+  files_skipped: { path: string; reason: string }[]
 }

@@ -7,6 +7,7 @@ from typing import Any
 
 from se_manager.features.author.application.errors import AuthorNotFoundError
 from se_manager.features.author.infrastructure import repository
+from se_manager.features.resource.application import deletion
 
 
 def list_page(
@@ -48,11 +49,18 @@ def get_detail(conn: sqlite3.Connection, author_id: int) -> dict[str, Any]:
 
 
 def delete_preview(conn: sqlite3.Connection, author_id: int) -> dict[str, Any]:
+    """删除确认的数字：一级/二级资源、文件与作者类型（R-007，只读）。"""
     row = repository.get_author(conn, author_id)
     if row is None:
         raise AuthorNotFoundError(f"作者不存在: {author_id}")
-    counts = repository.delete_preview(conn, author_id)
-    return {"author": {"id": author_id, "name": str(row["name"])}, **counts}
+    counts = deletion.preview(conn, repository.list_root_ids(conn, author_id))
+    return {
+        "author": {"id": author_id, "name": str(row["name"])},
+        "root_resources": counts["resources"],
+        "child_resources": counts["children"],
+        "types": repository.count_author_types(conn, author_id),
+        "files": counts["files"],
+    }
 
 
 def export_rows(

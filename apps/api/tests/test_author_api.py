@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Iterator
+from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
@@ -15,6 +16,7 @@ COMIC = 201
 ANIME = 203
 AV = 204
 EPISODE = 606
+DATA_DIR = 402
 
 
 @pytest.fixture
@@ -144,6 +146,7 @@ def test_delete_author_cascades_resources_children_and_extras(
         "root_resources": 1,
         "child_resources": 1,
         "types": 1,
+        "files": 0,
     }
 
     deleted = client.post("/api/authors/delete", json={"ids": [author_id, 999999]})
@@ -152,6 +155,8 @@ def test_delete_author_cascades_resources_children_and_extras(
     assert body["deleted"] == [author_id]
     assert body["root_resources"] == 1
     assert body["child_resources"] == 1
+    assert body["files_deleted"] == []
+    assert body["files_skipped"] == []
     assert body["skipped"] == [{"id": 999999, "name": "", "reason": "作者不存在"}]
 
     assert client.get(f"/api/authors/{author_id}").status_code == 404
@@ -163,6 +168,44 @@ def test_delete_author_cascades_resources_children_and_extras(
         ).fetchone()
     assert extras["total"] == 0
     assert types["total"] == 0
+
+
+def _use_data_dir(client: TestClient, path: Path) -> None:
+    path.mkdir()
+    response = client.post(
+        "/api/configs", json={"path": str(path), "type_id": DATA_DIR, "is_main": True}
+    )
+    assert response.status_code == 201, response.text
+
+
+def test_delete_author_removes_files_inside_data_dir_and_skips_outside(
+    client: TestClient, database: Database, tmp_path: Path
+) -> None:
+    data_dir = tmp_path / "media"
+    _use_data_dir(client, data_dir)
+    created = _create(client, name="带文件作者", type_ids=[AV])
+    author_id = int(str(created["id"]))
+    _seed_author_tree(client, database, author_id)
+
+    inside = data_dir / "AV_000001.zip"
+    inside.write_text("x", encoding="utf-8")
+    outside = tmp_path / "外部" / "AV_000002.zip"
+    outside.parent.mkdir()
+    outside.write_text("x", encoding="utf-8")
+    with database.transaction() as conn:
+        ids = [int(row["id"]) for row in conn.execute("SELECT id FROM resource ORDER BY id")]
+        conn.execute("UPDATE resource SET file_path = ? WHERE id = ?", (str(inside), ids[0]))
+        conn.execute("UPDATE resource SET file_path = ? WHERE id = ?", (str(outside), ids[1]))
+
+    preview = client.get(f"/api/authors/{author_id}/delete-preview").json()
+    assert preview["files"] == 1
+
+    body = client.post("/api/authors/delete", json={"ids": [author_id]}).json()
+    assert body["deleted"] == [author_id]
+    assert body["files_deleted"] == [str(inside)]
+    assert body["files_skipped"] == [{"path": str(outside), "reason": "不在数据目录内，文件未删除"}]
+    assert not inside.exists()
+    assert outside.is_file()
 
 
 def test_batch_fill_updates_only_given_fields(client: TestClient) -> None:

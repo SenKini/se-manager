@@ -63,7 +63,10 @@ async function confirm() {
     <template v-if="author">
       <p class="summary">
         删除作者「{{ author.name }}」？
-        <span v-if="preview" class="dim"> {{ preview.types }} 个作者类型 · 删除后不可恢复 </span>
+        <span v-if="preview" class="dim">
+          将删除 {{ preview.root_resources }} 条一级 / {{ preview.child_resources }} 条二级 /
+          {{ preview.files }} 个文件，删除后不可恢复
+        </span>
       </p>
       <ul v-if="preview" class="impact">
         <li>

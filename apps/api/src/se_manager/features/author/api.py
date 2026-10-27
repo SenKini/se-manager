@@ -8,7 +8,7 @@ from fastapi import APIRouter, Query, Request, status
 from pydantic import BaseModel, ConfigDict, Field
 
 from se_manager.core.web import get_database
-from se_manager.features.author.application import commands, queries
+from se_manager.features.author.application import commands, deletion, queries
 from se_manager.features.author.application.errors import AuthorValidationError
 from se_manager.features.author.domain import models
 
@@ -128,4 +128,4 @@ def batch_update_authors(request: Request, payload: BatchAuthorPayload) -> dict[
 @router.post("/delete")
 def delete_authors(request: Request, payload: DeleteAuthorsPayload) -> dict[str, Any]:
     with get_database(request).transaction() as conn:
-        return commands.delete_authors(conn, payload.ids)
+        return deletion.delete_authors(conn, payload.ids)

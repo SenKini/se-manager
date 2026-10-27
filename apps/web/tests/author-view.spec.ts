@@ -86,18 +86,22 @@ describe('AuthorListView', () => {
       root_resources: 2,
       child_resources: 3,
       types: 1,
+      files: 4,
     })
     authorApiMock.deleteAuthors.mockResolvedValue({
       deleted: [1],
       skipped: [],
       root_resources: 2,
       child_resources: 3,
+      files_deleted: [],
+      files_skipped: [],
     })
     const wrapper = await mountPage()
     const remove = wrapper.findAll('button').find((btn) => btn.text() === '删除')
     expect(remove).toBeTruthy()
     await remove!.trigger('click')
     await flushPromises()
+    expect(wrapper.text()).toContain('将删除 2 条一级 / 3 条二级 / 4 个文件')
     expect(wrapper.text()).toContain('名下 2 条一级资源及其 3 条二级资源')
     const confirm = wrapper.findAll('button').find((btn) => btn.text() === '确认删除')
     await confirm!.trigger('click')

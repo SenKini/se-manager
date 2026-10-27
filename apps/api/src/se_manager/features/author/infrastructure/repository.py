@@ -149,64 +149,30 @@ def stats(conn: sqlite3.Connection) -> dict[str, int]:
     return {"total": int(total_row["total"]), **counts}
 
 
-def delete_preview(conn: sqlite3.Connection, author_id: int) -> dict[str, int]:
-    """删除确认对话框的数字：一级资源、二级资源、作者类型。"""
-    root_row = conn.execute(
-        "SELECT COUNT(*) AS total FROM resource WHERE author_id = ? AND parent_id IS NULL",
-        (author_id,),
-    ).fetchone()
-    child_row = conn.execute(
-        """
-        SELECT COUNT(*) AS total
-          FROM resource
-         WHERE parent_id IN (SELECT id FROM resource WHERE author_id = ?)
-        """,
-        (author_id,),
-    ).fetchone()
-    type_row = conn.execute(
+def count_author_types(conn: sqlite3.Connection, author_id: int) -> int:
+    """作者挂了几个资源类型（删除确认里展示）。"""
+    row = conn.execute(
         "SELECT COUNT(*) AS total FROM author_type WHERE author_id = ?", (author_id,)
     ).fetchone()
-    return {
-        "root_resources": int(root_row["total"]),
-        "child_resources": int(child_row["total"]),
-        "types": int(type_row["total"]),
-    }
+    return int(row["total"])
 
 
-def delete_author(conn: sqlite3.Connection, author_id: int) -> dict[str, int]:
-    """先删扩展值与二级资源，再删一级资源、作者类型与作者（R-030）。"""
-    root_ids = [
+def list_root_ids(conn: sqlite3.Connection, author_id: int) -> list[int]:
+    """该作者名下的一级资源 id（删除资源与文件走 resource 的 deletion）。"""
+    return [
         int(row["id"])
         for row in conn.execute(
             "SELECT id FROM resource WHERE author_id = ? AND parent_id IS NULL", (author_id,)
         )
     ]
-    counts = {"root_resources": 0, "child_resources": 0, "types": 0}
-    if root_ids:
-        placeholders = ", ".join("?" for _ in root_ids)
-        child_ids = [
-            int(row["id"])
-            for row in conn.execute(
-                "SELECT id FROM resource WHERE parent_id IN (SELECT id FROM resource"
-                " WHERE author_id = ?)",
-                (author_id,),
-            )
-        ]
-        counts["root_resources"] = len(root_ids)
-        counts["child_resources"] = len(child_ids)
-        all_ids = [*root_ids, *child_ids]
-        extras_placeholders = ", ".join("?" for _ in all_ids)
-        conn.execute(
-            f"DELETE FROM resource_extra WHERE resource_id IN ({extras_placeholders})", all_ids
-        )
-        if child_ids:
-            child_placeholders = ", ".join("?" for _ in child_ids)
-            conn.execute(f"DELETE FROM resource WHERE id IN ({child_placeholders})", child_ids)
-        conn.execute(f"DELETE FROM resource WHERE id IN ({placeholders})", root_ids)
-    type_cursor = conn.execute("DELETE FROM author_type WHERE author_id = ?", (author_id,))
-    counts["types"] = int(type_cursor.rowcount or 0)
+
+
+def delete_author_only(conn: sqlite3.Connection, author_id: int) -> int:
+    """只删作者本身与它的类型关联，返回删掉的类型行数；资源由调用方先删干净。"""
+    cursor = conn.execute("DELETE FROM author_type WHERE author_id = ?", (author_id,))
+    types = int(cursor.rowcount or 0)
     conn.execute("DELETE FROM author WHERE id = ?", (author_id,))
-    return counts
+    return types
 
 
 def rows_to_mappings(rows: Sequence[sqlite3.Row]) -> list[dict[str, Any]]:

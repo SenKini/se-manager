@@ -161,45 +161,6 @@ def batch_update_authors(
     return {"updated": updated, "skipped": skipped}
 
 
-def delete_authors(conn: sqlite3.Connection, ids: Iterable[int]) -> dict[str, Any]:
-    wanted = list(dict.fromkeys(ids))
-    if not wanted:
-        raise AuthorValidationError("请选择要删除的作者")
-    deleted: list[int] = []
-    skipped: list[dict[str, Any]] = []
-    labels: list[str] = []
-    root_total = 0
-    child_total = 0
-    for author_id in wanted:
-        row = repository.get_author(conn, author_id)
-        if row is None:
-            skipped.append({"id": author_id, "name": "", "reason": "作者不存在"})
-            continue
-        counts = repository.delete_author(conn, author_id)
-        deleted.append(author_id)
-        labels.append(str(row["name"]))
-        root_total += counts["root_resources"]
-        child_total += counts["child_resources"]
-    if deleted:
-        rows = [
-            field("一级资源", f"{root_total} 条"),
-            field("二级资源", f"{child_total} 条"),
-        ]
-        if skipped:
-            rows.append(field("跳过", f"{len(skipped)} 项"))
-            rows.extend(
-                field("跳过原因", f"{item['name'] or item['id']}（{item['reason']}）")
-                for item in skipped
-            )
-        write_log(conn, content=entry(f"删除作者：{'、'.join(labels)}", before=rows))
-    return {
-        "deleted": deleted,
-        "skipped": skipped,
-        "root_resources": root_total,
-        "child_resources": child_total,
-    }
-
-
 def _shown(detail: dict[str, Any], name: str) -> object:
     if name == "favorite_status_id":
         return ref(detail.get("favorite_status_label"), detail.get("favorite_status_key"))

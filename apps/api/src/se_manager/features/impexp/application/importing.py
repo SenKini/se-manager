@@ -11,6 +11,7 @@ from typing import Any, cast
 from se_manager.core.db import Database
 from se_manager.core.logfmt import entry, field
 from se_manager.features.author.application import commands as author_commands
+from se_manager.features.author.application import deletion as author_deletion
 from se_manager.features.download.application import commands as download_commands
 from se_manager.features.download.application import queries as download_queries
 from se_manager.features.impexp.application import lookups as lookup_module
@@ -167,7 +168,7 @@ def _import_authors(conn: sqlite3.Connection, parsed: Parsed) -> dict[str, int]:
     if parsed.mode == models.MODE_OVERWRITE:
         stale = [author_id for name, author_id in existing.items() if name not in file_names]
         if stale:
-            deleted = len(author_commands.delete_authors(conn, stale)["deleted"])
+            deleted = len(author_deletion.delete_authors(conn, stale)["deleted"])
     return {"created": created, "updated": updated, "deleted": deleted}
 
 
