@@ -70,6 +70,11 @@ def test_template_contains_required_headers(client: TestClient) -> None:
     workbook = load_workbook(BytesIO(response.content), read_only=True)
     assert workbook.sheetnames == ["资源", "示例与说明"]
     assert "标题*" in _headers(response.content)
+    notes = [
+        str(cell) for row in workbook["示例与说明"].iter_rows(values_only=True) for cell in row
+    ]
+    assert any("留空" in text for text in notes)
+    assert any("整行覆盖" in text for text in notes)
 
 
 def test_resource_export_import_roundtrip_with_extras(client: TestClient) -> None:
