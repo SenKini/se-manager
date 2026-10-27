@@ -10,6 +10,7 @@ from typing import Any
 from se_manager.features.author.application import queries as author_queries
 from se_manager.features.config.application import queries as config_queries
 from se_manager.features.dictionary.application import queries as dictionary_queries
+from se_manager.features.download.application import queries as download_queries
 from se_manager.features.field.application import queries as field_queries
 from se_manager.features.resource.application import queries as resource_queries
 
@@ -30,6 +31,7 @@ class Lookups:
     download_statuses: dict[str, int]
     authors: dict[str, int]
     resources: dict[str, dict[str, Any]]
+    downloads: dict[str, dict[str, Any]]
 
     def field_definitions(
         self, conn: sqlite3.Connection, type_id: int
@@ -50,6 +52,7 @@ def build(conn: sqlite3.Connection) -> Lookups:
         download_statuses=_labels(conn, DOWNLOAD_STATUS_ROOT_ID),
         authors={str(row["name"]): int(row["id"]) for row in author_queries.list_options(conn)},
         resources=resource_queries.code_index(conn),
+        downloads={str(item["url"]): dict(item) for item in download_queries.export_rows(conn)},
     )
 
 
