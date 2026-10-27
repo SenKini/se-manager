@@ -6,6 +6,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { triggerDownload } from '@/api/download'
 import { clearFilters } from '@/lib/listFilters'
 import ResourceBatchDeleteDialog from '@/features/resource/components/ResourceBatchDeleteDialog.vue'
+import ResourceBatchDialog from '@/features/resource/components/ResourceBatchDialog.vue'
 import ResourceCardGridSource from '@/features/resource/components/ResourceCardGrid.vue?raw'
 import ResourceListView from '@/features/resource/pages/ResourceListView.vue'
 import * as authorApi from '@/features/author/api'
@@ -185,6 +186,35 @@ describe('ResourceListView', () => {
     expect(api.listResources).toHaveBeenLastCalledWith(
       expect.objectContaining({ correction_id: 501, page: 1 }),
     )
+  })
+})
+
+describe('ResourceListView 全选当前筛选结果', () => {
+  it('全选后批量填写拿到全部 id 而不是当前页', async () => {
+    const all = Array.from({ length: 45 }, (_, index) =>
+      resource({ id: index + 1, code: `COMIC_${String(index + 1).padStart(6, '0')}` }),
+    )
+    api.listResources.mockImplementation(async (params = {}) => ({
+      items: params.size === 200 ? all : [resource()],
+      total: all.length,
+      page: params.page ?? 1,
+      size: params.size ?? 20,
+    }))
+    const wrapper = await mountPage()
+
+    await wrapper.find('.el-table__body-wrapper input.el-checkbox__original').setValue(true)
+    await flushPromises()
+    expect(wrapper.text()).toContain('已选 1 条，共 45 条')
+
+    await wrapper.find('[data-test="select-all"]').trigger('click')
+    await flushPromises()
+    expect(wrapper.text()).toContain('已选 45 条，共 45 条')
+
+    await wrapper.find('[data-test="open-resource-batch"]').trigger('click')
+    await flushPromises()
+
+    const ids = wrapper.findComponent(ResourceBatchDialog).props('ids') as number[]
+    expect(ids).toHaveLength(45)
   })
 })
 

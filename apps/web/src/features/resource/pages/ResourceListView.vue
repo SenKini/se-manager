@@ -1,11 +1,13 @@
 <script setup lang="ts">
-import { onMounted, ref, watch } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 
 import AppShell from '@/components/AppShell.vue'
+import PageHeader from '@/components/PageHeader.vue'
 import PagerFooter from '@/components/PagerFooter.vue'
 import { keepFilters } from '@/lib/listFilters'
+import { useSelectAll } from '@/lib/selectAll'
 
 import ExportButton from '@/components/ExportButton.vue'
 import { listAuthorOptions } from '@/features/author/api'
@@ -18,9 +20,10 @@ import ResourceBatchDeleteDialog from '../components/ResourceBatchDeleteDialog.v
 import ResourceBatchDialog from '../components/ResourceBatchDialog.vue'
 import ResourceCardGrid from '../components/ResourceCardGrid.vue'
 import ResourceFilterBar from '../components/ResourceFilterBar.vue'
+import ResourceTable from '../components/ResourceTable.vue'
 import type { AuthorOption } from '@/features/author/types'
 import type { DictNode } from '@/features/dictionary/types'
-import type { Resource } from '../types'
+import type { Resource, ResourceListParams } from '../types'
 
 const PAGE_SIZE = 20
 
@@ -46,20 +49,36 @@ const batchDeleteVisible = ref(false)
 
 let timer: ReturnType<typeof setTimeout> | undefined
 
+function listParams(pageNo: number, size: number): ResourceListParams {
+  return {
+    page: pageNo,
+    size,
+    type_id: typeId.value ?? undefined,
+    author_id: authorId.value ?? undefined,
+    correction_id: correctionId.value ?? undefined,
+    date_from: dateRange.value?.[0],
+    date_to: dateRange.value?.[1],
+    keyword: keyword.value.trim() || undefined,
+  }
+}
+
+const {
+  ids: allIds,
+  loading: allLoading,
+  error: allError,
+  all: allChosen,
+  selectAll,
+  clear: clearAll,
+} = useSelectAll((pageNo, size) => listResources(listParams(pageNo, size)))
+const batchIds = computed(() =>
+  allChosen.value ? allIds.value : selected.value.map((row) => row.id),
+)
+
 async function load() {
   loading.value = true
   error.value = ''
   try {
-    const data = await listResources({
-      page: page.value,
-      size: PAGE_SIZE,
-      type_id: typeId.value ?? undefined,
-      author_id: authorId.value ?? undefined,
-      correction_id: correctionId.value ?? undefined,
-      date_from: dateRange.value?.[0],
-      date_to: dateRange.value?.[1],
-      keyword: keyword.value.trim() || undefined,
-    })
+    const data = await listResources(listParams(page.value, PAGE_SIZE))
     items.value = data.items
     total.value = data.total
   } catch (cause) {
@@ -85,6 +104,7 @@ async function loadTypes() {
 }
 
 function applyFilter() {
+  clearAll()
   page.value = 1
   void load()
 }
@@ -115,26 +135,18 @@ const goEdit = (id: number) => router.push({ name: 'resource-edit', params: { id
 const openChildren = (id: number) =>
   router.push({ name: 'resource-children', params: { id: String(id) } })
 
-function onSelection(rows: Resource[]) {
-  selected.value = rows
-}
-
 function clearSelection() {
   selected.value = []
+  clearAll()
 }
 
-function openBatchFill() {
-  if (selected.value.length === 0) return
-  batchVisible.value = true
+async function selectAllRows() {
+  await selectAll()
+  if (allError.value) error.value = allError.value
 }
 
-function onBatchApplied() {
-  selected.value = []
-  void load()
-}
-
-function onBatchDeleted() {
-  selected.value = []
+function onBatchDone() {
+  clearSelection()
   void load()
 }
 
@@ -176,28 +188,23 @@ async function remove(row: Resource) {
 
 <template>
   <AppShell>
-    <header class="top">
-      <div class="titles">
-        <h1>资源</h1>
-        <p class="sub">共 {{ total }} 条一级资源</p>
-      </div>
-      <div class="acts">
-        <el-button :loading="loading" @click="load">刷新</el-button>
-        <ExportButton
-          :path="
-            exportPath('resource', {
-              keyword: keyword.trim() || undefined,
-              type_id: typeId ?? undefined,
-              author_id: authorId ?? undefined,
-              correction_id: correctionId ?? undefined,
-              date_from: dateRange?.[0],
-              date_to: dateRange?.[1],
-            })
-          "
-        />
-        <el-button type="primary" @click="goNew">新增资源</el-button>
-      </div>
-    </header>
+    <PageHeader title="资源">
+      <template #sub>共 {{ total }} 条一级资源</template>
+      <el-button :loading="loading" @click="load">刷新</el-button>
+      <ExportButton
+        :path="
+          exportPath('resource', {
+            keyword: keyword.trim() || undefined,
+            type_id: typeId ?? undefined,
+            author_id: authorId ?? undefined,
+            correction_id: correctionId ?? undefined,
+            date_from: dateRange?.[0],
+            date_to: dateRange?.[1],
+          })
+        "
+      />
+      <el-button type="primary" @click="goNew">新增资源</el-button>
+    </PageHeader>
 
     <ResourceFilterBar
       v-model:keyword="keyword"
@@ -228,51 +235,26 @@ async function remove(row: Resource) {
         show-icon
       />
       <div v-else-if="view === 'table'" class="tablewrap">
-        <el-table :data="items" height="100%" row-key="id" @selection-change="onSelection">
-          <el-table-column type="selection" width="44" />
-          <el-table-column label="编号" width="140">
-            <template #default="{ row }"
-              ><span class="code">{{ row.code }}</span></template
-            >
-          </el-table-column>
-          <el-table-column label="标题 / 别名" min-width="200">
-            <template #default="{ row }">
-              <div class="t1">{{ row.title }}</div>
-              <div v-if="row.alias" class="t2">{{ row.alias }}</div>
-            </template>
-          </el-table-column>
-          <el-table-column label="类型" width="96">
-            <template #default="{ row }">{{ row.type_label ?? '—' }}</template>
-          </el-table-column>
-          <el-table-column label="作者" width="120">
-            <template #default="{ row }">{{ row.author_name ?? '—' }}</template>
-          </el-table-column>
-          <el-table-column label="修正" width="100">
-            <template #default="{ row }">{{ row.correction_label ?? '—' }}</template>
-          </el-table-column>
-          <el-table-column label="日期" width="110">
-            <template #default="{ row }"
-              ><span class="dt">{{ row.date ?? '—' }}</span></template
-            >
-          </el-table-column>
-          <el-table-column label="操作" width="200" fixed="right" align="right">
-            <template #default="{ row }">
-              <el-button link type="primary" @click="openFile(row)">打开</el-button>
-              <el-button link type="primary" @click="goEdit(row.id)">编辑</el-button>
-              <el-button link type="primary" @click="openChildren(row.id)">二级</el-button>
-              <el-button link type="danger" @click="remove(row)">删除</el-button>
-            </template>
-          </el-table-column>
-          <template #empty>还没有资源，点右上角「新增资源」开始。</template>
-        </el-table>
+        <ResourceTable
+          :items="items"
+          @selection-change="selected = $event"
+          @open="openFile"
+          @edit="goEdit"
+          @children="openChildren"
+          @remove="remove"
+        />
       </div>
       <ResourceCardGrid v-else :items="items" @open="goEdit" />
 
       <ResourceBatchBar
-        v-if="view === 'table' && selected.length > 0"
-        :count="selected.length"
+        v-if="view === 'table' && (selected.length > 0 || allChosen)"
+        :selected="batchIds.length"
+        :total="total"
+        :all="allChosen"
+        :loading="allLoading"
+        @select-all="selectAllRows"
         @clear="clearSelection"
-        @fill="openBatchFill"
+        @fill="batchVisible = true"
         @delete="batchDeleteVisible = true"
       />
 
@@ -281,16 +263,16 @@ async function remove(row: Resource) {
 
     <ResourceBatchDialog
       v-model:visible="batchVisible"
-      :ids="selected.map((row) => row.id)"
+      :ids="batchIds"
       :type-options="types"
       :author-options="authors"
       :correction-options="corrections"
-      @applied="onBatchApplied"
+      @applied="onBatchDone"
     />
     <ResourceBatchDeleteDialog
       v-model:visible="batchDeleteVisible"
-      :ids="selected.map((row) => row.id)"
-      @deleted="onBatchDeleted"
+      :ids="batchIds"
+      @deleted="onBatchDone"
     />
   </AppShell>
 </template>
