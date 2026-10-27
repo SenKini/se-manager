@@ -40,6 +40,14 @@ vi.mock('@/features/archive/confirm', () => ({
   confirmArchive: vi.fn().mockResolvedValue(true),
 }))
 
+type Mounted = Awaited<ReturnType<typeof mountWith>>
+
+/** 执行前必须先勾选条目（S3：空选不再等于全部）。 */
+async function selectAllRows(wrapper: Mounted['wrapper']) {
+  await wrapper.find('[data-test="select-all-rows"]').trigger('click')
+  await flushPromises()
+}
+
 beforeEach(() => {
   vi.clearAllMocks()
   sessionStorage.clear()
@@ -61,6 +69,7 @@ describe('ArchiveReviewView result handling', () => {
     primePartialFailure()
 
     const { wrapper } = await mountWith(ArchiveReviewView, '/archive/review')
+    await selectAllRows(wrapper)
     await wrapper.find('[data-test="execute-archive"]').trigger('click')
     await flushPromises()
     await closeResult(wrapper)
@@ -75,6 +84,7 @@ describe('ArchiveReviewView result handling', () => {
   it('全部成功后关闭结果弹窗会清空缓存清单', async () => {
     saveBatch(batchItem)
     const { wrapper } = await mountWith(ArchiveReviewView, '/archive/review')
+    await selectAllRows(wrapper)
     await wrapper.find('[data-test="execute-archive"]').trigger('click')
     await flushPromises()
     await closeResult(wrapper)

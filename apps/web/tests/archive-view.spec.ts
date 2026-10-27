@@ -44,6 +44,14 @@ vi.mock('@/features/archive/confirm', () => ({
 
 const api = vi.mocked(archiveApi)
 
+type Mounted = Awaited<ReturnType<typeof mountWith>>
+
+/** 确认清单默认不勾任何条目：执行前必须先「全选」（S3 语义）。 */
+async function selectAllRows(wrapper: Mounted['wrapper']) {
+  await wrapper.find('[data-test="select-all-rows"]').trigger('click')
+  await flushPromises()
+}
+
 beforeEach(() => {
   vi.clearAllMocks()
   sessionStorage.clear()
@@ -55,11 +63,41 @@ describe('ArchiveEntryView', () => {
     const { wrapper, router } = await mountWith(ArchiveEntryView, '/archive')
     expect(wrapper.text()).toContain('D:/arc')
     expect(wrapper.text()).toContain('https://example.com/comic')
+    await wrapper.find('[data-test="entry-select-all"]').trigger('click')
+    await flushPromises()
     await wrapper.find('[data-test="start-download"]').trigger('click')
     await flushPromises()
     expect(router.currentRoute.value.name).toBe('archive-review')
     const saved = sessionStorage.getItem('se-manager:archive-batch')
     expect(saved).toContain('download-1')
+  })
+})
+
+describe('ArchiveEntryView 空选', () => {
+  it('没勾选时点「开始归档」只提示，不进确认页也不写缓存', async () => {
+    const { wrapper, router } = await mountWith(ArchiveEntryView, '/archive')
+    expect(wrapper.text()).toContain('已选 0 条')
+
+    await wrapper.find('[data-test="start-download"]').trigger('click')
+    await flushPromises()
+
+    expect(router.currentRoute.value.name).toBe('archive')
+    expect(sessionStorage.getItem('se-manager:archive-batch')).toBeNull()
+    expect(document.body.textContent).toContain('请先勾选要归档的下载记录')
+  })
+})
+
+describe('ArchiveReviewView 空选', () => {
+  it('一条都不勾时「开始归档」禁用且不发请求', async () => {
+    saveBatch(batchItem)
+    const { wrapper } = await mountWith(ArchiveReviewView, '/archive/review')
+
+    const execute = wrapper.find('[data-test="execute-archive"]')
+    expect(execute.attributes('disabled')).toBeDefined()
+    await execute.trigger('click')
+    await flushPromises()
+
+    expect(api.executeArchive).not.toHaveBeenCalled()
   })
 })
 
@@ -69,6 +107,7 @@ describe('ArchiveReviewView', () => {
     const { wrapper } = await mountWith(ArchiveReviewView, '/archive/review')
     expect(wrapper.text()).toContain('COMIC_000001')
     expect(wrapper.text()).toContain('Comic')
+    await selectAllRows(wrapper)
     await wrapper.find('[data-test="execute-archive"]').trigger('click')
     await flushPromises()
     expect(api.executeArchive).toHaveBeenCalledWith(
@@ -88,6 +127,7 @@ describe('ArchiveReviewView', () => {
     await aliasInput.setValue('漫画别名')
     await wrapper.find('[data-test="item-save"]').trigger('click')
     await flushPromises()
+    await selectAllRows(wrapper)
     await wrapper.find('[data-test="execute-archive"]').trigger('click')
     await flushPromises()
     expect(api.executeArchive).toHaveBeenCalledWith(
@@ -105,7 +145,7 @@ describe('ArchiveReviewView selection', () => {
     await flushPromises()
     await wrapper.find('.el-table__body-wrapper input.el-checkbox__original').setValue(true)
     await flushPromises()
-    expect(wrapper.text()).toContain('已选 1 项')
+    expect(wrapper.text()).toContain('已选 1 / 共 1 条')
   })
 })
 
@@ -132,6 +172,7 @@ describe('ArchiveReviewView child entry', () => {
     await wrapper.find('.extra input').setValue('01')
     await wrapper.get('[data-test="child-save"]').trigger('click')
     await flushPromises()
+    await selectAllRows(wrapper)
     await wrapper.get('[data-test="execute-archive"]').trigger('click')
     await flushPromises()
 
@@ -160,6 +201,7 @@ describe('ArchiveReviewView overwrite mode', () => {
     expect(inputs.length).toBeGreaterThan(1)
     await inputs[1]?.setValue(true)
     await flushPromises()
+    await selectAllRows(wrapper)
     await wrapper.find('[data-test="execute-archive"]').trigger('click')
     await flushPromises()
     expect(api.executeArchive).not.toHaveBeenCalled()
@@ -174,6 +216,7 @@ describe('ArchiveReviewView precheck', () => {
     const { wrapper } = await mountWith(ArchiveReviewView, '/archive/review')
     await wrapper.findAll('.el-radio-button input')[1]?.setValue(true)
     await flushPromises()
+    await selectAllRows(wrapper)
     await wrapper.get('[data-test="execute-archive"]').trigger('click')
     await flushPromises()
 
@@ -190,6 +233,7 @@ describe('ArchiveReviewView precheck', () => {
     })
     saveBatch(batchItem)
     const { wrapper } = await mountWith(ArchiveReviewView, '/archive/review')
+    await selectAllRows(wrapper)
     await wrapper.get('[data-test="execute-archive"]').trigger('click')
     await flushPromises()
 

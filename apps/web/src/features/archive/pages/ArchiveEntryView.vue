@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
+import { ElMessage } from 'element-plus'
 
 import AppShell from '@/components/AppShell.vue'
 import { fetchPreflight, listArchiveDownloads } from '../api'
@@ -15,7 +16,7 @@ const loading = ref(false)
 const error = ref('')
 
 const blocked = computed(() => preflight.value?.blocked_reason ?? '')
-const downloadCount = computed(() => selected.value.length || downloads.value.length)
+const downloadCount = computed(() => selected.value.length)
 
 function report(cause: unknown) {
   error.value = cause instanceof Error ? cause.message : String(cause)
@@ -36,9 +37,11 @@ async function load() {
 }
 
 function startDownloadArchive() {
-  const rows = selected.value.length > 0 ? selected.value : downloads.value
-  if (rows.length === 0) return
-  const items: ArchiveBatchItem[] = rows.map((row) => ({
+  if (selected.value.length === 0) {
+    ElMessage.warning('请先勾选要归档的下载记录')
+    return
+  }
+  const items: ArchiveBatchItem[] = selected.value.map((row) => ({
     key: 'download-' + row.id,
     download_id: row.id,
     title: fileStem(row.path) || row.url,
@@ -142,7 +145,18 @@ onMounted(load)
 
       <div class="section-title">
         可归档的下载记录
-        <span class="dim">共 {{ downloads.length }} 条</span>
+        <span class="dim">共 {{ downloads.length }} 条 · 已选 {{ selected.length }} 条</span>
+        <el-button link data-test="entry-select-all" @click="selected = [...downloads]">
+          全选
+        </el-button>
+        <el-button
+          link
+          data-test="entry-clear"
+          :disabled="selected.length === 0"
+          @click="selected = []"
+        >
+          取消全选
+        </el-button>
       </div>
       <div class="tablewrap">
         <el-table

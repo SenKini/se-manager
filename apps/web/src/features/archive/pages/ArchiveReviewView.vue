@@ -49,7 +49,10 @@ const error = ref('')
 const result = ref<ArchiveResult | null>(null)
 const resultVisible = ref(false)
 
-const targets = computed(() => (selected.value.length > 0 ? selected.value : items.value))
+/** 提交范围只认显式勾选：空选不等于全部（R-010）。 */
+const targets = computed(() => selected.value)
+/** 编号预览仍按「有勾选看勾选，否则看全量」给出，方便一眼核对整批编号。 */
+const previewRows = computed(() => (selected.value.length > 0 ? selected.value : items.value))
 const childTotal = computed(() =>
   items.value.reduce((sum, item) => sum + (item.children?.length ?? 0), 0),
 )
@@ -63,7 +66,17 @@ async function loadOptions() {
 }
 
 function reloadCodes() {
-  void refreshCodes(targets.value)
+  void refreshCodes(previewRows.value)
+}
+
+function selectAllRows() {
+  selected.value = [...items.value]
+  reloadCodes()
+}
+
+function clearRows() {
+  selected.value = []
+  reloadCodes()
 }
 
 function onSelectionChange(rows: ArchiveBatchItem[]) {
@@ -191,7 +204,7 @@ onMounted(() => {
           type="primary"
           data-test="execute-archive"
           :loading="running"
-          :disabled="items.length === 0"
+          :disabled="targets.length === 0"
           @click="submit"
         >
           开始归档（{{ targets.length }} 条）
@@ -232,10 +245,20 @@ onMounted(() => {
         @edit-child="openChildEditor"
       />
 
-      <div v-if="selected.length > 0" class="batchbar">
-        <span>已选 {{ selected.length }} 项</span>
-        <el-button link @click="selected = []">取消选择</el-button>
-        <el-button size="small" type="primary" plain @click="batchVisible = true">
+      <div v-if="items.length > 0" class="batchbar">
+        <span>已选 {{ selected.length }} / 共 {{ items.length }} 条</span>
+        <el-button link data-test="select-all-rows" @click="selectAllRows">全选</el-button>
+        <el-button link data-test="clear-rows" :disabled="selected.length === 0" @click="clearRows">
+          取消全选
+        </el-button>
+        <el-button
+          size="small"
+          type="primary"
+          plain
+          data-test="open-batch"
+          :disabled="selected.length === 0"
+          @click="batchVisible = true"
+        >
           批量填写
         </el-button>
         <span class="dim">只写入填写的字段，留空项保持原值；二级条目在展开行里逐条编辑</span>
