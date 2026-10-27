@@ -44,6 +44,7 @@ def list_resources(
     type_id: int | None = None,
     keyword: str | None = None,
     author_id: int | None = None,
+    correction_id: int | None = None,
     date_from: str | None = None,
     date_to: str | None = None,
     page: int = 1,
@@ -54,7 +55,12 @@ def list_resources(
     ORDER BY date DESC, id DESC：日期为空的行自然排在最后，再按录入顺序倒序。
     """
     clause, params = filters.build(
-        type_id=type_id, keyword=keyword, author_id=author_id, date_from=date_from, date_to=date_to
+        type_id=type_id,
+        keyword=keyword,
+        author_id=author_id,
+        correction_id=correction_id,
+        date_from=date_from,
+        date_to=date_to,
     )
     total_row = conn.execute(f"SELECT COUNT(*) AS total FROM resource r WHERE {clause}", params)
     total = int(total_row.fetchone()["total"])
@@ -184,6 +190,7 @@ def list_all_resources(
     type_id: int | None = None,
     keyword: str | None = None,
     author_id: int | None = None,
+    correction_id: int | None = None,
     date_from: str | None = None,
     date_to: str | None = None,
 ) -> list[sqlite3.Row]:
@@ -192,6 +199,7 @@ def list_all_resources(
         type_id=type_id,
         keyword=keyword,
         author_id=author_id,
+        correction_id=correction_id,
         date_from=date_from,
         date_to=date_to,
         root_only=False,

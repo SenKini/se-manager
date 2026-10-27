@@ -64,6 +64,7 @@ def list_resources(
     type_id: int | None = Query(None),
     keyword: str | None = Query(None),
     author_id: int | None = Query(None),
+    correction_id: int | None = Query(None),
     date_from: str | None = Query(None),
     date_to: str | None = Query(None),
 ) -> dict[str, Any]:
@@ -73,6 +74,7 @@ def list_resources(
             type_id=type_id,
             keyword=keyword,
             author_id=author_id,
+            correction_id=correction_id,
             date_from=date_from,
             date_to=date_to,
             page=page,

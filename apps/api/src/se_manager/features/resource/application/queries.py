@@ -16,6 +16,7 @@ def list_page(
     type_id: int | None = None,
     keyword: str | None = None,
     author_id: int | None = None,
+    correction_id: int | None = None,
     date_from: str | None = None,
     date_to: str | None = None,
     page: int = 1,
@@ -26,6 +27,7 @@ def list_page(
         type_id=type_id,
         keyword=keyword,
         author_id=author_id,
+        correction_id=correction_id,
         date_from=date_from,
         date_to=date_to,
         page=page,
@@ -87,6 +89,7 @@ def export_rows(
     type_id: int | None = None,
     keyword: str | None = None,
     author_id: int | None = None,
+    correction_id: int | None = None,
     date_from: str | None = None,
     date_to: str | None = None,
 ) -> list[dict[str, Any]]:
@@ -96,6 +99,7 @@ def export_rows(
         type_id=type_id,
         keyword=keyword,
         author_id=author_id,
+        correction_id=correction_id,
         date_from=date_from,
         date_to=date_to,
     )
