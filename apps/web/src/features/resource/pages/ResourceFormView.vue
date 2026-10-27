@@ -10,7 +10,7 @@ import { RESOURCE_CORRECTION_ROOT_ID } from '@/features/dictionary/types'
 import { createResource, getResource, updateResource } from '../api'
 import ExtraFieldSection from '../components/ExtraFieldSection.vue'
 import ResourceFields from '../components/ResourceFields.vue'
-import { blankToNull, extrasToInput } from '../form'
+import { blankToNull, describeSaveError, extrasToInput } from '../form'
 import { buildTypeOptions, defaultChildTypeId, typeLabelOf } from '../typeOptions'
 import type { AuthorOption } from '@/features/author/types'
 import type { DictNode } from '@/features/dictionary/types'
@@ -142,7 +142,7 @@ async function save() {
     }
     leave()
   } catch (cause) {
-    error.value = cause instanceof Error ? cause.message : String(cause)
+    error.value = describeSaveError(cause)
   } finally {
     submitting.value = false
   }
