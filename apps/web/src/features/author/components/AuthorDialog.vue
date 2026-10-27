@@ -46,8 +46,10 @@ function initialState(source: Author | null) {
   return {
     name: pick(source, (author) => author.name, ''),
     favoriteStatusId: pick(source, (author) => author.favorite_status_id, null),
-    deadline: pick(source, (author) => author.deadline, ''),
-    remark: pick(source, (author) => author.remark, ''),
+    // 空字段在库里是 NULL：这里必须落成 '' 才能进 el-input / date-picker，
+    // 否则 blankToNull 会对 null 调 trim() 直接抛 TypeError（R-003）。
+    deadline: pick(source, (author) => author.deadline ?? '', ''),
+    remark: pick(source, (author) => author.remark ?? '', ''),
     typeIds: pick(source, (author) => author.types.map((item) => item.id), [] as number[]),
   }
 }

@@ -50,13 +50,17 @@ async function mountPage() {
   const router = createRouter({ history: createMemoryHistory(), routes })
   await router.push('/authors')
   await router.isReady()
-  const wrapper = mount(AuthorListView, { global: { plugins: [router, ElementPlus] } })
+  const wrapper = mount(AuthorListView, {
+    attachTo: document.body,
+    global: { plugins: [router, ElementPlus] },
+  })
   await flushPromises()
   return wrapper
 }
 
 beforeEach(() => {
   vi.clearAllMocks()
+  document.body.innerHTML = ''
   dictionaryMock.listOptions.mockImplementation(async (rootId: number) =>
     rootId === 6 ? [node({ id: 601, parent_id: 6, label: '完全', depth: 2 })] : [node()],
   )
@@ -110,6 +114,38 @@ describe('AuthorListView', () => {
   })
 })
 
+describe('AuthorListView 空字段作者', () => {
+  it('从列表打开 deadline=null 的作者，保存后列表刷新', async () => {
+    authorApiMock.listAuthors.mockResolvedValue({
+      items: [author({ deadline: null, remark: null })],
+      total: 1,
+      page: 1,
+      size: 20,
+    })
+    authorApiMock.updateAuthor.mockResolvedValue(author({ deadline: null, remark: null }))
+    const wrapper = await mountPage()
+    const callsBefore = authorApiMock.listAuthors.mock.calls.length
+
+    const edit = wrapper.findAll('button').find((btn) => btn.text() === '编辑')
+    expect(edit).toBeTruthy()
+    await edit!.trigger('click')
+    await flushPromises()
+    await new Promise((resolve) => setTimeout(resolve, 100))
+
+    const save = document.querySelector<HTMLButtonElement>('[data-test="author-save"]')
+    expect(save).not.toBeNull()
+    save!.click()
+    await flushPromises()
+
+    expect(authorApiMock.updateAuthor).toHaveBeenCalledTimes(1)
+    expect(authorApiMock.updateAuthor.mock.calls[0]![1]).toMatchObject({
+      deadline: null,
+      remark: null,
+    })
+    expect(authorApiMock.listAuthors.mock.calls.length).toBeGreaterThan(callsBefore)
+  })
+})
+
 describe('AuthorDialog', () => {
   it('填写名称后保存调用新增接口', async () => {
     authorApiMock.createAuthor.mockResolvedValue(author())
@@ -131,5 +167,29 @@ describe('AuthorDialog', () => {
     expect(authorApiMock.createAuthor).toHaveBeenCalledTimes(1)
     const payload = authorApiMock.createAuthor.mock.calls[0]![0]
     expect(payload.name).toBe('新房昭之')
+  })
+
+  it('编辑 deadline/remark 为 null 的作者能保存并提交空值', async () => {
+    authorApiMock.updateAuthor.mockResolvedValue(author({ deadline: null, remark: null }))
+    const wrapper = mount(AuthorDialog, {
+      props: {
+        visible: true,
+        author: author({ deadline: null, remark: null }),
+        types: [node()],
+        statuses: [],
+      },
+      global: { plugins: [ElementPlus] },
+      attachTo: document.body,
+    })
+    await new Promise((resolve) => setTimeout(resolve, 100))
+    const save = document.querySelector<HTMLButtonElement>('[data-test="author-save"]')
+    expect(save).not.toBeNull()
+    save!.click()
+    await flushPromises()
+    wrapper.unmount()
+
+    expect(authorApiMock.updateAuthor).toHaveBeenCalledTimes(1)
+    const payload = authorApiMock.updateAuthor.mock.calls[0]![1]
+    expect(payload).toMatchObject({ deadline: null, remark: null })
   })
 })
