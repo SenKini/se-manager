@@ -387,3 +387,53 @@ def test_patch_and_batch_reject_unknown_author(client: TestClient) -> None:
     assert batch.status_code == 400, batch.text
     assert "作者不存在" in batch.json()["message"]
     assert client.get(f"/api/resources/{created['id']}").json()["author_id"] is None
+
+
+def test_cover_returns_image(client: TestClient, tmp_path: Path) -> None:
+    image = tmp_path / "封面.png"
+    image.write_bytes(b"\x89PNG\r\n\x1a\n" + b"0" * 16)
+    created = _create(client, type_id=COMIC, cover_path=str(image))
+
+    response = client.get(f"/api/resources/{created['id']}/cover")
+
+    assert response.status_code == 200, response.text
+    assert response.headers["content-type"].startswith("image/png")
+    assert response.headers["cache-control"] == "no-cache"
+    assert response.content == image.read_bytes()
+
+
+def test_cover_missing_when_not_set(client: TestClient) -> None:
+    created = _create(client, type_id=COMIC)
+
+    response = client.get(f"/api/resources/{created['id']}/cover")
+
+    assert response.status_code == 404
+    assert response.json()["code"] == "resource_not_found"
+    assert response.json()["message"] == "该资源没有封面"
+
+
+def test_cover_missing_when_file_gone(client: TestClient, tmp_path: Path) -> None:
+    created = _create(client, type_id=COMIC, cover_path=str(tmp_path / "gone.png"))
+
+    response = client.get(f"/api/resources/{created['id']}/cover")
+
+    assert response.status_code == 404
+    assert "封面文件不存在" in response.json()["message"]
+
+
+def test_cover_rejects_non_image_suffix(client: TestClient, tmp_path: Path) -> None:
+    text_file = tmp_path / "note.txt"
+    text_file.write_text("not an image", encoding="utf-8")
+    created = _create(client, type_id=COMIC, cover_path=str(text_file))
+
+    response = client.get(f"/api/resources/{created['id']}/cover")
+
+    assert response.status_code == 404
+    assert response.json()["code"] == "resource_not_found"
+
+
+def test_cover_404_for_unknown_resource(client: TestClient) -> None:
+    response = client.get("/api/resources/9999/cover")
+
+    assert response.status_code == 404
+    assert response.json()["message"] == "资源不存在: 9999"

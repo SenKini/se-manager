@@ -19,6 +19,7 @@ vi.mock('@/features/resource/api', () => ({
   listResources: vi.fn(),
   deleteResources: vi.fn(),
   openResource: vi.fn(),
+  coverUrl: (id: number) => `/api/resources/${id}/cover`,
 }))
 
 vi.mock('@/features/author/api', () => ({ listAuthorOptions: vi.fn() }))
@@ -97,6 +98,15 @@ function clickPage(number: number) {
   )
   expect(target).toBeTruthy()
   target!.click()
+}
+
+type Page = Awaited<ReturnType<typeof mountPage>>
+
+async function toCards(wrapper: Page) {
+  const radio = wrapper.findAll('.el-radio-button').find((item) => item.text() === '卡片')
+  expect(radio).toBeTruthy()
+  await radio!.find('input').setValue(true)
+  await flushPromises()
 }
 
 function useCorrections() {
@@ -270,5 +280,52 @@ describe('ResourceCardGrid', () => {
     expect(ResourceCardGridSource).toMatch(/--card-h:\s*\d+px/)
     expect(ResourceCardGridSource).toMatch(/grid-auto-rows:\s*var\(--card-h\)/)
     expect(ResourceCardGridSource).toMatch(/height:\s*var\(--card-h\)/)
+  })
+})
+
+describe('ResourceCardGrid 封面与空态', () => {
+  it('封面路径为空时回退首字', async () => {
+    const wrapper = await mountPage()
+    await toCards(wrapper)
+
+    expect(wrapper.find('.cover img').exists()).toBe(false)
+    expect(wrapper.find('.cover').text()).toBe('海')
+  })
+
+  it('有封面时指向 /api/resources/:id/cover', async () => {
+    api.listResources.mockResolvedValue({
+      items: [resource({ cover_path: '/data/cover.png' })],
+      total: 1,
+      page: 1,
+      size: 20,
+    })
+    const wrapper = await mountPage()
+    await toCards(wrapper)
+
+    expect(wrapper.find('.cover img').attributes('src')).toBe('/api/resources/1/cover')
+  })
+
+  it('图片加载失败后回退首字', async () => {
+    api.listResources.mockResolvedValue({
+      items: [resource({ cover_path: '/data/cover.png' })],
+      total: 1,
+      page: 1,
+      size: 20,
+    })
+    const wrapper = await mountPage()
+    await toCards(wrapper)
+
+    await wrapper.find('.cover img').trigger('error')
+
+    expect(wrapper.find('.cover img').exists()).toBe(false)
+    expect(wrapper.find('.cover').text()).toBe('海')
+  })
+
+  it('没有匹配的资源时给出空态文案', async () => {
+    api.listResources.mockResolvedValue({ items: [], total: 0, page: 1, size: 20 })
+    const wrapper = await mountPage()
+    await toCards(wrapper)
+
+    expect(wrapper.text()).toContain('没有匹配的资源，调整筛选或点「重置」')
   })
 })

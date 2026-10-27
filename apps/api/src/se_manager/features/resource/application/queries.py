@@ -3,11 +3,21 @@
 from __future__ import annotations
 
 import sqlite3
+from pathlib import Path
 from typing import Any
 
 from se_manager.features.resource.application.errors import ResourceNotFoundError
 from se_manager.features.resource.domain.models import RESOURCE_TYPE_ROOT_ID
 from se_manager.features.resource.infrastructure import repository
+
+COVER_SUFFIXES: dict[str, str] = {
+    ".png": "image/png",
+    ".jpg": "image/jpeg",
+    ".jpeg": "image/jpeg",
+    ".webp": "image/webp",
+    ".gif": "image/gif",
+    ".bmp": "image/bmp",
+}
 
 
 def list_page(
@@ -61,6 +71,25 @@ def list_children(conn: sqlite3.Connection, parent_id: int) -> dict[str, Any]:
     for item in items:
         item["extras"] = extras.get(int(item["id"]), [])
     return {"items": items, "total": len(rows)}
+
+
+def cover_file(conn: sqlite3.Connection, resource_id: int) -> tuple[Path, str]:
+    """封面图的绝对路径与媒体类型。
+
+    没有封面、后缀不是图片、文件已不在磁盘上，一律按 404 处理（R-024）：
+    前端卡片据此回退首字，不需要区分「没设」与「设了但没了」。
+    """
+    row = repository.get_resource(conn, resource_id)
+    if row is None:
+        raise ResourceNotFoundError(f"资源不存在: {resource_id}")
+    raw = str(row["cover_path"] or "").strip()
+    if not raw:
+        raise ResourceNotFoundError("该资源没有封面")
+    path = Path(raw)
+    media_type = COVER_SUFFIXES.get(path.suffix.lower())
+    if media_type is None or not path.is_file():
+        raise ResourceNotFoundError(f"封面文件不存在: {raw}")
+    return path, media_type
 
 
 def is_resource_type(conn: sqlite3.Connection, type_id: int) -> bool:

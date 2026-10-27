@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import { ref } from 'vue'
+
+import { coverUrl } from '../api'
 import type { Resource } from '../types'
 
 defineProps<{ items: Resource[] }>()
@@ -11,10 +14,18 @@ const DOT_CLASS: Record<string, string> = {
   AV: 'd-av',
   GAME: 'd-game',
 }
+
+// 封面加载失败（文件被删/格式坏）就回退首字，不反复重试同一张图。
+const failed = ref<Set<number>>(new Set())
+const markFailed = (id: number) => {
+  failed.value = new Set(failed.value).add(id)
+}
+const showCover = (item: Resource) => Boolean(item.cover_path) && !failed.value.has(item.id)
 </script>
 
 <template>
-  <div class="cards">
+  <div v-if="items.length === 0" class="cards-empty">没有匹配的资源，调整筛选或点「重置」</div>
+  <div v-else class="cards">
     <el-card
       v-for="item in items"
       :key="item.id"
@@ -22,7 +33,15 @@ const DOT_CLASS: Record<string, string> = {
       shadow="never"
       @click="emit('open', item.id)"
     >
-      <div class="cover">{{ item.title.slice(0, 1) }}</div>
+      <div class="cover">
+        <img
+          v-if="showCover(item)"
+          :src="coverUrl(item.id)"
+          :alt="item.title"
+          @error="markFailed(item.id)"
+        />
+        <template v-else>{{ item.title.slice(0, 1) }}</template>
+      </div>
       <div class="calias">{{ item.type_label ?? '未分类' }}</div>
       <div class="ctitle">{{ item.title }}</div>
       <div class="cmeta">
@@ -86,6 +105,21 @@ const DOT_CLASS: Record<string, string> = {
   background: var(--surface-3);
   border: 1px solid var(--line-soft);
   border-radius: var(--radius-sm);
+}
+
+.cover img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.cards-empty {
+  flex: 1;
+  padding: 48px 24px;
+  font-size: 13px;
+  color: var(--mute-2);
+  text-align: center;
 }
 
 .calias {

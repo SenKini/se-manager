@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import Any
 
 from fastapi import APIRouter, Query, Request, status
+from fastapi.responses import FileResponse
 from pydantic import BaseModel, ConfigDict, Field
 
 from se_manager.core.web import get_database
@@ -86,6 +87,14 @@ def list_resources(
 def get_resource(request: Request, resource_id: int) -> dict[str, Any]:
     with get_database(request).session() as conn:
         return queries.get_detail(conn, resource_id)
+
+
+@router.get("/{resource_id}/cover")
+def get_cover(request: Request, resource_id: int) -> FileResponse:
+    """封面图：不缓存，改完封面刷新卡片就能看到新图（R-024）。"""
+    with get_database(request).session() as conn:
+        path, media_type = queries.cover_file(conn, resource_id)
+    return FileResponse(path, media_type=media_type, headers={"Cache-Control": "no-cache"})
 
 
 @router.get("/{resource_id}/children")

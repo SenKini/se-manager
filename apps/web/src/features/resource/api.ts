@@ -52,6 +52,11 @@ export function createResource(payload: ResourceInput): Promise<Resource> {
   return api.post<Resource>('/resources', payload)
 }
 
+/** 封面图地址：卡片视图直接当 `<img src>` 用（后端 404 时前端回退首字）。 */
+export function coverUrl(id: number): string {
+  return `/api/resources/${id}/cover`
+}
+
 export function openResource(id: number): Promise<{ opened: string }> {
   return api.post<{ opened: string }>(`/resources/${id}/open`, {})
 }
