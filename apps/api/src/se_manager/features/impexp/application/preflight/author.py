@@ -5,6 +5,7 @@ from __future__ import annotations
 import re
 from typing import Any
 
+from se_manager.features.author.domain import models as author_models
 from se_manager.features.impexp.application import lookups as lookup_module
 from se_manager.features.impexp.application.preflight import common
 from se_manager.features.impexp.application.preflight.context import Context
@@ -18,26 +19,23 @@ def author_row(
     del extras  # 作者没有扩展字段
     lookups = context.lookups
     issues: list[str] = []
-    name = common.text(values.get("name"))
-    if name is None:
-        issues.append("名称不能为空")
-    favorite_label = common.text(values.get("favorite_status"))
-    favorite_id = favorite_id_of(lookups, favorite_label, issues)
-    deadline = common.text(values.get("deadline"))
-    if deadline and not common.valid_date(deadline):
-        issues.append(f"截至日期不是 YYYY-MM-DD：{deadline}")
+    name = _normalized(author_models.normalize_name, values.get("name"), issues)
+    favorite_id = favorite_id_of(lookups, common.text(values.get("favorite_status")), issues)
+    deadline = _normalized(author_models.normalize_deadline, values.get("deadline"), issues)
+    remark = _normalized(author_models.normalize_remark, values.get("remark"), issues)
     type_ids = _type_ids(lookups, common.text(values.get("types")) or "", issues)
     data = {
         "name": name,
         "favorite_status_id": favorite_id,
         "deadline": deadline,
-        "remark": common.text(values.get("remark")),
+        "remark": remark,
         "type_ids": type_ids,
     }
     return data, [], issues
 
 
 def _type_ids(lookups: lookup_module.Lookups, raw_types: str, issues: list[str]) -> list[int]:
+    """作者类型只认字典大类「资源类型」的直接子项（201–205），多值用中英文标点分隔。"""
     type_ids: list[int] = []
     for label in (part.strip() for part in _TYPE_SEPARATOR.split(raw_types)):
         if not label:
@@ -63,3 +61,12 @@ def favorite_id_of(
     if found is None:
         issues.append(f"收藏状态不存在：{label}")
     return found
+
+
+def _normalized(normalize: Any, raw: Any, issues: list[str]) -> Any:
+    """把领域层的抛错式校验转成「收集原因」式，保证预检只报错不抛。"""
+    try:
+        return normalize(raw)
+    except author_models.AuthorValidationError as exc:
+        issues.append(str(exc))
+        return None
