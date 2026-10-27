@@ -15,7 +15,7 @@ from se_manager.features.download.application import commands as download_comman
 from se_manager.features.download.application import queries as download_queries
 from se_manager.features.impexp.application import lookups as lookup_module
 from se_manager.features.impexp.application import preflight
-from se_manager.features.impexp.application.preflight import Parsed, ParsedRow
+from se_manager.features.impexp.application.parsed import Parsed, ParsedRow
 from se_manager.features.impexp.domain import models
 from se_manager.features.log.application.writer import write_log
 from se_manager.features.resource.application import commands as resource_commands

@@ -4,43 +4,25 @@ from __future__ import annotations
 
 import re
 import sqlite3
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from datetime import date
 from typing import Any
 
 from se_manager.features.download.domain import models as download_models
 from se_manager.features.field.domain.models import FieldValidationError, parse_value
 from se_manager.features.impexp.application import lookups as lookup_module
+from se_manager.features.impexp.application.parsed import (
+    Parsed,
+    ParsedRow,
+    can_merge,
+    duplicate_message,
+    merge_row,
+)
 from se_manager.features.impexp.domain import models
 from se_manager.features.impexp.infrastructure.xlsx import SheetData, read_sheet
 
 _DATE_PATTERN = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 _AUTHOR_TYPE_IDS = frozenset({201, 202, 203, 204, 205})
-
-
-@dataclass(slots=True)
-class ParsedRow:
-    number: int
-    data: dict[str, Any]
-    extras: list[dict[str, Any]] = field(default_factory=list)
-
-
-@dataclass(slots=True)
-class Parsed:
-    kind: str
-    mode: str
-    total: int
-    rows: list[ParsedRow]
-    errors: list[dict[str, Any]]
-
-    def report(self) -> dict[str, Any]:
-        return {
-            "kind": self.kind,
-            "mode": self.mode,
-            "total": self.total,
-            "valid": len(self.rows),
-            "errors": self.errors,
-        }
 
 
 @dataclass(slots=True)
@@ -71,39 +53,20 @@ def parse(conn: sqlite3.Connection, kind: str, mode: str, content: bytes) -> Par
         data, extra_payload, issues = validator(context, values, extras)
         key = _key_of(kind, values)
         duplicated = key is not None and key in seen
-        mergeable = duplicated and _can_merge(kind, mode)
+        mergeable = duplicated and can_merge(kind, mode)
         if duplicated and not mergeable and key is not None:
-            issues.append(_duplicate_message(kind, key))
+            issues.append(duplicate_message(kind, key))
         if key is not None:
             seen.add(key)
         if issues:
             errors.append({"row": offset, "message": "；".join(issues)})
         elif key is not None and mergeable and key in positions:
-            _merge_row(rows[positions[key]], ParsedRow(offset, data, extra_payload))
+            merge_row(rows[positions[key]], ParsedRow(offset, data, extra_payload))
         else:
             if key is not None:
                 positions[key] = len(rows)
             rows.append(ParsedRow(offset, data, extra_payload))
     return Parsed(kind, mode, len(sheet.rows), rows, errors)
-
-
-def _can_merge(kind: str, mode: str) -> bool:
-    """覆盖模式下同编号的多行是同一条记录的分批填写，合并成一次更新；增量模式视为错误。"""
-    return kind == models.KIND_RESOURCE and mode == models.MODE_OVERWRITE
-
-
-def _duplicate_message(kind: str, key: str) -> str:
-    if kind == models.KIND_RESOURCE:
-        return f"编号 {key} 重复"
-    return f"文件内重复：{key}"
-
-
-def _merge_row(target: ParsedRow, incoming: ParsedRow) -> None:
-    """后出现的行覆盖先出现的字段；扩展字段按 field_id 合并，避免分批填写时互相覆盖。"""
-    extras = {int(item["field_id"]): item for item in target.extras}
-    extras.update({int(item["field_id"]): item for item in incoming.extras})
-    target.data.update(incoming.data)
-    target.extras = list(extras.values())
 
 
 def _resource(
