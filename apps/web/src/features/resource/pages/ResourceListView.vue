@@ -13,6 +13,8 @@ import { listOptions } from '@/features/dictionary/api'
 import { exportPath } from '@/features/impexp/api'
 import { RESOURCE_CORRECTION_ROOT_ID, RESOURCE_TYPE_ROOT_ID } from '@/features/dictionary/types'
 import { deleteResources, listResources, openResource } from '../api'
+import ResourceBatchBar from '../components/ResourceBatchBar.vue'
+import ResourceBatchDeleteDialog from '../components/ResourceBatchDeleteDialog.vue'
 import ResourceBatchDialog from '../components/ResourceBatchDialog.vue'
 import ResourceCardGrid from '../components/ResourceCardGrid.vue'
 import ResourceFilterBar from '../components/ResourceFilterBar.vue'
@@ -40,6 +42,7 @@ const loading = ref(false)
 const error = ref('')
 const selected = ref<Resource[]>([])
 const batchVisible = ref(false)
+const batchDeleteVisible = ref(false)
 
 let timer: ReturnType<typeof setTimeout> | undefined
 
@@ -116,12 +119,21 @@ function onSelection(rows: Resource[]) {
   selected.value = rows
 }
 
+function clearSelection() {
+  selected.value = []
+}
+
 function openBatchFill() {
   if (selected.value.length === 0) return
   batchVisible.value = true
 }
 
 function onBatchApplied() {
+  selected.value = []
+  void load()
+}
+
+function onBatchDeleted() {
   selected.value = []
   void load()
 }
@@ -256,20 +268,13 @@ async function remove(row: Resource) {
       </div>
       <ResourceCardGrid v-else :items="items" @open="goEdit" />
 
-      <div v-if="view === 'table' && selected.length > 0" class="batchbar">
-        <span>已选 {{ selected.length }} 项</span>
-        <el-button link @click="selected = []">取消选择</el-button>
-        <el-button
-          size="small"
-          type="primary"
-          plain
-          data-test="open-resource-batch"
-          @click="openBatchFill"
-        >
-          批量填写
-        </el-button>
-        <span class="dim">只写入填写的字段，留空项保持原值</span>
-      </div>
+      <ResourceBatchBar
+        v-if="view === 'table' && selected.length > 0"
+        :count="selected.length"
+        @clear="clearSelection"
+        @fill="openBatchFill"
+        @delete="batchDeleteVisible = true"
+      />
 
       <PagerFooter v-model:page="page" :page-size="PAGE_SIZE" :total="total" />
     </section>
@@ -281,6 +286,11 @@ async function remove(row: Resource) {
       :author-options="authors"
       :correction-options="corrections"
       @applied="onBatchApplied"
+    />
+    <ResourceBatchDeleteDialog
+      v-model:visible="batchDeleteVisible"
+      :ids="selected.map((row) => row.id)"
+      @deleted="onBatchDeleted"
     />
   </AppShell>
 </template>

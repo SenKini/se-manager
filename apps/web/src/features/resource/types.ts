@@ -31,6 +31,14 @@ export interface DeleteResult {
   files_skipped: { path: string; reason: string }[]
 }
 
+export interface ResourceDeleteSummary {
+  deleted: number
+  cascaded: number
+  files: number
+  filesSkipped: { path: string; reason: string }[]
+  skipped: { id: number; reason: string }[]
+}
+
 export interface ResourceChildren {
   items: Resource[]
   total: number
