@@ -408,3 +408,108 @@ def test_children_default_to_second_level_type_and_preview_matches(
     ]
     children = client.get(f"/api/resources/{item['resource_id']}/children").json()
     assert [child["type_label"] for child in children["items"]] == ["剧集", "剧集"]
+
+
+def _replace_setup(
+    client: TestClient, tmp_path: Path
+) -> tuple[Path, Path, dict[str, object], Path]:
+    """覆盖归档用的现场：一个已有资源 + 它的数据目录文件。"""
+    archive_dir, data_dir = _configure(client, tmp_path)
+    author = _author(client, "某作者")
+    existing = client.post(
+        "/api/resources",
+        json={"title": "旧资源", "type_id": ANIME, "author_id": author["id"]},
+    ).json()
+    old_dir = data_dir / str(existing["code"])
+    old_dir.mkdir()
+    (old_dir / "01.mp4").write_text("old", encoding="utf-8")
+    patched = client.patch(f"/api/resources/{existing['id']}", json={"file_path": str(old_dir)})
+    assert patched.status_code == 200, patched.text
+    return archive_dir, data_dir, author, old_dir
+
+
+def test_replace_aborts_and_keeps_old_data_when_any_item_missing(
+    client: TestClient, tmp_path: Path
+) -> None:
+    archive_dir, _data_dir, author, old_dir = _replace_setup(client, tmp_path)
+    good = archive_dir / "新番"
+    good.mkdir()
+    (good / "01.mp4").write_text("new", encoding="utf-8")
+
+    response = client.post(
+        "/api/archive/execute",
+        json={
+            "source": "scan",
+            "mode": "replace",
+            "items": [
+                {"path": str(good), "title": "新资源", "type_id": ANIME, "author_id": author["id"]},
+                {
+                    "path": str(archive_dir / "不存在"),
+                    "title": "缺失",
+                    "type_id": ANIME,
+                    "author_id": author["id"],
+                },
+            ],
+        },
+    )
+
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["aborted"] is True
+    assert (body["succeeded"], body["failed"], body["replaced"]) == (0, 1, 0)
+    assert "源路径不存在" in body["errors"][0]["reason"]
+    listing = client.get("/api/resources", params={"keyword": "旧资源"}).json()
+    assert listing["total"] == 1
+    assert old_dir.is_dir() and (old_dir / "01.mp4").is_file()
+    assert (good / "01.mp4").is_file()
+
+
+def test_replace_rolls_back_files_and_rows_when_write_fails(
+    client: TestClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    archive_dir, _data_dir, author, old_dir = _replace_setup(client, tmp_path)
+    scopes = []
+    for name in ("新番一", "新番二"):
+        scope = archive_dir / name
+        scope.mkdir()
+        (scope / "01.mp4").write_text(name, encoding="utf-8")
+        scopes.append(scope)
+
+    from se_manager.features.archive.application import writer
+    from se_manager.features.resource.application.errors import ValidationError
+
+    original = writer.create_resource
+    calls = {"count": 0}
+
+    def flaky(*args: object, **kwargs: object) -> dict[str, object]:
+        calls["count"] += 1
+        if calls["count"] == 2:
+            raise ValidationError("注入的写入失败")
+        return original(*args, **kwargs)  # type: ignore[arg-type]
+
+    monkeypatch.setattr(writer, "create_resource", flaky)
+
+    response = client.post(
+        "/api/archive/execute",
+        json={
+            "source": "scan",
+            "mode": "replace",
+            "items": [
+                {
+                    "path": str(scope),
+                    "title": scope.name,
+                    "type_id": ANIME,
+                    "author_id": author["id"],
+                }
+                for scope in scopes
+            ],
+        },
+    )
+
+    assert response.status_code == 400, response.text
+    assert "注入的写入失败" in response.json()["message"]
+    listing = client.get("/api/resources", params={"keyword": "旧资源"}).json()
+    assert listing["total"] == 1
+    assert old_dir.is_dir() and (old_dir / "01.mp4").is_file()
+    for scope in scopes:
+        assert (scope / "01.mp4").is_file()

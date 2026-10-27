@@ -53,8 +53,8 @@ def execute_batch(
 ) -> dict[str, Any]:
     """下载来源与扫描来源分开成批，不混批（R-003）。
 
-    mode=replace 时先删掉本次涉及的每个作者名下的全部一级资源（同步删文件），
-    再用归档条目整体覆盖（迭代计划第 2 条）。
+    mode=replace 时先在同一个事务里「暂存旧文件 → 删旧行 → 写入新归档」，
+    任一条预检不通过就整批不动（R-004）。
     """
     normalized_source = models.normalize_source(source)
     normalized_mode = models.normalize_mode(mode)
@@ -63,22 +63,100 @@ def execute_batch(
     inputs = [models.ArchiveItemInput.from_mapping(item) for item in items]
     data_dir = context.require_main_dir(database, DIR_TYPE_RESOURCE, "数据目录", "无法归档")
     archive_dir = context.require_main_dir(database, DIR_TYPE_ARCHIVE, "归档目录", "无法扫描归档")
-    replaced = (
-        replacement.drop_author_resources(database, inputs)
-        if normalized_mode == models.MODE_REPLACE
-        else 0
-    )
+    if normalized_mode == models.MODE_REPLACE:
+        return _execute_replace(database, normalized_source, inputs, data_dir, archive_dir)
     succeeded, failed = _run_items(database, normalized_source, inputs, data_dir, archive_dir)
-    _write_summary(database, normalized_source, normalized_mode, replaced, succeeded, failed)
+    _write_summary(database, normalized_source, normalized_mode, 0, succeeded, failed)
+    return _result(normalized_source, normalized_mode, 0, succeeded, failed)
+
+
+def _result(
+    source: str,
+    mode: str,
+    replaced: int,
+    succeeded: list[dict[str, Any]],
+    failed: list[dict[str, Any]],
+    *,
+    aborted: bool = False,
+) -> dict[str, Any]:
     return {
-        "source": normalized_source,
-        "mode": normalized_mode,
+        "source": source,
+        "mode": mode,
         "succeeded": len(succeeded),
         "failed": len(failed),
         "replaced": replaced,
+        "aborted": aborted,
         "items": succeeded,
         "errors": failed,
     }
+
+
+def _execute_replace(
+    database: Database,
+    source: str,
+    inputs: list[models.ArchiveItemInput],
+    data_dir: Path,
+    archive_dir: Path,
+) -> dict[str, Any]:
+    """覆盖归档：先全量预检，全通过才在单个事务里动手；任一条不通过就什么都不做。"""
+    if any(item.author_id is None for item in inputs):
+        raise ArchiveInvalidError("覆盖归档要求每条都选择作者")
+    with database.session() as conn:
+        report = precheck.check_items(
+            conn, source=source, items=inputs, data_dir=data_dir, archive_dir=archive_dir
+        )
+    if not report.ok:
+        failed = report.failures()
+        _warn_aborted(database, source, failed)
+        return _result(source, models.MODE_REPLACE, 0, [], failed, aborted=True)
+    staged = None
+    succeeded: list[dict[str, Any]] = []
+    placed: list[tuple[Path, Path]] = []
+    try:
+        with database.transaction() as conn:
+            dropped = replacement.drop_author_resources(conn, inputs, data_dir)
+            staged = dropped.staged
+            for item, issue in zip(inputs, report.items, strict=True):
+                if issue.resolved is None:
+                    raise ArchiveInvalidError(f"预检结果缺失: {issue.title}")
+                record = _archive(conn, source, item, issue.resolved, data_dir)
+                succeeded.append(record)
+                placed.append((Path(str(record["file_path"])), issue.resolved.source))
+    except BaseException:
+        _undo_moves(placed)
+        if staged is not None:
+            staged.restore()
+        raise
+    if staged is not None:
+        staged.discard()
+    replaced = dropped.deleted
+    _write_summary(database, source, models.MODE_REPLACE, replaced, succeeded, [])
+    return _result(source, models.MODE_REPLACE, replaced, succeeded, [])
+
+
+def _undo_moves(placed: list[tuple[Path, Path]]) -> None:
+    """整批失败时把已经搬进数据目录的条目放回源位置（数据库回滚不搬文件）。"""
+    for moved, original in reversed(placed):
+        try:
+            files.move_back(moved, original)
+        except files.MoveError:
+            continue
+
+
+def _warn_aborted(database: Database, source: str, failed: list[dict[str, Any]]) -> None:
+    for item in failed:
+        with database.transaction() as conn:
+            write_log(
+                conn,
+                type="WARN",
+                content=entry(
+                    f"归档失败：{item['title']}",
+                    after=[
+                        field("来源", labels.source_log_label(source)),
+                        field("原因", str(item["reason"])),
+                    ],
+                ),
+            )
 
 
 def _write_summary(
