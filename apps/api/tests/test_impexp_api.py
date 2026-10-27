@@ -199,6 +199,28 @@ def test_overwrite_backs_up_and_deletes_missing(client: TestClient) -> None:
     assert client.get(f"/api/resources/{removed['id']}").status_code == 404
 
 
+def test_incremental_blank_fields_clear_existing(client: TestClient) -> None:
+    """D-09：更新行整行覆盖，留空的列会把库里的值清成 null。"""
+    created = _create(client, "旧标题")
+    patched = client.patch(
+        f"/api/resources/{created['id']}", json={"alias": "旧别名", "remark": "旧备注"}
+    )
+    assert patched.status_code == 200, patched.text
+
+    content = _sheet(
+        ["编号", "标题*", "类型", "别名", "备注"],
+        [[created["code"], "新标题", "漫画", None, None]],
+    )
+    result = _upload(client, "resource", content)
+    assert result["updated"] == 1
+
+    detail = client.get(f"/api/resources/{created['id']}").json()
+    assert detail["title"] == "新标题"
+    assert detail["alias"] is None
+    assert detail["remark"] is None
+    assert detail["type_id"] == COMIC
+
+
 def test_invalid_kind_and_content(client: TestClient) -> None:
     bad_kind = client.get("/api/impexp/export", params={"kind": "nope"})
     assert bad_kind.status_code == 400
