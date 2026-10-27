@@ -19,6 +19,7 @@ from se_manager.features.archive.domain import models
 from se_manager.features.archive.infrastructure import files, repository
 from se_manager.features.download.domain.models import STATUS_ARCHIVED, STATUS_DOWNLOADED
 from se_manager.features.resource.application import validation
+from se_manager.features.resource.application.deletion import preview as deletion_preview
 from se_manager.features.resource.application.errors import ValidationError
 from se_manager.features.resource.application.type_choices import child_type_id
 
@@ -67,6 +68,24 @@ class Report:
             {"index": item.index, "title": item.title, "reason": str(item.reason)}
             for item in self.failed
         ]
+
+
+@dataclass(frozen=True, slots=True)
+class ReplacePreview:
+    """覆盖归档将删掉的东西：确认框与后端返回都用这份数字（R-019）。"""
+
+    authors: tuple[str, ...]
+    resources: int
+    children: int
+    files: int
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "authors": list(self.authors),
+            "resources": self.resources,
+            "children": self.children,
+            "files": self.files,
+        }
 
 
 def check_items(
@@ -146,6 +165,24 @@ def _preview_codes(
     return [str(code) for code in codes], None
 
 
+def check_replace(
+    conn: sqlite3.Connection, items: Sequence[models.ArchiveItemInput]
+) -> ReplacePreview:
+    """覆盖归档的影响面：哪些作者、将删多少一级/二级资源与磁盘条目（只读）。"""
+    author_ids = sorted({item.author_id for item in items if item.author_id is not None})
+    if not author_ids:
+        return ReplacePreview((), 0, 0, 0)
+    names = repository.author_names(conn, author_ids)
+    root_ids = repository.list_root_ids_by_authors(conn, author_ids)
+    counts = deletion_preview(conn, root_ids)
+    return ReplacePreview(
+        authors=tuple(names),
+        resources=counts["resources"],
+        children=counts["children"],
+        files=counts["files"],
+    )
+
+
 def resolve(
     conn: sqlite3.Connection,
     source: str,
@@ -154,7 +191,6 @@ def resolve(
     archive_dir: Path,
 ) -> Resolved:
     """把条目解析成可写入形态；任一项不满足就抛错，错误信息直接面向用户。"""
-    _ensure_target_dir(data_dir)
     resolved = (
         _resolve_download(conn, item)
         if source == models.SOURCE_DOWNLOAD
@@ -165,11 +201,6 @@ def resolve(
     validation.ensure_references(conn, item.author_id, item.correction_id)
     _ensure_children(conn, item, resolved)
     return resolved
-
-
-def _ensure_target_dir(data_dir: Path) -> None:
-    if not data_dir.is_dir():
-        raise ArchiveInvalidError(f"数据目录主目录不存在: {data_dir}")
 
 
 def _resolve_download(conn: sqlite3.Connection, item: models.ArchiveItemInput) -> Resolved:

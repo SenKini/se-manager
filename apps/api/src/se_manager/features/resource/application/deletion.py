@@ -52,6 +52,41 @@ def delete_resources(
     }
 
 
+def collect_paths(conn: sqlite3.Connection, resource_ids: list[int]) -> list[Path]:
+    """一级资源与它二级资源的磁盘路径：去重，只保留落在数据目录内的。"""
+    data_dir = _data_dir(conn)
+    found: dict[str, Path] = {}
+    for resource_id in resource_ids:
+        row = repository.get_resource(conn, resource_id)
+        if row is None:
+            continue
+        for item in [row, *repository.list_children(conn, resource_id)]:
+            text = optional_text(item["file_path"])
+            if text is None:
+                continue
+            path = Path(text)
+            if data_dir is None or not _within(path, data_dir):
+                continue
+            found.setdefault(str(path), path)
+    return list(found.values())
+
+
+def preview(conn: sqlite3.Connection, resource_ids: list[int]) -> dict[str, int]:
+    """只读预览：将要删除的一级 / 二级条数与文件数（覆盖归档与删作者确认共用）。"""
+    roots = 0
+    children = 0
+    for resource_id in resource_ids:
+        if repository.get_resource(conn, resource_id) is None:
+            continue
+        roots += 1
+        children += len(repository.list_children(conn, resource_id))
+    return {
+        "resources": roots,
+        "children": children,
+        "files": len(collect_paths(conn, resource_ids)),
+    }
+
+
 def _delete_one(
     conn: sqlite3.Connection,
     resource_id: int,
