@@ -13,7 +13,7 @@ from se_manager.features.field.domain.models import FieldValidationError, parse_
 from se_manager.features.log.application.writer import write_log
 from se_manager.features.resource.application import logs as resource_logs
 from se_manager.features.resource.application import placement, queries, validation
-from se_manager.features.resource.application.codes import allocate_code
+from se_manager.features.resource.application.codes import allocate_code, note_code
 from se_manager.features.resource.application.errors import ValidationError
 from se_manager.features.resource.domain.models import FILE_TYPE_DIRECTORY, FILE_TYPE_FILE
 from se_manager.features.resource.infrastructure import repository
@@ -100,12 +100,20 @@ def _prepare_storage(
     normalized_path = _normalize_path(file_path)
     # 搬文件模式下来源还在别处，等搬进父目录后再校验归属
     parent = _resolve_parent(conn, parent_id, None if move_file else normalized_path, type_id)
-    resolved_code = code or allocate_code(conn, type_id)
+    resolved_code = _resolve_code(conn, type_id, code)
     if move_file:
         normalized_path = placement.place_new_file(conn, normalized_path, resolved_code, parent)
     if parent is not None:
         _ensure_inside_parent(parent, normalized_path)
     return normalized_path, resolved_code, parent
+
+
+def _resolve_code(conn: sqlite3.Connection, type_id: int | None, code: str | None) -> str:
+    """显式编号要把流水号抬到该值，否则后续自动分配会撞号（R-001）。"""
+    if not code:
+        return allocate_code(conn, type_id)
+    note_code(conn, code)
+    return code
 
 
 def _persist_new(
