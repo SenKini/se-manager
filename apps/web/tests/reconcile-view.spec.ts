@@ -130,9 +130,14 @@ describe('ReconcileResultView', () => {
     expect(wrapper.text()).toContain('目录不存在')
     expect(wrapper.text()).toContain('全部（2）')
 
-    const next = wrapper.findAll('button').find((item) => item.text().includes('下一类'))
-    expect(next).toBeTruthy()
-    await next?.trigger('click')
+    expect(wrapper.findAll('button').some((item) => item.text().includes('上一类'))).toBe(false)
+    expect(wrapper.findAll('button').some((item) => item.text().includes('下一类'))).toBe(false)
+
+    const tab = wrapper
+      .findAll('.el-radio-button')
+      .find((item) => item.text().includes('未登记文件'))
+    expect(tab).toBeTruthy()
+    await tab?.find('input').setValue(true)
     await flushPromises()
     expect(fetchDifferences).toHaveBeenLastCalledWith('job-1', 'unregistered_file', 0, 100)
   })

@@ -280,3 +280,48 @@ def test_reconcile_checks_second_level_only_with_children(
     paths = {Path(path).name for path in _unregistered_paths(client, job_id)}
     # 未匹配的额外文件与目录都算未登记；第三层（vol1 内）不再扫描。
     assert paths == {"extra.cbz", "vol1"}
+
+
+def test_reconcile_type_filter_includes_second_level_types(
+    client: TestClient, tmp_path: Path
+) -> None:
+    """选一级类型时二级资源一起比对，且不把范围外的已登记条目报成未登记（R-036）。"""
+    media = _main_dir(client, tmp_path)
+    response = client.post(
+        "/api/resources",
+        json={"title": "动画父", "type_id": 203, "file_path": str(media / "placeholder")},
+    )
+    assert response.status_code == 201, response.text
+    parent: dict[str, object] = response.json()
+    directory = media / str(parent["code"])
+    directory.mkdir()
+    patched = client.patch(f"/api/resources/{parent['id']}", json={"file_path": str(directory)})
+    assert patched.status_code == 200, patched.text
+    child = _typed_child(client, parent["id"], "第一话", 606, directory / "original.txt")
+    (directory / f"{child['code']}.txt").write_text("x", encoding="utf-8")
+    (directory / "extra.txt").write_text("x", encoding="utf-8")
+    comic = _resource(client, "范围外的其他类型", media / "placeholder-2")
+    (media / str(comic["code"])).mkdir()
+
+    response = client.post(
+        "/api/reconcile/jobs", json={"dir_type_id": RESOURCE_DIR, "type_ids": [203]}
+    )
+    job_id = str(response.json()["job_id"])
+    summary = _wait(client, job_id)
+
+    assert summary["status"] == "done"
+    # 二级资源的编号文件已登记，只剩多出来的那一个；范围外类型（漫画）不能被当成未登记。
+    assert _unregistered_paths(client, job_id) == {str(directory / "extra.txt")}
+    assert summary["counts"]["file_missing"] == 0
+
+
+def _typed_child(
+    client: TestClient, parent_id: object, title: str, type_id: int, path: Path
+) -> dict[str, object]:
+    response = client.post(
+        "/api/resources",
+        json={"title": title, "type_id": type_id, "parent_id": parent_id, "file_path": str(path)},
+    )
+    assert response.status_code == 201, response.text
+    result: dict[str, object] = response.json()
+    return result

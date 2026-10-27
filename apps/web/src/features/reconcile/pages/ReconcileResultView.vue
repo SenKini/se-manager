@@ -32,7 +32,6 @@ const tabs = computed(() => [
   })),
 ])
 const totalPages = computed(() => Math.max(1, Math.ceil(total.value / PAGE_SIZE)))
-const kindIndex = computed(() => tabs.value.findIndex((tab) => tab.value === kind.value))
 const scopeText = computed(() => {
   const current = summary.value
   if (!current) return ''
@@ -85,13 +84,6 @@ async function loadItems() {
     report(cause)
   } finally {
     loading.value = false
-  }
-}
-
-function moveKind(step: number) {
-  const next = tabs.value[kindIndex.value + step]
-  if (next) {
-    kind.value = next.value
   }
 }
 
@@ -164,12 +156,6 @@ onMounted(async () => {
         </el-radio-button>
       </el-radio-group>
       <span class="fright" />
-      <el-button link type="primary" :disabled="kindIndex <= 0" @click="moveKind(-1)">
-        上一类
-      </el-button>
-      <el-button link type="primary" :disabled="kindIndex >= tabs.length - 1" @click="moveKind(1)">
-        下一类
-      </el-button>
       <el-button size="small" @click="copyPaths">复制全部路径</el-button>
       <el-button size="small" type="primary" @click="download">导出差异清单</el-button>
     </section>

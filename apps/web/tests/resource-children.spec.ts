@@ -3,7 +3,6 @@ import ElementPlus from 'element-plus'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import ChildItemDialog from '@/features/resource/components/ChildItemDialog.vue'
 import ResourceChildrenView from '@/features/resource/pages/ResourceChildrenView.vue'
 import * as resourceApi from '@/features/resource/api'
 import type { Resource, ResourceChildren } from '@/features/resource/types'
@@ -114,6 +113,11 @@ async function mountPage(children: Resource[]) {
         name: 'resource-children',
         component: { template: '<div />' },
       },
+      {
+        path: '/resources/:id(\\d+)/edit',
+        name: 'resource-edit',
+        component: { template: '<div />' },
+      },
     ],
   })
   await router.push('/resources/1/children')
@@ -123,7 +127,7 @@ async function mountPage(children: Resource[]) {
     global: { plugins: [router, ElementPlus] },
   })
   await flushPromises()
-  return wrapper
+  return { wrapper, router }
 }
 
 describe('ResourceChildrenView', () => {
@@ -144,8 +148,8 @@ describe('ResourceChildrenView', () => {
     expect(document.body.textContent).toContain('共 1 条二级资源')
   })
 
-  it('编辑二级资源时可以选上级类型下的二级类型', async () => {
-    const wrapper = await mountPage([
+  it('点编辑后跳到与新增相同的二级资源表单页', async () => {
+    const { router } = await mountPage([
       resource({
         id: 3,
         code: 'episode_000001',
@@ -159,22 +163,8 @@ describe('ResourceChildrenView', () => {
     ])
     clickButton('编辑')
     await flushPromises()
-    await new Promise((resolve) => setTimeout(resolve, 100))
 
-    expect(document.body.textContent).toContain('动画 / 剧集')
-    wrapper.findComponent(ChildItemDialog).vm.$emit('save', {
-      title: '第一集',
-      type_id: 606,
-      date: null,
-      cover_path: null,
-      remark: null,
-      extras: {},
-    })
-    await flushPromises()
-
-    expect(api.updateResource).toHaveBeenCalledWith(
-      3,
-      expect.objectContaining({ type_id: 606, title: '第一集' }),
-    )
+    expect(router.currentRoute.value.name).toBe('resource-edit')
+    expect(router.currentRoute.value.params.id).toBe('3')
   })
 })

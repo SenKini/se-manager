@@ -93,6 +93,11 @@ const routes: RouteRecordRaw[] = [
   { path: '/resources', name: 'resources', component: { template: '<div />' } },
   { path: '/resources/new', name: 'resource-new', component: ResourceFormView },
   { path: '/resources/:id(\\d+)/edit', name: 'resource-edit', component: ResourceFormView },
+  {
+    path: '/resources/:id(\\d+)/children',
+    name: 'resource-children',
+    component: { template: '<div />' },
+  },
   { path: '/logs', name: 'logs', component: { template: '<div />' } },
 ]
 
@@ -239,7 +244,7 @@ function episodeChild(): Resource {
   })
 }
 
-function animeParent(): Resource {
+function animeParent(overrides: Partial<Resource> = {}): Resource {
   return resource({
     id: 7,
     code: 'ANIME_000007',
@@ -247,6 +252,7 @@ function animeParent(): Resource {
     type_id: 203,
     type_key: 'ANIME',
     type_label: '动画',
+    ...overrides,
   })
 }
 
@@ -269,6 +275,25 @@ describe('ResourceFormView 二级资源', () => {
     )
   })
 
+  it('上级有二级类型时只能选二级类型，并继承上级作者与返回二级列表', async () => {
+    api.getResource.mockResolvedValue(animeParent({ author_id: 3, author_name: '测试作者' }))
+    api.createResource.mockResolvedValue(resource({ parent_id: 7, level: 1 }))
+    const { wrapper, router } = await mountForm('/resources/new?parent_id=7')
+
+    expect(wrapper.text()).toContain('剧集')
+    await wrapper.get('[data-test="title"]').setValue('第一话')
+    await wrapper.get('form').trigger('submit')
+    await flushPromises()
+
+    expect(api.createResource).toHaveBeenCalledWith(
+      expect.objectContaining({ parent_id: 7, type_id: 606, author_id: 3, title: '第一话' }),
+    )
+    expect(router.currentRoute.value.name).toBe('resource-children')
+    expect(router.currentRoute.value.params.id).toBe('7')
+  })
+})
+
+describe('ResourceFormView 二级资源编辑', () => {
   it('编辑三级类型（606）时显示标签而不是裸数字', async () => {
     const child = episodeChild()
     const parent = animeParent()
@@ -283,6 +308,20 @@ describe('ResourceFormView 二级资源', () => {
     await flushPromises()
 
     expect(api.updateResource).toHaveBeenCalledWith(8, expect.objectContaining({ type_id: 606 }))
+  })
+
+  it('编辑二级资源保存后回到所属二级资源列表', async () => {
+    const child = episodeChild()
+    const parent = animeParent()
+    api.getResource.mockImplementation(async (id: number) => (id === 8 ? child : parent))
+    api.updateResource.mockResolvedValue(child)
+    const { wrapper, router } = await mountForm('/resources/8/edit')
+
+    await wrapper.get('form').trigger('submit')
+    await flushPromises()
+
+    expect(router.currentRoute.value.name).toBe('resource-children')
+    expect(router.currentRoute.value.params.id).toBe('7')
   })
 })
 

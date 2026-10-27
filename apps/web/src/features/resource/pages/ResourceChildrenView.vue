@@ -7,14 +7,12 @@ import AppShell from '@/components/AppShell.vue'
 import { listAuthorOptions } from '@/features/author/api'
 import { fetchTree, listOptions } from '@/features/dictionary/api'
 import { RESOURCE_CORRECTION_ROOT_ID } from '@/features/dictionary/types'
-import { deleteResources, getResource, listChildren, openResource, updateResource } from '../api'
-import ChildItemDialog from '../components/ChildItemDialog.vue'
+import { deleteResources, getResource, listChildren, openResource } from '../api'
 import ResourceBatchDialog from '../components/ResourceBatchDialog.vue'
-import { extrasToInput } from '../form'
 import { flatTypeOptions } from '../typeOptions'
 import type { AuthorOption } from '@/features/author/types'
 import type { DictNode } from '@/features/dictionary/types'
-import type { ChildItemDraft, Resource } from '../types'
+import type { Resource } from '../types'
 
 const route = useRoute()
 const router = useRouter()
@@ -30,9 +28,6 @@ const keyword = ref('')
 const typeId = ref<number | null>(null)
 const selected = ref<Resource[]>([])
 const batchVisible = ref(false)
-const editing = ref<Resource | null>(null)
-const editVisible = ref(false)
-const editDraft = ref<ChildItemDraft | null>(null)
 
 const parentId = computed(() => Number(route.params.id))
 const typeOptions = computed(() => flatTypeOptions(roots.value))
@@ -107,44 +102,8 @@ function onBatchApplied() {
   void load()
 }
 
-function openEdit(child: Resource) {
-  editing.value = child
-  editDraft.value = {
-    title: child.title,
-    alias: child.alias,
-    type_id: child.type_id,
-    correction_id: child.correction_id,
-    date: child.date,
-    cover_path: child.cover_path,
-    remark: child.remark,
-    extras: Object.fromEntries(
-      (child.extras ?? []).map((item) => [item.field_id, item.value ?? '']),
-    ),
-  }
-  editVisible.value = true
-}
-
-async function saveEdit(draft: ChildItemDraft) {
-  const child = editing.value
-  if (!child) return
-  try {
-    await updateResource(child.id, {
-      title: draft.title,
-      alias: draft.alias,
-      type_id: draft.type_id,
-      correction_id: draft.correction_id,
-      date: draft.date,
-      cover_path: draft.cover_path,
-      remark: draft.remark,
-      extras: extrasToInput(draft.extras),
-    })
-    ElMessage.success('已保存')
-    editVisible.value = false
-    await load()
-  } catch (cause) {
-    error.value = cause instanceof Error ? cause.message : String(cause)
-  }
-}
+const openEdit = (child: Resource) =>
+  router.push({ name: 'resource-edit', params: { id: String(child.id) } })
 
 async function openFile(child: Resource) {
   try {
@@ -161,7 +120,7 @@ async function remove(child: Resource) {
         child.code +
         ' ' +
         child.title +
-        '」吗？只删除库内记录，磁盘文件保留。',
+        '」吗？库内记录与扩展值会删除，数据目录内的文件也会同步删除。',
       '删除二级资源',
       { type: 'warning', confirmButtonText: '删除', cancelButtonText: '取消' },
     )
@@ -169,8 +128,11 @@ async function remove(child: Resource) {
     return
   }
   try {
-    await deleteResources([child.id])
-    ElMessage.success('已删除')
+    const result = await deleteResources([child.id])
+    const parts = ['已删除']
+    if (result.files_deleted.length) parts.push('删除文件 ' + result.files_deleted.length + ' 个')
+    if (result.files_skipped.length) parts.push('跳过文件 ' + result.files_skipped.length + ' 个')
+    ElMessage.success(parts.join('，'))
     await load()
   } catch (cause) {
     error.value = cause instanceof Error ? cause.message : String(cause)
@@ -285,16 +247,6 @@ onMounted(() => {
         <span class="dim">只写入填写的字段，留空项保持原值</span>
       </div>
     </section>
-
-    <ChildItemDialog
-      v-model:visible="editVisible"
-      heading="编辑二级资源"
-      :parent-type-id="parent?.type_id ?? null"
-      :type-id="editing?.type_id ?? null"
-      :type-label="editing?.type_label ?? null"
-      :draft="editDraft"
-      @save="saveEdit"
-    />
 
     <ResourceBatchDialog
       v-model:visible="batchVisible"

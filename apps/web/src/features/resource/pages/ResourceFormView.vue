@@ -11,7 +11,7 @@ import { createResource, getResource, updateResource } from '../api'
 import ExtraFieldSection from '../components/ExtraFieldSection.vue'
 import ResourceFields from '../components/ResourceFields.vue'
 import { blankToNull, extrasToInput } from '../form'
-import { buildTypeOptions } from '../typeOptions'
+import { buildTypeOptions, defaultChildTypeId, typeLabelOf } from '../typeOptions'
 import type { AuthorOption } from '@/features/author/types'
 import type { DictNode } from '@/features/dictionary/types'
 import type { Resource, ResourceInput } from '../types'
@@ -67,8 +67,22 @@ const typeOptions = computed(() =>
   }),
 )
 const authorOptions = computed(() => authors.value.map((row) => ({ id: row.id, label: row.name })))
-const typeHint = computed(() => (isChild.value ? '二级默认继承上级类型' : ''))
-const fileHint = computed(() => (isEdit.value ? '' : '保存后移动到资源主目录并按编号命名'))
+const typeHint = computed(() => (isChild.value ? '只能选上级类型下的二级类型' : ''))
+const fileHint = computed(() => {
+  if (isEdit.value) return ''
+  return isChild.value
+    ? '保存后移动到资源主目录并保留原文件名'
+    : '保存后移动到资源主目录并按编号命名'
+})
+
+/** 二级资源只能选上级类型下的二级类型；上级类型还没有二级类型时才沿用上级类型。 */
+function normalizeChildType() {
+  const parentTypeId = parent.value?.type_id ?? null
+  if (parentTypeId === null) return
+  if (typeOptions.value.some((item) => item.id === form.typeId)) return
+  form.typeId = defaultChildTypeId(typeRoots.value, parentTypeId)
+  currentTypeLabel.value = typeLabelOf(typeRoots.value, form.typeId, '')
+}
 
 async function loadOptions() {
   const [tree, correctionList, authorList] = await Promise.all([
@@ -94,7 +108,10 @@ async function loadExisting(id: number) {
   form.coverPath = data.cover_path ?? ''
   form.filePath = data.file_path ?? ''
   form.remark = data.remark ?? ''
-  if (data.parent_id !== null) parent.value = await getResource(data.parent_id)
+  if (data.parent_id !== null) {
+    parent.value = await getResource(data.parent_id)
+    normalizeChildType()
+  }
   extras.value = Object.fromEntries(
     (data.extras ?? []).map((item) => [item.field_id, item.value ?? '']),
   )
@@ -123,7 +140,7 @@ async function save() {
     } else {
       await updateResource(resourceId.value, payload)
     }
-    await router.push({ name: 'resources' })
+    leave()
   } catch (cause) {
     error.value = cause instanceof Error ? cause.message : String(cause)
   } finally {
@@ -135,7 +152,15 @@ function onTypeChange() {
   extras.value = {}
 }
 
-const goBack = () => router.push({ name: 'resources' })
+/** 二级资源无论新增还是编辑都回到它所属的二级资源列表。 */
+function leave() {
+  const id = parent.value?.id
+  if (id !== undefined) {
+    void router.push({ name: 'resource-children', params: { id: String(id) } })
+    return
+  }
+  void router.push({ name: 'resources' })
+}
 
 async function loadParentContext() {
   const id = parentId.value
@@ -143,7 +168,9 @@ async function loadParentContext() {
   const data = await getResource(id)
   parent.value = data
   form.typeId = data.type_id
+  form.authorId = data.author_id
   currentTypeLabel.value = data.type_label ?? ''
+  normalizeChildType()
 }
 
 onMounted(async () => {
@@ -165,7 +192,7 @@ onMounted(async () => {
         <p class="sub">{{ isEdit ? '修改后会写一条编辑日志' : '编号在保存时按类型自动生成' }}</p>
       </div>
       <div class="acts">
-        <el-button @click="goBack">返回列表</el-button>
+        <el-button @click="leave">返回列表</el-button>
       </div>
     </header>
 
@@ -220,7 +247,7 @@ onMounted(async () => {
         <ExtraFieldSection v-model="extras" :type-id="form.typeId" />
 
         <footer class="form-foot">
-          <el-button @click="goBack">取消</el-button>
+          <el-button @click="leave">取消</el-button>
           <el-button
             data-test="save"
             type="primary"

@@ -34,7 +34,7 @@ function withCurrent(
 
 /**
  * 一级资源只列 201–205；二级资源只列上级类型下的三级节点。
- * 上级类型还没有二级类型时退回上级类型本身，否则二级资源会没有可选类型。
+ * 上级类型已经有二级类型时不再把上级类型本身列进选项；只有还没有二级类型时才退回上级类型。
  */
 export function buildTypeOptions(input: {
   roots: DictNode[]
@@ -50,11 +50,8 @@ export function buildTypeOptions(input: {
   const parentNode = child ? findById(root.children, parentTypeId) : null
   if (parentNode === null) return withCurrent(toOptions(root.children), currentId, currentLabel)
 
-  const options =
-    parentNode.children.length > 0
-      ? toOptions(parentNode.children, parentNode.label)
-      : [{ id: parentNode.id, label: parentNode.label }]
-  return withCurrent(options, currentId, currentLabel)
+  if (parentNode.children.length > 0) return toOptions(parentNode.children, parentNode.label)
+  return withCurrent([{ id: parentNode.id, label: parentNode.label }], currentId, currentLabel)
 }
 /** 一级类型 + 各自的二级类型（label 为「上级 / 下级」），用于筛选与展示。 */
 export function flatTypeOptions(roots: DictNode[]): TypeOption[] {
