@@ -10,6 +10,13 @@ export interface PageResult<T> {
 
 export type PageFetcher<T> = (page: number, size: number) => Promise<PageResult<T>>
 
+export interface SelectAllOptions {
+  /** 每页拉取条数，默认 200（后端上限）。 */
+  size?: number
+  /** 拉取失败时的回调，由页面决定把消息放到哪里。 */
+  onError?: (message: string) => void
+}
+
 /**
  * 按页拉取当前筛选结果的全部 id，直到凑够 `total` 或遇到空页。
  *
@@ -38,20 +45,18 @@ export async function collectIds<T extends { id: number }>(
 /** 列表页全选态：`ids` 非空即视为「已全选当前筛选结果」。 */
 export function useSelectAll<T extends { id: number }>(
   fetchPage: PageFetcher<T>,
-  size = PAGE_FETCH_SIZE,
+  { size = PAGE_FETCH_SIZE, onError }: SelectAllOptions = {},
 ) {
   const ids = ref<number[]>([])
   const loading = ref(false)
-  const error = ref('')
   const all = computed(() => ids.value.length > 0)
 
   async function selectAll() {
     loading.value = true
-    error.value = ''
     try {
       ids.value = await collectIds(fetchPage, { size })
     } catch (cause) {
-      error.value = cause instanceof Error ? cause.message : String(cause)
+      onError?.(cause instanceof Error ? cause.message : String(cause))
     } finally {
       loading.value = false
     }
@@ -61,5 +66,5 @@ export function useSelectAll<T extends { id: number }>(
     ids.value = []
   }
 
-  return { ids, loading, error, all, selectAll, clear }
+  return { ids, loading, all, selectAll, clear }
 }

@@ -3,6 +3,7 @@ import { computed, onMounted, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 
 import AppShell from '@/components/AppShell.vue'
+import SelectAllBanner from '@/components/SelectAllBanner.vue'
 
 import { deleteFields, FIELD_TYPE_LABELS, listFields, listGroups } from '../api'
 import FieldDialog from '../components/FieldDialog.vue'
@@ -19,6 +20,10 @@ const editing = ref<FieldDefinition | null>(null)
 const picked = ref<FieldDefinition[]>([])
 
 const selected = computed(() => groups.value.find((group) => group.id === selectedId.value) ?? null)
+/** 该页没有分页：全选就是当前类型下已加载的全部字段。 */
+const allPicked = computed(
+  () => fields.value.length > 0 && picked.value.length === fields.value.length,
+)
 const subtitle = computed(
   () =>
     String(groups.value.length) + ' 个资源类型 · 当前 ' + String(fields.value.length) + ' 个字段',
@@ -134,6 +139,15 @@ onMounted(() => {
         <div v-if="error" class="alert-wrap">
           <el-alert :title="error" type="error" :closable="false" show-icon />
         </div>
+
+        <SelectAllBanner
+          v-if="fields.length"
+          :selected="picked.length"
+          :total="fields.length"
+          :all="allPicked"
+          @select-all="picked = fields"
+          @clear="picked = []"
+        />
 
         <div v-if="picked.length" class="batchbar">
           <span>已选 {{ picked.length }} 项</span>

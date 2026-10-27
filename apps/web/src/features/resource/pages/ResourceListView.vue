@@ -64,12 +64,13 @@ function listParams(pageNo: number, size: number): ResourceListParams {
 
 const {
   ids: allIds,
-  loading: allLoading,
-  error: allError,
   all: allChosen,
+  loading: allLoading,
   selectAll,
   clear: clearAll,
-} = useSelectAll((pageNo, size) => listResources(listParams(pageNo, size)))
+} = useSelectAll((pageNo, size) => listResources(listParams(pageNo, size)), {
+  onError: (message) => (error.value = message),
+})
 const batchIds = computed(() =>
   allChosen.value ? allIds.value : selected.value.map((row) => row.id),
 )
@@ -138,11 +139,6 @@ const openChildren = (id: number) =>
 function clearSelection() {
   selected.value = []
   clearAll()
-}
-
-async function selectAllRows() {
-  await selectAll()
-  if (allError.value) error.value = allError.value
 }
 
 function onBatchDone() {
@@ -252,7 +248,7 @@ async function remove(row: Resource) {
         :total="total"
         :all="allChosen"
         :loading="allLoading"
-        @select-all="selectAllRows"
+        @select-all="selectAll"
         @clear="clearSelection"
         @fill="batchVisible = true"
         @delete="batchDeleteVisible = true"

@@ -1,11 +1,15 @@
 <script setup lang="ts">
-import { onMounted, ref, watch } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 
 import AppShell from '@/components/AppShell.vue'
+import ListAlerts from '@/components/ListAlerts.vue'
+import PageHeader from '@/components/PageHeader.vue'
 import { keepFilters } from '@/lib/listFilters'
 import PagerFooter from '@/components/PagerFooter.vue'
+import SelectAllBanner from '@/components/SelectAllBanner.vue'
+import { useSelectAll } from '@/lib/selectAll'
 
 import ExportButton from '@/components/ExportButton.vue'
 import { listOptions } from '@/features/dictionary/api'
@@ -52,19 +56,39 @@ function report(cause: unknown) {
   error.value = cause instanceof Error ? cause.message : String(cause)
 }
 
+function listParams(pageNo: number, size: number) {
+  return {
+    page: pageNo,
+    size,
+    keyword: keyword.value.trim() || undefined,
+    status_id: statusId.value ?? undefined,
+    type_id: typeId.value ?? undefined,
+    date_from: dateRange.value?.[0],
+    date_to: dateRange.value?.[1],
+  }
+}
+
+const {
+  ids: allIds,
+  all: allChosen,
+  loading: allLoading,
+  selectAll,
+  clear: clearAll,
+} = useSelectAll((pageNo, size) => listDownloads(listParams(pageNo, size)), { onError: report })
+const batchIds = computed(() =>
+  allChosen.value ? allIds.value : selected.value.map((row) => row.id),
+)
+
+function clearSelection() {
+  selected.value = []
+  clearAll()
+}
+
 async function load() {
   loading.value = true
   error.value = ''
   try {
-    const data = await listDownloads({
-      page: page.value,
-      size: PAGE_SIZE,
-      keyword: keyword.value.trim() || undefined,
-      status_id: statusId.value ?? undefined,
-      type_id: typeId.value ?? undefined,
-      date_from: dateRange.value?.[0],
-      date_to: dateRange.value?.[1],
-    })
+    const data = await listDownloads(listParams(page.value, PAGE_SIZE))
     items.value = data.items
     total.value = data.total
     stats.value = await fetchDownloadStats()
@@ -89,6 +113,7 @@ async function loadOptions() {
 }
 
 function applyFilter() {
+  clearAll()
   page.value = 1
   void load()
 }
@@ -112,16 +137,16 @@ function openEdit(row: DownloadRecord) {
 }
 
 async function promoteSelected() {
-  if (selected.value.length === 0) return
+  if (batchIds.value.length === 0) return
   try {
-    const result = await promoteDownloads(selected.value.map((row) => row.id))
+    const result = await promoteDownloads(batchIds.value)
     if (result.rejected.length > 0) {
       rejected.value = result.rejected
       rejectVisible.value = true
       return
     }
     ElMessage.success(`已标记 ${result.promoted} 条为待归档`)
-    selected.value = []
+    clearSelection()
     await load()
   } catch (cause) {
     report(cause)
@@ -163,8 +188,8 @@ async function removeOne(row: DownloadRecord) {
 }
 
 async function batchDelete() {
-  if (selected.value.length === 0) return
-  const count = selected.value.length
+  if (batchIds.value.length === 0) return
+  const count = batchIds.value.length
   try {
     await ElMessageBox.confirm(`删除 ${count} 条下载记录？磁盘上的文件不会被删除。`, '批量删除', {
       type: 'warning',
@@ -175,11 +200,11 @@ async function batchDelete() {
     return
   }
   try {
-    const result = await deleteDownloads(selected.value.map((row) => row.id))
+    const result = await deleteDownloads(batchIds.value)
     const skipped = result.skipped.map((item) => `#${item.id}：${item.reason}`).join('；')
     notice.value = skipped
     ElMessage.success(`已删除 ${result.deleted.length} 条记录`)
-    selected.value = []
+    clearSelection()
     await load()
   } catch (cause) {
     report(cause)
@@ -200,35 +225,29 @@ onMounted(() => {
 
 <template>
   <AppShell>
-    <header class="top">
-      <div class="titles">
-        <h1>下载记录</h1>
-        <p class="sub">
-          <span v-if="stats">
-            共 {{ stats.total }} 条 · 待下载 {{ stats.pending }} · 待归档 {{ stats.downloaded }} ·
-            已归档 {{ stats.archived }}
-          </span>
-          <span v-else>共 {{ total }} 条</span>
-        </p>
-      </div>
-      <div class="acts">
-        <el-button :loading="loading" @click="load">刷新</el-button>
-        <ExportButton
-          :path="
-            exportPath('download', {
-              keyword: keyword.trim() || undefined,
-              status_id: statusId ?? undefined,
-              type_id: typeId ?? undefined,
-              date_from: dateRange?.[0],
-              date_to: dateRange?.[1],
-            })
-          "
-        />
-        <el-button type="primary" @click="router.push({ name: 'download-new' })">
-          新增记录
-        </el-button>
-      </div>
-    </header>
+    <PageHeader title="下载记录">
+      <template #sub>
+        <span v-if="stats">
+          共 {{ stats.total }} 条 · 待下载 {{ stats.pending }} · 待归档 {{ stats.downloaded }} ·
+          已归档
+          {{ stats.archived }}
+        </span>
+        <span v-else>共 {{ total }} 条</span>
+      </template>
+      <el-button :loading="loading" @click="load">刷新</el-button>
+      <ExportButton
+        :path="
+          exportPath('download', {
+            keyword: keyword.trim() || undefined,
+            status_id: statusId ?? undefined,
+            type_id: typeId ?? undefined,
+            date_from: dateRange?.[0],
+            date_to: dateRange?.[1],
+          })
+        "
+      />
+      <el-button type="primary" @click="router.push({ name: 'download-new' })">新增记录</el-button>
+    </PageHeader>
 
     <section class="filters">
       <el-input v-model="keyword" class="search" placeholder="搜索链接或作者" clearable />
@@ -256,22 +275,7 @@ onMounted(() => {
     </section>
 
     <section class="content">
-      <el-alert
-        v-if="error"
-        class="error"
-        :title="error"
-        type="error"
-        :closable="false"
-        show-icon
-      />
-      <el-alert
-        v-if="notice"
-        class="notice"
-        :title="notice"
-        type="warning"
-        :closable="false"
-        show-icon
-      />
+      <ListAlerts :error="error" :notice="notice" />
       <div class="tablewrap">
         <DownloadTable
           :items="items"
@@ -284,9 +288,16 @@ onMounted(() => {
         />
       </div>
 
-      <div v-if="selected.length > 0" class="batchbar">
-        <span>已选 {{ selected.length }} 项</span>
-        <el-button link @click="selected = []">取消选择</el-button>
+      <div v-if="selected.length > 0 || allChosen" class="batchbar">
+        <SelectAllBanner
+          :selected="batchIds.length"
+          :total="total"
+          :all="allChosen"
+          :loading="allLoading"
+          @select-all="selectAll"
+          @clear="clearSelection"
+        />
+        <el-button v-if="!allChosen" link @click="clearSelection">取消选择</el-button>
         <el-button size="small" type="primary" plain @click="promoteSelected">
           标记为待归档
         </el-button>
