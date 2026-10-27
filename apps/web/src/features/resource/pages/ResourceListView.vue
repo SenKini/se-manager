@@ -15,6 +15,7 @@ import { RESOURCE_CORRECTION_ROOT_ID, RESOURCE_TYPE_ROOT_ID } from '@/features/d
 import { deleteResources, listResources, openResource } from '../api'
 import ResourceBatchDialog from '../components/ResourceBatchDialog.vue'
 import ResourceCardGrid from '../components/ResourceCardGrid.vue'
+import ResourceFilterBar from '../components/ResourceFilterBar.vue'
 import type { AuthorOption } from '@/features/author/types'
 import type { DictNode } from '@/features/dictionary/types'
 import type { Resource } from '../types'
@@ -30,10 +31,11 @@ const total = ref(0)
 const page = ref(1)
 const typeId = ref<number | null>(null)
 const authorId = ref<number | null>(null)
+const correctionId = ref<number | null>(null)
 const dateRange = ref<[string, string] | null>(null)
 const keyword = ref('')
 const view = ref<'table' | 'cards'>('table')
-keepFilters('resource', { keyword, typeId, authorId, dateRange, view })
+keepFilters('resource', { keyword, typeId, authorId, correctionId, dateRange, view })
 const loading = ref(false)
 const error = ref('')
 const selected = ref<Resource[]>([])
@@ -50,6 +52,7 @@ async function load() {
       size: PAGE_SIZE,
       type_id: typeId.value ?? undefined,
       author_id: authorId.value ?? undefined,
+      correction_id: correctionId.value ?? undefined,
       date_from: dateRange.value?.[0],
       date_to: dateRange.value?.[1],
       keyword: keyword.value.trim() || undefined,
@@ -87,6 +90,7 @@ function reset() {
   keyword.value = ''
   typeId.value = null
   authorId.value = null
+  correctionId.value = null
   dateRange.value = null
   page.value = 1
   void load()
@@ -96,7 +100,7 @@ watch(keyword, () => {
   clearTimeout(timer)
   timer = setTimeout(applyFilter, 250)
 })
-watch([typeId, authorId, dateRange], applyFilter)
+watch([typeId, authorId, correctionId, dateRange], applyFilter)
 watch(page, () => void load())
 onMounted(() => {
   void loadTypes()
@@ -173,6 +177,7 @@ async function remove(row: Resource) {
               keyword: keyword.trim() || undefined,
               type_id: typeId ?? undefined,
               author_id: authorId ?? undefined,
+              correction_id: correctionId ?? undefined,
               date_from: dateRange?.[0],
               date_to: dateRange?.[1],
             })
@@ -182,42 +187,24 @@ async function remove(row: Resource) {
       </div>
     </header>
 
-    <section class="filters">
-      <el-input v-model="keyword" class="search" placeholder="搜索标题 / 别名 / 编号" clearable />
-      <el-select v-model="typeId" style="width: 128px" placeholder="全部类型" clearable>
-        <el-option v-for="type in types" :key="type.id" :label="type.label" :value="type.id" />
-      </el-select>
-      <el-select
-        v-model="authorId"
-        style="width: 150px"
-        placeholder="全部作者"
-        filterable
-        clearable
-      >
-        <el-option
-          v-for="author in authors"
-          :key="author.id"
-          :label="author.name"
-          :value="author.id"
-        />
-      </el-select>
-      <el-date-picker
-        v-model="dateRange"
-        type="daterange"
-        value-format="YYYY-MM-DD"
-        start-placeholder="起始日期"
-        end-placeholder="结束日期"
-        style="width: 240px"
-        range-separator="-"
-      />
-      <el-button link type="primary" @click="reset">重置</el-button>
-      <div class="fright">
+    <ResourceFilterBar
+      v-model:keyword="keyword"
+      v-model:type-id="typeId"
+      v-model:author-id="authorId"
+      v-model:correction-id="correctionId"
+      v-model:date-range="dateRange"
+      :types="types"
+      :corrections="corrections"
+      :authors="authors"
+      @reset="reset"
+    >
+      <template #right>
         <el-radio-group v-model="view" class="seg" size="small">
           <el-radio-button value="table">列表</el-radio-button>
           <el-radio-button value="cards">卡片</el-radio-button>
         </el-radio-group>
-      </div>
-    </section>
+      </template>
+    </ResourceFilterBar>
 
     <section class="content">
       <el-alert

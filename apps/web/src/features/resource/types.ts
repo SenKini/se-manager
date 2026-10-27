@@ -88,6 +88,7 @@ export interface ResourceListParams {
   type_id?: number
   keyword?: string
   author_id?: number
+  correction_id?: number
   date_from?: string
   date_to?: string
 }
