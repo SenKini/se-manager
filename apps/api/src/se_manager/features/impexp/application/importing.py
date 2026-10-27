@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import Any, cast
 
 from se_manager.core.db import Database
+from se_manager.core.errors import AppError
 from se_manager.core.logfmt import entry, field
 from se_manager.features.author.application import commands as author_commands
 from se_manager.features.author.application import deletion as author_deletion
@@ -16,6 +17,7 @@ from se_manager.features.download.application import commands as download_comman
 from se_manager.features.download.application import queries as download_queries
 from se_manager.features.impexp.application import lookups as lookup_module
 from se_manager.features.impexp.application import preflight
+from se_manager.features.impexp.application.errors import ImportInvalidError
 from se_manager.features.impexp.application.parsed import Parsed, ParsedRow
 from se_manager.features.impexp.domain import models
 from se_manager.features.log.application.writer import write_log
@@ -41,20 +43,24 @@ def execute(
     if mode == models.MODE_OVERWRITE:
         with database.session() as conn:
             backup = _backup(conn, kind, backup_base)
-    with database.transaction() as conn:
-        result = _WRITERS[kind](conn, parsed)
-        write_log(
-            conn,
-            content=entry(
-                f"导入{models.KIND_LABELS[kind]}：{models.MODE_LABELS[mode]}",
-                after=[
-                    field("新增", f"{result['created']} 条"),
-                    field("更新", f"{result['updated']} 条"),
-                    field("删除", f"{result['deleted']} 条"),
-                    *([field("备份文件", backup)] if backup else []),
-                ],
-            ),
-        )
+    try:
+        with database.transaction() as conn:
+            result = _WRITERS[kind](conn, parsed)
+            write_log(
+                conn,
+                content=entry(
+                    f"导入{models.KIND_LABELS[kind]}：{models.MODE_LABELS[mode]}",
+                    after=[
+                        field("新增", f"{result['created']} 条"),
+                        field("更新", f"{result['updated']} 条"),
+                        field("删除", f"{result['deleted']} 条"),
+                        *([field("备份文件", backup)] if backup else []),
+                    ],
+                ),
+            )
+    except (AppError, models.ImportValidationError, sqlite3.IntegrityError) as error:
+        # 写失败要告诉用户「回滚前已经留了备份」，否则覆盖导入的现场无从追查（R-035）。
+        raise ImportInvalidError(f"写入失败：{error}", details={"backup": backup}) from error
     return {**parsed.report(), **result, "backup": backup}
 
 
