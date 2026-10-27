@@ -85,6 +85,22 @@ describe('ResourceBatchDialog', () => {
     expect(mounted.emitted('applied')?.[0]).toEqual([2])
   })
 
+  it('勾「清空该项」时提交空串，没填的字段不出现', async () => {
+    resourceMock.batchUpdateResources.mockResolvedValue({ updated: [1], skipped: [] })
+    const mounted = await mountDialog(ResourceBatchDialog, {
+      visible: true,
+      ids: [1],
+      typeOptions: types,
+      authorOptions: [],
+      correctionOptions: [],
+    })
+    await mounted.find('[data-test="clear-alias"] input').setValue(true)
+    await mounted.find('[data-test="batch-fill-save"]').trigger('click')
+    await flushPromises()
+
+    expect(resourceMock.batchUpdateResources).toHaveBeenCalledWith([1], { alias: '' })
+  })
+
   it('没有填写任何字段时提示并拒绝提交', async () => {
     const mounted = await mountDialog(ResourceBatchDialog, {
       visible: true,

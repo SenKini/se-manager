@@ -79,6 +79,9 @@ export interface ResourceInput {
 }
 
 export interface ResourceBatchFields {
+  title?: string
+  alias?: string | null
+  remark?: string | null
   type_id?: number | null
   author_id?: number | null
   correction_id?: number | null

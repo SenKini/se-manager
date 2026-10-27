@@ -51,6 +51,9 @@ class BatchFillPayload(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     ids: list[int] = Field(min_length=1, max_length=200)
+    title: str | None = None
+    alias: str | None = None
+    remark: str | None = None
     type_id: int | None = None
     author_id: int | None = None
     correction_id: int | None = None

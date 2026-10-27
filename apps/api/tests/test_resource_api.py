@@ -437,3 +437,40 @@ def test_cover_404_for_unknown_resource(client: TestClient) -> None:
 
     assert response.status_code == 404
     assert response.json()["message"] == "资源不存在: 9999"
+
+
+def test_batch_fill_title_alias_remark(client: TestClient) -> None:
+    first = _create(client, type_id=COMIC, title="旧标题一")
+    second = _create(client, type_id=COMIC, title="旧标题二")
+
+    response = client.post(
+        "/api/resources/batch",
+        json={"ids": [first["id"], second["id"]], "title": "统一标题", "alias": "统一别名"},
+    )
+
+    assert response.status_code == 200, response.text
+    assert sorted(response.json()["updated"]) == sorted([first["id"], second["id"]])
+    for resource_id in (first["id"], second["id"]):
+        detail = client.get(f"/api/resources/{resource_id}").json()
+        assert detail["title"] == "统一标题"
+        assert detail["alias"] == "统一别名"
+        assert detail["remark"] is None
+
+
+def test_batch_fill_rejects_empty_title(client: TestClient) -> None:
+    created = _create(client, type_id=COMIC, title="保持不变")
+
+    response = client.post("/api/resources/batch", json={"ids": [created["id"]], "title": "  "})
+
+    assert response.status_code == 400, response.text
+    assert response.json()["message"] == "标题不能为空"
+    assert client.get(f"/api/resources/{created['id']}").json()["title"] == "保持不变"
+
+
+def test_batch_fill_clears_alias_with_empty_string(client: TestClient) -> None:
+    created = _create(client, type_id=COMIC, alias="有别名")
+
+    response = client.post("/api/resources/batch", json={"ids": [created["id"]], "alias": ""})
+
+    assert response.status_code == 200, response.text
+    assert client.get(f"/api/resources/{created['id']}").json()["alias"] is None

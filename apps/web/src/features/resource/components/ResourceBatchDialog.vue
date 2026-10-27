@@ -24,6 +24,11 @@ const emit = defineEmits<{
   applied: [count: number]
 }>()
 
+const title = ref('')
+const alias = ref('')
+const remark = ref('')
+const clearAlias = ref(false)
+const clearRemark = ref(false)
 const typeId = ref<number | null>(null)
 const authorId = ref<number | null>(null)
 const correctionId = ref<number | null>(null)
@@ -32,6 +37,11 @@ const saving = ref(false)
 const error = ref('')
 
 function reset() {
+  title.value = ''
+  alias.value = ''
+  remark.value = ''
+  clearAlias.value = false
+  clearRemark.value = false
   typeId.value = null
   authorId.value = null
   correctionId.value = null
@@ -46,12 +56,28 @@ watch(
   },
 )
 
-async function submit() {
+/** 文本类字段：留空表示不改，「清空该项」勾上才算显式清空。 */
+function textFields(): ResourceBatchFields {
   const fields: ResourceBatchFields = {}
+  if (title.value.trim()) fields.title = title.value.trim()
+  if (clearAlias.value) fields.alias = ''
+  else if (alias.value.trim()) fields.alias = alias.value.trim()
+  if (clearRemark.value) fields.remark = ''
+  else if (remark.value.trim()) fields.remark = remark.value.trim()
+  return fields
+}
+
+/** 下拉/日期类字段：null 表示不改。 */
+function selectFields(fields: ResourceBatchFields): ResourceBatchFields {
   if (typeId.value !== null) fields.type_id = typeId.value
   if (authorId.value !== null) fields.author_id = authorId.value
   if (correctionId.value !== null) fields.correction_id = correctionId.value
   if (date.value) fields.date = date.value
+  return fields
+}
+
+async function submit() {
+  const fields = selectFields(textFields())
   if (Object.keys(fields).length === 0) {
     error.value = '请至少选择一个要填写的字段'
     return
@@ -83,6 +109,21 @@ async function submit() {
     <p class="lead">已选 {{ ids.length }} 条资源。留空的字段保持原值，只写入填写项。</p>
     <el-alert v-if="error" class="error" :title="error" type="error" :closable="false" show-icon />
     <el-form label-position="top" class="batch-form" @submit.prevent="submit">
+      <el-form-item label="标题">
+        <el-input v-model="title" placeholder="不修改" clearable />
+      </el-form-item>
+      <el-form-item label="别名">
+        <el-input v-model="alias" placeholder="不修改" clearable :disabled="clearAlias" />
+        <el-checkbox v-model="clearAlias" class="clr" data-test="clear-alias">
+          清空该项
+        </el-checkbox>
+      </el-form-item>
+      <el-form-item label="备注">
+        <el-input v-model="remark" placeholder="不修改" clearable :disabled="clearRemark" />
+        <el-checkbox v-model="clearRemark" class="clr" data-test="clear-remark">
+          清空该项
+        </el-checkbox>
+      </el-form-item>
       <el-form-item v-if="showType !== false" label="类型">
         <el-select v-model="typeId" placeholder="不修改" clearable>
           <el-option
@@ -146,5 +187,9 @@ async function submit() {
 .batch-form :deep(.el-select),
 .batch-form :deep(.el-date-editor) {
   width: 100%;
+}
+
+.clr {
+  margin-top: 2px;
 }
 </style>
