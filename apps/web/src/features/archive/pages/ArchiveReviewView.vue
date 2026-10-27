@@ -16,6 +16,7 @@ import { pruneItems } from '../useArchiveResult'
 import { useArchiveOptions } from '../useArchiveOptions'
 import { useArchivePrecheck } from '../useArchivePrecheck'
 import { usePreviewCodes } from '../usePreviewCodes'
+import { useUnsavedGuard } from '../useUnsavedGuard'
 import type { ArchiveBatchItem, ArchiveFillFields, ArchiveMode, ArchiveResult } from '../types'
 
 const router = useRouter()
@@ -25,6 +26,7 @@ const source = batch?.source ?? 'download'
 const selected = ref<ArchiveBatchItem[]>([])
 const { codes, childCodes, refresh: refreshCodes } = usePreviewCodes()
 const archiveCheck = useArchivePrecheck()
+const { markDirty, markClean } = useUnsavedGuard()
 const {
   typeTree,
   typeOptions,
@@ -96,6 +98,7 @@ function applyFill(fields: ArchiveFillFields) {
     remark: fields.remark ?? row.remark,
   }))
   syncItems(selected.value)
+  markDirty()
   reloadCodes()
 }
 
@@ -112,6 +115,7 @@ function openEditor(row: ArchiveBatchItem) {
 function saveItem(row: ArchiveBatchItem) {
   items.value = items.value.map((item) => (item.key === row.key ? row : item))
   selected.value = selected.value.map((item) => (item.key === row.key ? row : item))
+  markDirty()
   reloadCodes()
 }
 
@@ -123,6 +127,7 @@ function openChildEditor(item: ArchiveBatchItem, name: string) {
 function saveChild(item: ArchiveBatchItem) {
   items.value = items.value.map((row) => (row.key === item.key ? item : row))
   syncItems([item])
+  markDirty()
   reloadCodes()
 }
 
@@ -162,6 +167,7 @@ function finishResult() {
   submitted.value = []
   if (outcome.shouldClear) clearBatch()
   else saveBatch({ source, items: items.value })
+  markClean()
   reloadCodes()
   result.value = null
 }

@@ -39,12 +39,22 @@ const routes: RouteRecordRaw[] = [
   { path: '/resources', name: 'resources', component: { template: '<div />' } },
 ]
 
-/** 挂载归档页面并接上内存路由（路由表含入口页与确认页）。 */
+/**
+ * 挂载归档页面并接上内存路由。
+ * 目标路径的路由组件被替换成传入的页面，再套一层 `router-view` 渲染——
+ * 这样页面是真正的路由组件，`onBeforeRouteLeave` 之类的守卫才会生效（R-021）。
+ */
 export async function mountWith(component: unknown, path: string) {
-  const router = createRouter({ history: createMemoryHistory(), routes })
+  const table = routes.map((route) =>
+    route.path === path ? { ...route, component: component as never } : route,
+  )
+  const router = createRouter({ history: createMemoryHistory(), routes: table })
   await router.push(path)
   await router.isReady()
-  const wrapper = mount(component as never, { global: { plugins: [router, ElementPlus] } })
+  const wrapper = mount(
+    { template: '<router-view />' },
+    { global: { plugins: [router, ElementPlus] } },
+  )
   await flushPromises()
   return { wrapper, router }
 }

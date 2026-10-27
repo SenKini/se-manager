@@ -1,4 +1,5 @@
 import { flushPromises } from '@vue/test-utils'
+import { ElMessageBox } from 'element-plus'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import * as archiveApi from '@/features/archive/api'
@@ -239,5 +240,37 @@ describe('ArchiveReviewView precheck', () => {
 
     expect(api.executeArchive).not.toHaveBeenCalled()
     expect(wrapper.text()).toContain('源路径不存在')
+  })
+})
+
+describe('ArchiveReviewView 离开确认', () => {
+  it('改过清单后返回入口要先确认，取消则留在本页', async () => {
+    const confirm = vi.spyOn(ElMessageBox, 'confirm').mockRejectedValue(new Error('cancel'))
+    saveBatch(batchItem)
+    const { wrapper, router } = await mountWith(ArchiveReviewView, '/archive/review')
+    wrapper.findComponent(ArchiveReviewTable).vm.$emit('edit', batchItem)
+    await flushPromises()
+    await wrapper.get('[data-test="item-save"]').trigger('click')
+    await flushPromises()
+
+    await wrapper.get('[data-test="back-entry"]').trigger('click')
+    await flushPromises()
+
+    expect(confirm).toHaveBeenCalled()
+    expect(router.currentRoute.value.name).toBe('archive-review')
+    confirm.mockRestore()
+  })
+
+  it('没改过清单时直接返回入口页', async () => {
+    const confirm = vi.spyOn(ElMessageBox, 'confirm')
+    saveBatch(batchItem)
+    const { wrapper, router } = await mountWith(ArchiveReviewView, '/archive/review')
+
+    await wrapper.get('[data-test="back-entry"]').trigger('click')
+    await flushPromises()
+
+    expect(confirm).not.toHaveBeenCalled()
+    expect(router.currentRoute.value.name).toBe('archive')
+    confirm.mockRestore()
   })
 })
