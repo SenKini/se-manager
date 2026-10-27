@@ -6,6 +6,7 @@ import pytest
 
 from se_manager.core.config import Settings
 from se_manager.core.db import Database
+from se_manager.core.errors import AppError
 
 EXPECTED_MIGRATIONS = [
     "0001_schema.sql",
@@ -73,3 +74,48 @@ def test_missing_migrations_dir_raises(settings: Settings) -> None:
 
     with pytest.raises(FileNotFoundError, match="迁移目录不存在"):
         database.initialize()
+
+
+def test_incremental_creates_unique_code_index(settings: Settings) -> None:
+    database = _database(settings)
+    database.initialize()
+
+    with database.session() as conn:
+        indexes = {
+            row["name"]
+            for row in conn.execute(
+                "SELECT name FROM sqlite_master WHERE type = 'index' AND tbl_name = 'resource'"
+            )
+        }
+
+    assert "idx_resource_code_unique" in indexes
+
+
+def test_duplicate_codes_block_startup(settings: Settings) -> None:
+    """存量重复编号拒绝启动，报错里带编号与 id，且不做自动改号（D-04）。
+
+    老库没有唯一索引才有重复，所以先删掉索引来还原那个状态。
+    """
+    database = _database(settings)
+    database.initialize()
+
+    with database.session() as conn:
+        conn.execute("DROP INDEX idx_resource_code_unique")
+        for title in ("A", "B"):
+            conn.execute(
+                "INSERT INTO resource (code, title, type_id) VALUES ('COMIC_000001', ?, 201)",
+                (title,),
+            )
+        conn.commit()
+
+    with pytest.raises(AppError) as excinfo:
+        database.initialize()
+
+    message = str(excinfo.value)
+    assert "重复编号" in message
+    assert "COMIC_000001" in message
+
+    with database.session() as conn:
+        codes = [row["code"] for row in conn.execute("SELECT code FROM resource ORDER BY id")]
+
+    assert codes == ["COMIC_000001", "COMIC_000001"]
