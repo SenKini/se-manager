@@ -30,6 +30,11 @@ def allocate_code(conn: sqlite3.Connection, type_id: int | None) -> str:
     因此不会出现「号被吃掉」的情况；删除资源不会回收流水号。
     """
     prefix = prefix_for_type(conn, type_id)
+    return compose_code(prefix, next_serial(conn, prefix))
+
+
+def next_serial(conn: sqlite3.Connection, prefix: str) -> int:
+    """推进前缀的流水号并返回新序号，是 `allocate_code` 与 `note_code` 的共同底座。"""
     _ensure_sequence(conn, prefix)
     row = conn.execute(
         "UPDATE resource_code_sequence SET last_serial = last_serial + 1 "
@@ -38,7 +43,7 @@ def allocate_code(conn: sqlite3.Connection, type_id: int | None) -> str:
     ).fetchone()
     if row is None:
         raise RuntimeError(f"编号流水号分配失败: {prefix}")
-    return compose_code(prefix, int(row["last_serial"]))
+    return int(row["last_serial"])
 
 
 def note_code(conn: sqlite3.Connection, code: str) -> None:
