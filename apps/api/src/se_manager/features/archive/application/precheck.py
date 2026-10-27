@@ -183,6 +183,27 @@ def check_replace(
     )
 
 
+def combine(
+    conn: sqlite3.Connection,
+    *,
+    source: str,
+    mode: str,
+    items: Sequence[models.ArchiveItemInput],
+    data_dir: Path,
+    archive_dir: Path,
+) -> dict[str, Any]:
+    """执行前的完整预检：逐条结论 + 覆盖模式的影响面，一次返回给前端（R-019）。"""
+    report = check_items(
+        conn, source=source, items=items, data_dir=data_dir, archive_dir=archive_dir
+    )
+    replace = check_replace(conn, items) if mode == models.MODE_REPLACE else None
+    return {
+        "ok": report.ok,
+        "issues": report.failures(),
+        "replace": None if replace is None else replace.to_dict(),
+    }
+
+
 def resolve(
     conn: sqlite3.Connection,
     source: str,

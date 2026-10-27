@@ -9,9 +9,10 @@ from fastapi import APIRouter, Request
 from pydantic import BaseModel, ConfigDict, Field
 
 from se_manager.core.web import get_database
-from se_manager.features.archive.application import commands, queries
+from se_manager.features.archive.application import commands, context, precheck, queries
 from se_manager.features.archive.application.errors import ArchiveInvalidError
 from se_manager.features.archive.domain import models
+from se_manager.features.config.domain.models import DIR_TYPE_ARCHIVE, DIR_TYPE_RESOURCE
 
 router = APIRouter(prefix="/archive", tags=["archive"])
 
@@ -114,6 +115,24 @@ def preview_codes(request: Request, payload: PreviewCodesPayload) -> dict[str, A
         if items is None and not payload.type_ids:
             raise ArchiveInvalidError("缺少要预览的条目")
         return queries.preview_codes(conn, payload.type_ids, items)
+
+
+@router.post("/precheck")
+def precheck_execute(request: Request, payload: ExecutePayload) -> dict[str, Any]:
+    """执行前预检：逐条结论 + 覆盖模式将删资源数与文件数，只读（R-019）。"""
+    database = get_database(request)
+    data_dir = context.require_main_dir(database, DIR_TYPE_RESOURCE, "数据目录", "无法归档")
+    archive_dir = context.require_main_dir(database, DIR_TYPE_ARCHIVE, "归档目录", "无法扫描归档")
+    inputs = [models.ArchiveItemInput.from_mapping(item.model_dump()) for item in payload.items]
+    with database.session() as conn:
+        return precheck.combine(
+            conn,
+            source=models.normalize_source(payload.source),
+            mode=models.normalize_mode(payload.mode),
+            items=inputs,
+            data_dir=data_dir,
+            archive_dir=archive_dir,
+        )
 
 
 @router.post("/execute")

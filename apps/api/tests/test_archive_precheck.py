@@ -161,3 +161,43 @@ def test_check_items_accepts_writable_target(
     assert report.items[0].resolved is not None
     assert os.path.samefile(report.items[0].resolved.source, source)
     assert _snapshot(database, data_dir) == before
+
+
+def test_precheck_endpoint_reports_issues_and_replace_impact(
+    client: TestClient, database: Database, tmp_path: Path
+) -> None:
+    archive_dir, data_dir = _configure(client, tmp_path)
+    author = client.post("/api/authors", json={"name": "某作者"}).json()
+    folder = data_dir / "old"
+    folder.mkdir()
+    created = client.post(
+        "/api/resources", json={"title": "旧资源", "type_id": ANIME, "author_id": author["id"]}
+    ).json()
+    client.patch(f"/api/resources/{created['id']}", json={"file_path": str(folder)})
+    good = archive_dir / "新番"
+    good.mkdir()
+    (good / "01.mp4").write_text("a", encoding="utf-8")
+
+    response = client.post(
+        "/api/archive/precheck",
+        json={
+            "source": "scan",
+            "mode": "replace",
+            "items": [
+                {"path": str(good), "title": "新资源", "type_id": ANIME, "author_id": author["id"]},
+                {
+                    "path": str(archive_dir / "不存在"),
+                    "title": "缺失",
+                    "type_id": ANIME,
+                    "author_id": author["id"],
+                },
+            ],
+        },
+    )
+
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["ok"] is False
+    assert body["issues"][0]["index"] == 1
+    assert body["replace"]["resources"] == 1
+    assert body["replace"]["files"] == 1
