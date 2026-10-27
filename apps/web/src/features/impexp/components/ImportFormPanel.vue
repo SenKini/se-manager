@@ -23,8 +23,8 @@ const KIND_NAMES: Record<ImportKind, string> = {
 
 const modeHint = computed(() =>
   mode.value === 'incremental'
-    ? '增量：已存在的记录更新、不存在的记录新增，不删除任何记录。'
-    : '覆盖：文件视为全集，文件中缺失的记录会被删除（磁盘文件不动），执行前自动备份数据库。',
+    ? '增量：已存在的记录更新、不存在的记录新增，不删除任何记录；更新行的留空字段会被清空。'
+    : '覆盖：文件视为全集，文件中缺失的记录会被删除（磁盘文件不动），执行前自动备份数据库；更新行的留空字段会被清空。',
 )
 const templateName = computed(() => KIND_NAMES[kind.value] + '导入模板.xlsx')
 

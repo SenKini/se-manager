@@ -74,6 +74,11 @@ describe('ImportView 模板', () => {
     await button?.trigger('click')
     expect(download).toHaveBeenCalledWith('/impexp/template?kind=resource')
   })
+
+  it('两种模式都提示留空字段会被清空', async () => {
+    const wrapper = await mountView()
+    expect(wrapper.text()).toContain('留空字段会被清空')
+  })
 })
 
 describe('ImportView 预检失败', () => {
