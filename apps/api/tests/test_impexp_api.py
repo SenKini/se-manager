@@ -29,6 +29,13 @@ def _create(client: TestClient, title: str) -> dict[str, object]:
     return dict(response.json())
 
 
+def _create_with(client: TestClient, title: str, **extra: object) -> dict[str, object]:
+    body = {"title": title, "type_id": COMIC, **extra}
+    response = client.post("/api/resources", json=body)
+    assert response.status_code == 201, response.text
+    return dict(response.json())
+
+
 def _export(client: TestClient, kind: str = "resource", **params: object) -> bytes:
     response = client.get("/api/impexp/export", params={"kind": kind, **params})
     assert response.status_code == 200, response.text
@@ -61,6 +68,13 @@ def _headers(content: bytes, sheet: str = "资源") -> list[str]:
     workbook = load_workbook(BytesIO(content), read_only=True)
     values = next(workbook[sheet].iter_rows(values_only=True))
     return [str(value) for value in values]
+
+
+def _exported(content: bytes) -> list[dict[str, object]]:
+    workbook = load_workbook(BytesIO(content), read_only=True)
+    rows = list(workbook["资源"].iter_rows(values_only=True))
+    headers = [str(cell) for cell in rows[0]]
+    return [dict(zip(headers, row, strict=False)) for row in rows[1:]]
 
 
 def test_template_contains_required_headers(client: TestClient) -> None:
@@ -202,6 +216,31 @@ def test_overwrite_backs_up_and_deletes_missing(client: TestClient) -> None:
     items = client.get("/api/resources").json()["items"]
     assert [item["title"] for item in items] == ["保留"]
     assert client.get(f"/api/resources/{removed['id']}").status_code == 404
+
+
+def test_export_filters_by_author_and_date(client: TestClient) -> None:
+    """R-002：导出必须吃同一套筛选条件，一级行数与列表 total 对齐。"""
+    author = client.post("/api/authors", json={"name": "导出作者"}).json()
+    other = client.post("/api/authors", json={"name": "别的作者"}).json()
+    first = _create_with(client, "甲", author_id=author["id"], date="2024-01-05")
+    _create_with(client, "乙", author_id=author["id"], date="2024-02-05")
+    _create_with(client, "丙", author_id=other["id"], date="2024-03-05")
+    client.post(
+        "/api/resources",
+        json={"title": "甲子集", "type_id": COMIC, "parent_id": first["id"]},
+    )
+
+    rows = _exported(_export(client, author_id=author["id"]))
+    roots = [row["标题*"] for row in rows if row.get("父资源编号") in (None, "")]
+    assert sorted(roots) == ["乙", "甲"]
+
+    listed = client.get("/api/resources", params={"author_id": author["id"]}).json()
+    assert listed["total"] == len(roots)
+
+    ranged = _exported(
+        _export(client, date_from="2024-02-01", date_to="2024-02-29", author_id=author["id"])
+    )
+    assert [row["标题*"] for row in ranged if row.get("父资源编号") in (None, "")] == ["乙"]
 
 
 def test_incremental_blank_fields_clear_existing(client: TestClient) -> None:
