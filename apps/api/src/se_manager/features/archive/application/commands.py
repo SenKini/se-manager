@@ -11,8 +11,13 @@ from typing import Any
 
 from se_manager.core.db import Database
 from se_manager.core.logfmt import entry, field, ref
-from se_manager.core.values import optional_text
-from se_manager.features.archive.application import context, labels, replacement, writer
+from se_manager.features.archive.application import (
+    context,
+    labels,
+    precheck,
+    replacement,
+    writer,
+)
 from se_manager.features.archive.application.errors import ArchiveInvalidError
 from se_manager.features.archive.domain import models
 from se_manager.features.archive.infrastructure import files, repository
@@ -107,37 +112,34 @@ def _run_items(
     data_dir: Path,
     archive_dir: Path,
 ) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
-    """逐条独立事务：一条失败只回滚该条并写 WARN（R-006）。"""
+    """逐条先只读预检、再独立事务写入：一条失败只回滚该条并写 WARN（R-006）。"""
     succeeded: list[dict[str, Any]] = []
     failed: list[dict[str, Any]] = []
     for index, item in enumerate(inputs):
+        with database.session() as conn:
+            report = precheck.check_items(
+                conn, source=source, items=[item], data_dir=data_dir, archive_dir=archive_dir
+            )
+        check = report.items[0]
+        if not check.ok or check.resolved is None:
+            _report_failure(database, source, index, item, str(check.reason), failed)
+            continue
         try:
             with database.transaction() as conn:
-                record = (
-                    _archive_download(conn, item, data_dir)
-                    if source == models.SOURCE_DOWNLOAD
-                    else _archive_scan(conn, item, data_dir, archive_dir)
-                )
-            succeeded.append(record)
+                succeeded.append(_archive(conn, source, item, check.resolved, data_dir))
         except _ARCHIVE_ERRORS as error:
             _report_failure(database, source, index, item, str(error), failed)
     return succeeded, failed
 
 
-def _prepared(
-    item: models.ArchiveItemInput,
-    source: Path,
-    *,
-    type_id: int | None,
-    date: str | None,
-) -> writer.Prepared:
+def _prepared(item: models.ArchiveItemInput, resolved: precheck.Resolved) -> writer.Prepared:
     return writer.Prepared(
-        title=models.require_title(item.title, source),
-        type_id=type_id,
+        title=models.require_title(item.title, resolved.source),
+        type_id=resolved.type_id,
         author_id=item.author_id,
         correction_id=item.correction_id,
         alias=item.alias,
-        date=date,
+        date=resolved.date,
         remark=item.remark,
         cover_path=item.cover_path,
         extras=item.extras,
@@ -145,74 +147,37 @@ def _prepared(
     )
 
 
-def _archive_download(
-    conn: sqlite3.Connection, item: models.ArchiveItemInput, data_dir: Path
+def _archive(
+    conn: sqlite3.Connection,
+    source: str,
+    item: models.ArchiveItemInput,
+    resolved: precheck.Resolved,
+    data_dir: Path,
 ) -> dict[str, Any]:
-    if item.download_id is None:
-        raise ArchiveInvalidError("下载来源必须提供 download_id")
-    record = repository.get_download_record(conn, item.download_id)
-    if record is None:
-        raise ArchiveInvalidError(f"下载记录不存在: {item.download_id}")
-    status = int(record["download_status_id"])
-    if status == STATUS_ARCHIVED:
-        raise ArchiveInvalidError("该下载记录已经是「已归档」状态")
-    if status != STATUS_DOWNLOADED:
-        raise ArchiveInvalidError("只有「待归档」状态的下载记录才能归档")
-    raw_path = str(record.get("path") or "").strip()
-    if not raw_path:
-        raise ArchiveInvalidError("下载记录没有填写已下载路径")
-    source = models.normalize_path(raw_path)
-    if not source.exists():
-        raise models.ArchiveValidationError(f"源路径不存在: {source}")
+    """写入一条归档：搬文件 + 建资源（下载来源顺带把状态改成 103）。"""
     detail = writer.archive_one(
         conn,
-        source,
-        _prepared(
-            item,
-            source,
-            type_id=item.type_id or labels.optional_int(record.get("type_id")),
-            date=item.date or optional_text(record.get("date"), strip=True),
-        ),
+        resolved.source,
+        _prepared(item, resolved),
         data_dir,
-        labels.source_log_label(models.SOURCE_DOWNLOAD),
+        labels.source_log_label(source),
     )
-    repository.update_download_status(conn, int(record["id"]), STATUS_ARCHIVED)
+    if resolved.download_id is None:
+        return detail
+    repository.update_download_status(conn, resolved.download_id, STATUS_ARCHIVED)
     write_log(
         conn,
         content=entry(
-            f"下载记录已归档：{record['url']}",
+            f"下载记录已归档：{resolved.url}",
             before=[field("状态", _status_ref(STATUS_DOWNLOADED))],
             after=[
                 field("状态", _status_ref(STATUS_ARCHIVED)),
                 field("资源", f"{detail['code']} {detail['title']}"),
-                field("作者", record.get("author")),
-                field("已下载路径", record.get("path")),
+                field("已下载路径", resolved.source),
             ],
         ),
     )
-    return {**detail, "download_id": int(record["id"]), "url": str(record["url"])}
-
-
-def _archive_scan(
-    conn: sqlite3.Connection,
-    item: models.ArchiveItemInput,
-    data_dir: Path,
-    archive_dir: Path,
-) -> dict[str, Any]:
-    if not item.path:
-        raise ArchiveInvalidError("扫描来源必须提供源路径")
-    source = models.normalize_path(item.path)
-    if not models.is_within(source, archive_dir):
-        raise ArchiveInvalidError(f"扫描来源必须位于归档主目录内: {source}")
-    if not source.exists():
-        raise models.ArchiveValidationError(f"源路径不存在: {source}")
-    return writer.archive_one(
-        conn,
-        source,
-        _prepared(item, source, type_id=item.type_id, date=item.date),
-        data_dir,
-        labels.source_log_label(models.SOURCE_SCAN),
-    )
+    return {**detail, "download_id": resolved.download_id, "url": resolved.url}
 
 
 def _report_failure(

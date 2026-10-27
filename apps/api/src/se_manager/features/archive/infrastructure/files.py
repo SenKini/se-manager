@@ -65,19 +65,31 @@ def list_dir_nodes(scope: Path) -> list[DirNode]:
     return nodes
 
 
-def move_into(source: Path, target_dir: Path, code: str) -> Path:
-    """把一级条目移动到数据目录并以编号命名；目录整体移动（R-006）。"""
+def check_move(source: Path, target_dir: Path, code: str) -> str | None:
+    """只判定能否移动、不搬文件：返回中文原因，None 表示可行。
+
+    预检与 `move_into` 共用这一套判定，避免「预检放行、搬的时候才报错」。
+    """
     if not source.exists():
-        raise MoveError(f"源路径不存在: {source}")
+        return f"源路径不存在: {source}"
     if not target_dir.is_dir():
-        raise MoveError(f"目标目录不存在: {target_dir}")
+        return f"目标目录不存在: {target_dir}"
     if not os.access(target_dir, os.W_OK):
-        raise MoveError(f"目标目录不可写: {target_dir}")
+        return f"目标目录不可写: {target_dir}"
     if not same_drive(source, target_dir):
-        raise MoveError(f"不支持跨盘移动：{source.anchor} → {target_dir.anchor}")
+        return f"不支持跨盘移动：{source.anchor} → {target_dir.anchor}"
     destination = naming_target(source, target_dir, code)
     if destination.exists():
-        raise MoveError(f"目标已存在同名文件，不自动加后缀: {destination.name}")
+        return f"目标已存在同名文件，不自动加后缀: {destination.name}"
+    return None
+
+
+def move_into(source: Path, target_dir: Path, code: str) -> Path:
+    """把一级条目移动到数据目录并以编号命名；目录整体移动（R-006）。"""
+    reason = check_move(source, target_dir, code)
+    if reason is not None:
+        raise MoveError(reason)
+    destination = naming_target(source, target_dir, code)
     try:
         shutil.move(str(source), str(destination))
     except OSError as error:

@@ -64,6 +64,39 @@ def test_move_back_restores_original_location(tmp_path: Path) -> None:
     assert not moved.exists()
 
 
+def test_check_move_returns_none_when_movable(tmp_path: Path) -> None:
+    source = tmp_path / "a.zip"
+    source.write_text("zip", encoding="utf-8")
+    target = tmp_path / "data"
+    target.mkdir()
+
+    assert files.check_move(source, target, "COMIC_000010") is None
+    assert source.is_file()
+
+
+def test_check_move_reports_missing_source_and_target(tmp_path: Path) -> None:
+    target = tmp_path / "data"
+    target.mkdir()
+    source = tmp_path / "a.zip"
+    source.write_text("zip", encoding="utf-8")
+
+    assert "源路径不存在" in str(files.check_move(tmp_path / "missing.zip", target, "COMIC_000011"))
+    assert "目标目录不存在" in str(files.check_move(source, tmp_path / "nope", "COMIC_000011"))
+
+
+def test_check_move_reports_name_conflict_without_moving(tmp_path: Path) -> None:
+    source = tmp_path / "a.zip"
+    source.write_text("zip", encoding="utf-8")
+    target = tmp_path / "data"
+    target.mkdir()
+    (target / "COMIC_000012.zip").write_text("busy", encoding="utf-8")
+
+    reason = files.check_move(source, target, "COMIC_000012")
+
+    assert reason is not None and "同名" in reason
+    assert source.is_file()
+
+
 def test_scan_directory_lists_one_level_of_children(tmp_path: Path) -> None:
     scope = tmp_path / "scope"
     (scope / "合集").mkdir(parents=True)
