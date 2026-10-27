@@ -18,6 +18,7 @@ def export_file(
     *,
     type_id: int | None = None,
     keyword: str | None = None,
+    author_id: int | None = None,
     status_id: int | None = None,
     date_from: str | None = None,
     date_to: str | None = None,
@@ -27,6 +28,7 @@ def export_file(
         kind,
         type_id=type_id,
         keyword=keyword,
+        author_id=author_id,
         status_id=status_id,
         date_from=date_from,
         date_to=date_to,
@@ -42,12 +44,20 @@ def export_table(
     *,
     type_id: int | None = None,
     keyword: str | None = None,
+    author_id: int | None = None,
     status_id: int | None = None,
     date_from: str | None = None,
     date_to: str | None = None,
 ) -> tuple[list[str], list[list[object]]]:
     if kind == models.KIND_RESOURCE:
-        return _resource_table(conn, type_id=type_id, keyword=keyword)
+        return _resource_table(
+            conn,
+            type_id=type_id,
+            keyword=keyword,
+            author_id=author_id,
+            date_from=date_from,
+            date_to=date_to,
+        )
     if kind == models.KIND_DOWNLOAD:
         return _download_table(
             conn,
@@ -99,8 +109,18 @@ def _resource_table(
     *,
     type_id: int | None,
     keyword: str | None,
+    author_id: int | None,
+    date_from: str | None,
+    date_to: str | None,
 ) -> tuple[list[str], list[list[object]]]:
-    items = resource_queries.export_rows(conn, type_id=type_id, keyword=keyword)
+    items = resource_queries.export_rows(
+        conn,
+        type_id=type_id,
+        keyword=keyword,
+        author_id=author_id,
+        date_from=date_from,
+        date_to=date_to,
+    )
     extra_labels = _ordered(
         list(dict.fromkeys(str(extra["field_label"]) for item in items for extra in item["extras"]))
     )
