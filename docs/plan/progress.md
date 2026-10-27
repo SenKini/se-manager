@@ -35,10 +35,13 @@
 
 ## 下一步
 
-1. 用 `chunked-dev-plan` 展开 `tasks/M4.md`（筛选 / 导出 / 列表能力），先核对 `impexp/api.py` 三处接线与
-   `resource/api.py` 现有参数，别在 293/295 行的两个文件里加代码。
-2. M4 的关键是「按当前筛选导出」= 列表与导出共用同一套筛选参数，注意 D-13（不做列头排序）。
-3. 顺手确认 M3 抽出的 `checks.py` 是否能直接给 M4 的批量删除复用（删除前的引用校验）。
+1. 按 `tasks/M4.md` 从 **S1 导出贯通作者/日期（T301）** 开工：先给 `impexp/api.py` 补 `author_id`，再让
+   `exporting._resource_table` 把 `author_id/date_from/date_to` 传给 `queries.export_rows`（后端早就支持，纯接线）。
+2. S2 之前**必须先拆** `repository.py` 的 `_where`（295 行 → `infrastructure/filters.py`），否则 `correction_id` 加不进去；
+   前端同一步把筛选栏抽成 `ResourceFilterBar.vue`（`ResourceListView.vue` 只剩 1 行余量）。
+3. S3/S4 的批量删除与「全选当前筛选结果」共用 `lib/chunk.ts` + `lib/selectAll.ts`，四个列表都接同一个
+   `SelectAllBanner.vue`；后端 `max_length=200` 不动（D-10：前端分批）。
+4. 遗留口径：Q-13（导出含二级，验收按 `level=0` 行数）、Q-14（标题不可清空）按建议默认执行。
 
 ## 活跃偏离
 
