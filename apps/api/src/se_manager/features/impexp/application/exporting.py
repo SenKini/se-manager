@@ -19,6 +19,7 @@ def export_file(
     type_id: int | None = None,
     keyword: str | None = None,
     author_id: int | None = None,
+    correction_id: int | None = None,
     status_id: int | None = None,
     date_from: str | None = None,
     date_to: str | None = None,
@@ -29,6 +30,7 @@ def export_file(
         type_id=type_id,
         keyword=keyword,
         author_id=author_id,
+        correction_id=correction_id,
         status_id=status_id,
         date_from=date_from,
         date_to=date_to,
@@ -45,6 +47,7 @@ def export_table(
     type_id: int | None = None,
     keyword: str | None = None,
     author_id: int | None = None,
+    correction_id: int | None = None,
     status_id: int | None = None,
     date_from: str | None = None,
     date_to: str | None = None,
@@ -55,6 +58,7 @@ def export_table(
             type_id=type_id,
             keyword=keyword,
             author_id=author_id,
+            correction_id=correction_id,
             date_from=date_from,
             date_to=date_to,
         )
@@ -110,6 +114,7 @@ def _resource_table(
     type_id: int | None,
     keyword: str | None,
     author_id: int | None,
+    correction_id: int | None,
     date_from: str | None,
     date_to: str | None,
 ) -> tuple[list[str], list[list[object]]]:
@@ -118,6 +123,7 @@ def _resource_table(
         type_id=type_id,
         keyword=keyword,
         author_id=author_id,
+        correction_id=correction_id,
         date_from=date_from,
         date_to=date_to,
     )
