@@ -4,6 +4,7 @@ import type {
   ArchivableDownload,
   ArchiveItemInput,
   ArchiveMode,
+  ArchivePrecheck,
   ArchiveResult,
   ArchiveSource,
   ArchiveSubdirListing,
@@ -40,4 +41,12 @@ export function executeArchive(
   mode: ArchiveMode = 'incremental',
 ): Promise<ArchiveResult> {
   return api.post<ArchiveResult>('/archive/execute', { source, mode, items })
+}
+
+export function precheckArchive(
+  source: ArchiveSource,
+  items: ArchiveItemInput[],
+  mode: ArchiveMode = 'incremental',
+): Promise<ArchivePrecheck> {
+  return api.post<ArchivePrecheck>('/archive/precheck', { source, mode, items })
 }

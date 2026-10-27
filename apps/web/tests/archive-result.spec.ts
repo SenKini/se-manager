@@ -19,6 +19,7 @@ vi.mock('@/features/archive/api', () => ({
   listArchiveSubdirs: vi.fn(),
   scanScope: vi.fn(),
   previewCodes: vi.fn(),
+  precheckArchive: vi.fn(),
   executeArchive: vi.fn(),
 }))
 

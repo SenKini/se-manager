@@ -142,6 +142,8 @@ export interface ArchiveResult {
   source: ArchiveSource
   mode?: ArchiveMode
   replaced?: number
+  /** 覆盖归档预检不通过时整批不动，用这个标记区分「没做」与「做了但全失败」。 */
+  aborted?: boolean
   succeeded: number
   failed: number
   items: ArchiveResultItem[]
@@ -162,4 +164,24 @@ export interface PreviewCodeItem {
 export interface PreviewCodes {
   codes: (string | null)[]
   children: (string | null)[][]
+}
+
+export interface ArchiveIssue {
+  index: number
+  title: string
+  reason: string
+}
+
+/** 覆盖归档将删掉的东西：数字全部来自后端，前端不自己算（R-019）。 */
+export interface ArchiveReplacePreview {
+  authors: string[]
+  resources: number
+  children: number
+  files: number
+}
+
+export interface ArchivePrecheck {
+  ok: boolean
+  issues: ArchiveIssue[]
+  replace: ArchiveReplacePreview | null
 }

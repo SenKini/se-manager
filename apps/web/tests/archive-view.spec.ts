@@ -2,6 +2,7 @@ import { flushPromises } from '@vue/test-utils'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import * as archiveApi from '@/features/archive/api'
+import * as confirmModule from '@/features/archive/confirm'
 import ArchiveEntryView from '@/features/archive/pages/ArchiveEntryView.vue'
 import ArchiveReviewView from '@/features/archive/pages/ArchiveReviewView.vue'
 import ArchiveReviewTable from '@/features/archive/components/ArchiveReviewTable.vue'
@@ -20,6 +21,7 @@ vi.mock('@/features/archive/api', () => ({
   listArchiveSubdirs: vi.fn(),
   scanScope: vi.fn(),
   previewCodes: vi.fn(),
+  precheckArchive: vi.fn(),
   executeArchive: vi.fn(),
 }))
 
@@ -162,5 +164,36 @@ describe('ArchiveReviewView overwrite mode', () => {
     await flushPromises()
     expect(api.executeArchive).not.toHaveBeenCalled()
     expect(wrapper.text()).toContain('覆盖归档要求每条都选择作者')
+  })
+})
+
+describe('ArchiveReviewView precheck', () => {
+  it('覆盖模式确认文案用后端给的资源数与文件数', async () => {
+    const confirm = vi.mocked(confirmModule)
+    saveBatch({ ...batchItem, author_id: 1 })
+    const { wrapper } = await mountWith(ArchiveReviewView, '/archive/review')
+    await wrapper.findAll('.el-radio-button input')[1]?.setValue(true)
+    await flushPromises()
+    await wrapper.get('[data-test="execute-archive"]').trigger('click')
+    await flushPromises()
+
+    expect(api.precheckArchive).toHaveBeenCalledWith('download', expect.any(Array), 'replace')
+    const preview = confirm.confirmArchive.mock.calls[0]?.[2]
+    expect(preview).toEqual({ authors: ['某某'], resources: 2, children: 1, files: 3 })
+  })
+
+  it('预检不通过时不发执行请求，只展示原因', async () => {
+    api.precheckArchive.mockResolvedValue({
+      ok: false,
+      issues: [{ index: 0, title: 'Comic', reason: '源路径不存在: D:/arc/Comic.zip' }],
+      replace: { authors: [], resources: 0, children: 0, files: 0 },
+    })
+    saveBatch(batchItem)
+    const { wrapper } = await mountWith(ArchiveReviewView, '/archive/review')
+    await wrapper.get('[data-test="execute-archive"]').trigger('click')
+    await flushPromises()
+
+    expect(api.executeArchive).not.toHaveBeenCalled()
+    expect(wrapper.text()).toContain('源路径不存在')
   })
 })

@@ -13,6 +13,7 @@ import { confirmArchive } from '../confirm'
 import { toInput } from '../mapping'
 import { clearBatch, loadBatch, saveBatch } from '../state'
 import { useArchiveOptions } from '../useArchiveOptions'
+import { useArchivePrecheck } from '../useArchivePrecheck'
 import { usePreviewCodes } from '../usePreviewCodes'
 import type { ArchiveBatchItem, ArchiveFillFields, ArchiveMode, ArchiveResult } from '../types'
 
@@ -22,6 +23,7 @@ const items = ref<ArchiveBatchItem[]>(batch?.items ?? [])
 const source = batch?.source ?? 'download'
 const selected = ref<ArchiveBatchItem[]>([])
 const { codes, childCodes, refresh: refreshCodes } = usePreviewCodes()
+const archiveCheck = useArchivePrecheck()
 const {
   typeTree,
   typeOptions,
@@ -117,15 +119,17 @@ async function submit() {
     error.value = '覆盖归档要求每条都选择作者：会先删除该作者名下的全部资源。'
     return
   }
-  if (!(await confirmArchive(mode.value, rows))) return
   running.value = true
   error.value = ''
+  const payload = rows.map((item) => toInput(item))
   try {
-    result.value = await executeArchive(
-      source,
-      rows.map((item) => toInput(item)),
-      mode.value,
-    )
+    const preview = await archiveCheck.run(source, mode.value, payload)
+    if (!preview.ok) {
+      error.value = archiveCheck.issues.value.join('；')
+      return
+    }
+    if (!(await confirmArchive(mode.value, rows, preview.replace))) return
+    result.value = await executeArchive(source, payload, mode.value)
     resultVisible.value = true
     submitted.value = rows
     if (result.value.failed === 0) clearBatch()

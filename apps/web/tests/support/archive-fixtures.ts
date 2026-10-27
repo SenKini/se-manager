@@ -68,6 +68,11 @@ export function primeArchiveMocks(): void {
     total: 1,
   })
   api.previewCodes.mockResolvedValue({ codes: ['COMIC_000001'], children: [[]] })
+  api.precheckArchive.mockResolvedValue({
+    ok: true,
+    issues: [],
+    replace: { authors: ['某某'], resources: 2, children: 1, files: 3 },
+  })
   api.executeArchive.mockResolvedValue({
     source: 'download',
     succeeded: 1,
@@ -85,6 +90,12 @@ export function primeArchiveMocks(): void {
   })
   const dictMock = vi.mocked(dictionaryApi)
   dictMock.listOptions.mockResolvedValue([resourceTypeNode()])
+  dictMock.fetchTree.mockResolvedValue({ count: 1, roots: [typeTree()] })
+  vi.mocked(authorApi).listAuthorOptions.mockResolvedValue([{ id: 1, name: '某某' }])
+}
+
+/** 资源类型树：一级三种 + 动画下的剧集。 */
+function typeTree() {
   const anime = resourceTypeNode({ id: 203, key: 'ANIME', value: 'anime', label: '动画' })
   const episode = resourceTypeNode({
     id: 606,
@@ -97,8 +108,7 @@ export function primeArchiveMocks(): void {
   anime.children = [episode]
   const root = dictNode({ id: 2, label: '资源类型' })
   root.children = [resourceTypeNode(), anime]
-  dictMock.fetchTree.mockResolvedValue({ count: 1, roots: [root] })
-  vi.mocked(authorApi).listAuthorOptions.mockResolvedValue([{ id: 1, name: '某某' }])
+  return root
 }
 
 export function saveBatch(item: ArchiveBatchItem): void {
