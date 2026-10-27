@@ -18,6 +18,7 @@ function query(params: ResourceListParams): string {
   if (params.type_id !== undefined) search.set('type_id', String(params.type_id))
   if (params.keyword) search.set('keyword', params.keyword)
   if (params.author_id !== undefined) search.set('author_id', String(params.author_id))
+  if (params.correction_id !== undefined) search.set('correction_id', String(params.correction_id))
   if (params.date_from) search.set('date_from', params.date_from)
   if (params.date_to) search.set('date_to', params.date_to)
   const text = search.toString()
