@@ -60,7 +60,7 @@ def normalize_path(value: object) -> str:
 
 
 def inspect_path(value: object) -> dict[str, Any]:
-    """给表单用的三项检查：绝对 / 存在 / 可写，以及不存在时能否创建。"""
+    """给表单用的四项检查：绝对 / 存在 / 可写、不存在时能否创建，以及「同名是文件」（R-011）。"""
     try:
         normalized = normalize_path(value)
     except PathValidationError as error:
@@ -68,16 +68,21 @@ def inspect_path(value: object) -> dict[str, Any]:
             "path": "" if value is None else str(value),
             "absolute": False,
             "exists": False,
+            "is_file": False,
             "writable": False,
             "creatable": False,
             "reason": str(error),
         }
     path = Path(normalized)
+    # 同名路径是个文件时既不是目录、也不能创建，单独标出来，免得前端显示「可创建」。
+    is_file = path.is_file()
     exists = path.is_dir()
     writable = _is_writable(path) if exists else False
-    creatable = False if exists else _is_writable(path.parent)
+    creatable = False if (exists or is_file) else _is_writable(path.parent)
     reason = ""
-    if not exists:
+    if is_file:
+        reason = "该路径不是目录"
+    elif not exists:
         reason = "目录不存在" if path.parent.is_dir() else "上级目录不存在"
     elif not writable:
         reason = "目录不可写"
@@ -85,6 +90,7 @@ def inspect_path(value: object) -> dict[str, Any]:
         "path": normalized,
         "absolute": True,
         "exists": exists,
+        "is_file": is_file,
         "writable": writable,
         "creatable": creatable,
         "reason": reason,
@@ -95,12 +101,15 @@ def ensure_directory(value: object) -> Path:
     """创建缺失的目录（含上级），再复查可写；失败抛 PathValidationError。"""
     normalized = normalize_path(value)
     path = Path(normalized)
+    # 先判「已存在但不是目录」：否则 mkdir 会抛 FileExistsError，被包成带 WinError 的文案。
+    if path.exists() and not path.is_dir():
+        raise PathValidationError(f"该路径不是目录: {path}")
     try:
         path.mkdir(parents=True, exist_ok=True)
     except OSError as error:
         raise PathValidationError(f"创建目录失败: {error}") from error
     if not path.is_dir():
-        raise PathValidationError(f"路径不是目录: {path}")
+        raise PathValidationError(f"该路径不是目录: {path}")
     if not _is_writable(path):
         raise PathValidationError(f"目录不可写: {path}")
     return path

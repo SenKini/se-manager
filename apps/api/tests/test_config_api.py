@@ -155,3 +155,31 @@ def test_inspect_dir_reports_absolute_exists_writable(client: TestClient, tmp_pa
     assert missing.json()["exists"] is False
     assert missing.json()["creatable"] is True
     assert missing.json()["reason"] == "目录不存在"
+
+
+def test_inspect_dir_marks_existing_file(client: TestClient, tmp_path: Path) -> None:
+    target = tmp_path / "note.txt"
+    target.write_text("x", encoding="utf-8")
+
+    inspected = client.post("/api/configs/inspect-dir", json={"path": str(target)})
+    assert inspected.status_code == 200, inspected.text
+    state = inspected.json()
+    assert state["is_file"] is True
+    assert state["exists"] is False
+    assert state["creatable"] is False
+    assert state["reason"] == "该路径不是目录"
+
+
+def test_file_path_rejected_without_winerror(client: TestClient, tmp_path: Path) -> None:
+    target = tmp_path / "note.txt"
+    target.write_text("x", encoding="utf-8")
+
+    saved = client.post("/api/configs", json={"path": str(target), "type_id": ARCHIVE})
+    assert saved.status_code == 400, saved.text
+    assert "该路径不是目录" in saved.json()["message"]
+    assert "WinError" not in saved.text
+
+    ensured = client.post("/api/configs/ensure-dir", json={"path": str(target)})
+    assert ensured.status_code == 400, ensured.text
+    assert "该路径不是目录" in ensured.json()["message"]
+    assert "WinError" not in ensured.text

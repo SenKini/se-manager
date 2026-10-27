@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import * as configApi from '@/features/config/api'
 import * as dictionaryApi from '@/features/dictionary/api'
+import ConfigDialog from '@/features/config/components/ConfigDialog.vue'
 import ConfigListView from '@/features/config/pages/ConfigListView.vue'
 import type { DirConfig } from '@/features/config/types'
 import type { DictNode } from '@/features/dictionary/types'
@@ -92,5 +93,37 @@ describe('ConfigListView', () => {
     await flushPromises()
     expect(configMock.setMainConfig).toHaveBeenCalledWith(1)
     expect(configMock.listConfigs).toHaveBeenCalledTimes(2)
+  })
+})
+
+describe('ConfigDialog 路径是文件', () => {
+  it('提示该路径不是目录，且不给「创建该目录」入口', async () => {
+    configMock.inspectDir.mockResolvedValue({
+      path: 'D:\\note.txt',
+      absolute: true,
+      exists: false,
+      is_file: true,
+      writable: false,
+      creatable: false,
+      reason: '该路径不是目录',
+    })
+    const wrapper = mount(ConfigDialog, {
+      props: { visible: true, config: null, types: [typeNode()] },
+      global: { plugins: [ElementPlus] },
+      attachTo: document.body,
+    })
+    await flushPromises()
+    const input = document.querySelector<HTMLInputElement>('[data-test="config-path"]')
+    expect(input).not.toBeNull()
+    input!.value = 'D:\\note.txt'
+    input!.dispatchEvent(new Event('input'))
+    await new Promise((resolve) => setTimeout(resolve, 350))
+    await flushPromises()
+
+    const text = document.body.textContent ?? ''
+    expect(text).toContain('未通过 · 该路径不是目录')
+    expect(text).not.toContain('创建该目录')
+    expect(configMock.inspectDir).toHaveBeenCalledWith('D:\\note.txt')
+    wrapper.unmount()
   })
 })

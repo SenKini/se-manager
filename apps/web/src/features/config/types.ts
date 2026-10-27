@@ -39,6 +39,8 @@ export interface PathState {
   path: string
   absolute: boolean
   exists: boolean
+  /** 同名路径在磁盘上是个文件：既不是目录，也不能创建（R-011）。 */
+  is_file: boolean
   writable: boolean
   creatable: boolean
   reason: string

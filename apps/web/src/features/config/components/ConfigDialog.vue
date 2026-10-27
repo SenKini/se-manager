@@ -44,6 +44,21 @@ const visible = computed({
   set: (value: boolean) => emit('update:visible', value),
 })
 
+/** 「路径存在」那一行：文件要单独说清不是目录，不能只说「不存在」（R-011）。 */
+const existsText = computed(() => {
+  const current = state.value
+  if (current === null) return ''
+  if (current.exists) return '通过 · 目录已存在'
+  return `未通过 · ${current.reason || '目录不存在'}`
+})
+
+/** 只有「确实不存在、且上级可写」才给创建入口；同名是文件的不能创建。 */
+const canCreate = computed(() => {
+  const current = state.value
+  if (current === null) return false
+  return !current.exists && !current.is_file && current.creatable
+})
+
 let timer: ReturnType<typeof setTimeout> | undefined
 
 function reset() {
@@ -156,7 +171,7 @@ async function save() {
         <div class="check">
           <span class="clab">路径存在</span>
           <el-tag :type="state.exists ? 'success' : 'danger'" size="small" effect="plain">
-            {{ state.exists ? '通过 · 目录已存在' : `未通过 · ${state.reason || '目录不存在'}` }}
+            {{ existsText }}
           </el-tag>
         </div>
         <div class="check">
@@ -169,7 +184,7 @@ async function save() {
             {{ state.writable ? '通过 · 可写' : state.exists ? '未通过 · 目录不可写' : '未校验' }}
           </el-tag>
         </div>
-        <div v-if="!state.exists && state.creatable" class="create-row">
+        <div v-if="canCreate" class="create-row">
           <span>该路径在磁盘上不存在。可点击右侧按钮在当前位置创建后继续保存。</span>
           <el-button size="small" :loading="checking" @click="createMissing">创建该目录</el-button>
         </div>

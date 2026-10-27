@@ -164,6 +164,8 @@ def _require_directory(value: object) -> str:
         raise ConfigValidationError(str(error)) from error
     if not state["absolute"]:
         raise ConfigValidationError(str(state["reason"]))
+    if state["is_file"]:
+        raise ConfigValidationError(f"该路径不是目录: {state['path']}")
     if not state["exists"]:
         raise ConfigPathMissingError(f"目录不存在: {state['path']}")
     if not state["writable"]:
