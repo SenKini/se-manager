@@ -47,4 +47,15 @@ describe('listFilters', () => {
     keepFilters('log', { level: logLevel })
     expect(logLevel.value).toBe('WARN')
   })
+
+  it('修正情况筛选同样会被记住', async () => {
+    const correctionId = ref<number | null>(null)
+    keepFilters('resource', { correctionId })
+    correctionId.value = 501
+    await nextTick()
+
+    const restored = ref<number | null>(null)
+    keepFilters('resource', { correctionId: restored })
+    expect(restored.value).toBe(501)
+  })
 })

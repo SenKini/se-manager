@@ -10,7 +10,7 @@ import * as authorApi from '@/features/author/api'
 import * as dictionaryApi from '@/features/dictionary/api'
 import * as resourceApi from '@/features/resource/api'
 import type { Resource } from '@/features/resource/types'
-import { resourceTypeNode } from './support/fixtures'
+import { dictNode, resourceTypeNode } from './support/fixtures'
 
 vi.mock('@/features/resource/api', () => ({
   listResources: vi.fn(),
@@ -96,6 +96,14 @@ function clickPage(number: number) {
   target!.click()
 }
 
+function useCorrections() {
+  dictionary.listOptions.mockImplementation(async (rootId: number) =>
+    rootId === 2
+      ? [resourceTypeNode()]
+      : [dictNode({ id: 501, parent_id: 5, depth: 2, label: '修正' })],
+  )
+}
+
 beforeEach(() => {
   vi.clearAllMocks()
   document.body.innerHTML = ''
@@ -151,6 +159,19 @@ describe('ResourceListView', () => {
     expect(path).toContain('author_id=7')
     expect(path).toContain('date_from=2024-01-01')
     expect(path).toContain('date_to=2024-01-31')
+  })
+
+  it('选择修正情况后按 correction_id 重新请求', async () => {
+    useCorrections()
+    const wrapper = await mountPage()
+    const correctionSelect = wrapper.findAllComponents({ name: 'ElSelect' })[2]
+    expect(correctionSelect).toBeTruthy()
+    correctionSelect!.vm.$emit('update:modelValue', 501)
+    await flushPromises()
+
+    expect(api.listResources).toHaveBeenLastCalledWith(
+      expect.objectContaining({ correction_id: 501, page: 1 }),
+    )
   })
 })
 

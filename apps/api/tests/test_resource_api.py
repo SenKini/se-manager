@@ -81,6 +81,27 @@ def test_list_filters_by_type_and_keyword(client: TestClient) -> None:
     assert keyword["items"][0]["type_key"] == "AV"
 
 
+def test_list_filters_by_correction_and_author(client: TestClient) -> None:
+    """R-012：修正情况可单筛，也能与作者取交集。"""
+    author = client.post("/api/authors", json={"name": "筛选作者"}).json()
+    _create(client, type_id=COMIC, title="修正甲", correction_id=501, author_id=author["id"])
+    _create(client, type_id=COMIC, title="无修乙", correction_id=502, author_id=author["id"])
+
+    corrected = client.get("/api/resources", params={"correction_id": 501}).json()
+    assert corrected["total"] == 1
+    assert corrected["items"][0]["title"] == "修正甲"
+
+    combined = client.get(
+        "/api/resources", params={"correction_id": 501, "author_id": author["id"]}
+    ).json()
+    assert combined["total"] == 1
+
+    empty = client.get(
+        "/api/resources", params={"correction_id": 503, "author_id": author["id"]}
+    ).json()
+    assert empty["total"] == 0
+
+
 def test_get_detail_returns_404_for_missing(client: TestClient) -> None:
     response = client.get("/api/resources/123456")
     assert response.status_code == 404
