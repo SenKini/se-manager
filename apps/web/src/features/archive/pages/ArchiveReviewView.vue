@@ -12,6 +12,7 @@ import { executeArchive } from '../api'
 import { confirmArchive } from '../confirm'
 import { toInput } from '../mapping'
 import { clearBatch, loadBatch, saveBatch } from '../state'
+import { pruneItems } from '../useArchiveResult'
 import { useArchiveOptions } from '../useArchiveOptions'
 import { useArchivePrecheck } from '../useArchivePrecheck'
 import { usePreviewCodes } from '../usePreviewCodes'
@@ -153,19 +154,13 @@ async function submit() {
   }
 }
 
-/** 关闭结果弹窗后刷新确认清单：已成功的条目移出清单，只留下失败项。 */
-function onResultClosed() {
-  const failed = new Set((result.value?.errors ?? []).map((error) => error.index))
-  const submittedKeys = new Set(submitted.value.map((row) => row.key))
-  const failedKeys = new Set(
-    submitted.value.filter((_row, index) => failed.has(index)).map((row) => row.key),
-  )
-  items.value = items.value.filter(
-    (item) => !submittedKeys.has(item.key) || failedKeys.has(item.key),
-  )
+/** 已成功的条目移出清单、只留失败项，并同步缓存（关闭与跳转两条路径共用）。 */
+function finishResult() {
+  const outcome = pruneItems(items.value, submitted.value, result.value)
+  items.value = outcome.items
   selected.value = []
   submitted.value = []
-  if (items.value.length === 0) clearBatch()
+  if (outcome.shouldClear) clearBatch()
   else saveBatch({ source, items: items.value })
   reloadCodes()
   result.value = null
@@ -174,6 +169,7 @@ function onResultClosed() {
 const backToEntry = () => router.push({ name: 'archive' })
 
 function goResources() {
+  finishResult()
   resultVisible.value = false
   void router.push({ name: 'resources' })
 }
@@ -295,7 +291,7 @@ onMounted(() => {
       v-model:visible="resultVisible"
       :result="result"
       @done="goResources"
-      @close="onResultClosed"
+      @close="finishResult"
     />
   </AppShell>
 </template>

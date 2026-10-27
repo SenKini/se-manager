@@ -1,6 +1,7 @@
 import { flushPromises } from '@vue/test-utils'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
+import ArchiveResultDialog from '@/features/archive/components/ArchiveResultDialog.vue'
 import ArchiveReviewView from '@/features/archive/pages/ArchiveReviewView.vue'
 import {
   batchItem,
@@ -48,6 +49,14 @@ async function selectAllRows(wrapper: Mounted['wrapper']) {
   await flushPromises()
 }
 
+async function goResources(wrapper: Mounted['wrapper']): Promise<void> {
+  const dialog = wrapper.findComponent(ArchiveResultDialog)
+  const done = dialog.findAll('button').find((button) => button.text() === '查看资源列表')
+  expect(done).toBeDefined()
+  await done!.trigger('click')
+  await flushPromises()
+}
+
 beforeEach(() => {
   vi.clearAllMocks()
   sessionStorage.clear()
@@ -91,5 +100,34 @@ describe('ArchiveReviewView result handling', () => {
 
     expect(sessionStorage.getItem('se-manager:archive-batch')).toBeNull()
     expect(wrapper.text()).toContain('一级 0 条')
+  })
+})
+
+describe('ArchiveReviewView 结果跳转清理', () => {
+  it('部分失败后点「查看资源列表」，缓存里只剩失败项', async () => {
+    saveBatchItems([batchItem, failedBatchItem()])
+    primePartialFailure()
+    const { wrapper } = await mountWith(ArchiveReviewView, '/archive/review')
+    await selectAllRows(wrapper)
+    await wrapper.find('[data-test="execute-archive"]').trigger('click')
+    await flushPromises()
+
+    await goResources(wrapper)
+
+    const saved = JSON.parse(sessionStorage.getItem('se-manager:archive-batch') ?? 'null')
+    expect(saved.items).toHaveLength(1)
+    expect(saved.items[0].key).toBe('download-2')
+  })
+
+  it('全部成功后点「查看资源列表」，缓存被清空', async () => {
+    saveBatch(batchItem)
+    const { wrapper } = await mountWith(ArchiveReviewView, '/archive/review')
+    await selectAllRows(wrapper)
+    await wrapper.find('[data-test="execute-archive"]').trigger('click')
+    await flushPromises()
+
+    await goResources(wrapper)
+
+    expect(sessionStorage.getItem('se-manager:archive-batch')).toBeNull()
   })
 })
