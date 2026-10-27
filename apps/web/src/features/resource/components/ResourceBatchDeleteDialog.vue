@@ -71,9 +71,7 @@ async function confirm() {
     <p class="summary">将删除 {{ ids.length }} 条一级资源及其二级与数据目录内文件，不可恢复。</p>
     <ul v-if="summary" class="result">
       <li>
-        已删除 {{ summary.deleted }} 条一级、{{ summary.cascaded }} 条二级、{{
-          summary.files
-        }}
+        已删除 {{ summary.deleted }} 条一级、{{ summary.cascaded }} 条二级、{{ summary.files }}
         个文件
       </li>
       <li v-for="item in summary.filesSkipped" :key="item.path" class="dim">

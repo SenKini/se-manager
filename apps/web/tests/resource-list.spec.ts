@@ -4,6 +4,8 @@ import { createMemoryHistory, createRouter } from 'vue-router'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { triggerDownload } from '@/api/download'
+import { clearFilters } from '@/lib/listFilters'
+import ResourceBatchDeleteDialog from '@/features/resource/components/ResourceBatchDeleteDialog.vue'
 import ResourceCardGridSource from '@/features/resource/components/ResourceCardGrid.vue?raw'
 import ResourceListView from '@/features/resource/pages/ResourceListView.vue'
 import * as authorApi from '@/features/author/api'
@@ -104,8 +106,19 @@ function useCorrections() {
   )
 }
 
+function deletion(ids: number[]) {
+  return {
+    deleted: ids,
+    cascaded: [],
+    skipped: [],
+    files_deleted: [],
+    files_skipped: [],
+  }
+}
+
 beforeEach(() => {
   vi.clearAllMocks()
+  clearFilters()
   document.body.innerHTML = ''
   dictionary.listOptions.mockImplementation(async (rootId: number) =>
     rootId === 2 ? [resourceTypeNode()] : [],
@@ -172,6 +185,52 @@ describe('ResourceListView', () => {
     expect(api.listResources).toHaveBeenLastCalledWith(
       expect.objectContaining({ correction_id: 501, page: 1 }),
     )
+  })
+})
+
+describe('ResourceListView 批量删除', () => {
+  it('勾选两条后弹窗说明待删数量且不可恢复', async () => {
+    api.listResources.mockResolvedValue({
+      items: [resource({ id: 1 }), resource({ id: 2, code: 'COMIC_000002' })],
+      total: 2,
+      page: 1,
+      size: 20,
+    })
+    api.deleteResources.mockResolvedValue(deletion([1, 2]))
+    const wrapper = await mountPage()
+
+    const boxes = wrapper.findAll('.el-table__body-wrapper input.el-checkbox__original')
+    expect(boxes).toHaveLength(2)
+    for (const box of boxes) await box.setValue(true)
+    await flushPromises()
+
+    await wrapper.find('[data-test="batch-delete"]').trigger('click')
+    await flushPromises()
+
+    const text = document.body.textContent ?? ''
+    expect(text).toContain('将删除 2 条一级资源')
+    expect(text).toContain('不可恢复')
+  })
+})
+
+describe('ResourceBatchDeleteDialog', () => {
+  it('超过 200 条时按 200 条分片串行提交', async () => {
+    const ids = Array.from({ length: 250 }, (_, index) => index + 1)
+    api.deleteResources.mockImplementation(async (batch: number[]) => deletion(batch))
+    mount(ResourceBatchDeleteDialog, {
+      props: { visible: true, ids },
+      global: { plugins: [ElementPlus] },
+      attachTo: document.body,
+    })
+    await flushPromises()
+
+    document.querySelector<HTMLElement>('[data-test="confirm-batch-delete"]')!.click()
+    await flushPromises()
+
+    const calls = api.deleteResources.mock.calls
+    expect(calls).toHaveLength(2)
+    expect(calls[0]![0]).toHaveLength(200)
+    expect(calls[1]![0]).toEqual(ids.slice(200))
   })
 })
 
