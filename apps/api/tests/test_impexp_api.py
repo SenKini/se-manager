@@ -141,6 +141,51 @@ def test_duplicate_key_in_file_is_reported(client: TestClient) -> None:
     assert resource_preview["errors"] == []
 
 
+def test_incremental_rejects_duplicate_code_in_file(client: TestClient) -> None:
+    """增量模式下同编号多行直接报错，且整批不写库（D-04）。"""
+    created = _create(client, "旧标题")
+    content = _sheet(
+        ["编号", "标题*", "类型"],
+        [[created["code"], "甲", "漫画"], [created["code"], "乙", "漫画"]],
+    )
+
+    preview = _upload(client, "resource", content, action="preflight")
+    assert f"编号 {created['code']} 重复" in str(preview["errors"][0]["message"])
+
+    response = client.post(
+        "/api/impexp/import",
+        json={
+            "kind": "resource",
+            "mode": "incremental",
+            "content": base64.b64encode(content).decode("ascii"),
+        },
+    )
+    assert response.status_code == 400
+    detail = client.get(f"/api/resources/{created['id']}").json()
+    assert detail["title"] == "旧标题"
+
+
+def test_overwrite_merges_same_code_rows(client: TestClient) -> None:
+    """覆盖模式下同编号多行合并成一次更新：后出现的行覆盖先出现的字段。"""
+    created = _create(client, "原标题")
+    content = _sheet(
+        ["编号", "标题*", "类型", "别名"],
+        [[created["code"], "第一次", "漫画", None], [created["code"], "第二次", "漫画", "别名B"]],
+    )
+
+    preview = _upload(client, "resource", content, mode="overwrite", action="preflight")
+    assert preview["errors"] == []
+    assert preview["valid"] == 1
+
+    result = _upload(client, "resource", content, mode="overwrite")
+    assert result["updated"] == 1
+    assert result["created"] == 0
+    items = client.get("/api/resources").json()["items"]
+    assert len(items) == 1
+    assert items[0]["title"] == "第二次"
+    assert items[0]["alias"] == "别名B"
+
+
 def test_overwrite_backs_up_and_deletes_missing(client: TestClient) -> None:
     _create(client, "保留")
     removed = _create(client, "待删除")
