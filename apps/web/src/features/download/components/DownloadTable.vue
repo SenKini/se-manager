@@ -63,7 +63,15 @@ const TAG_TYPES: Record<number, 'info' | 'warning' | 'success'> = {
     <el-table-column label="操作" width="196" fixed="right" align="right">
       <template #default="{ row }">
         <el-button link type="primary" @click="emit('detail', row)">查看</el-button>
-        <el-button link type="primary" @click="emit('edit', row)">编辑</el-button>
+        <el-button
+          v-if="row.download_status_id === STATUS_ARCHIVED"
+          link
+          disabled
+          data-test="row-readonly"
+        >
+          只读
+        </el-button>
+        <el-button v-else link type="primary" @click="emit('edit', row)">编辑</el-button>
         <el-button
           v-if="row.download_status_id === STATUS_DOWNLOADED"
           link

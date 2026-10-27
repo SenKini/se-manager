@@ -9,6 +9,7 @@ import { blankToNull } from '@/lib/text'
 import { listOptions } from '@/features/dictionary/api'
 import { RESOURCE_TYPE_ROOT_ID } from '@/features/dictionary/types'
 import { createDownload, getDownload, updateDownload } from '../api'
+import { STATUS_ARCHIVED } from '../types'
 import type { DownloadInput } from '../types'
 import type { DictNode } from '@/features/dictionary/types'
 
@@ -28,6 +29,8 @@ const form = reactive({
 
 const types = ref<DictNode[]>([])
 const statusLabel = ref('待下载')
+/** 已归档（103）记录只读：与列表页隐藏「编辑」入口配合，挡住深链直接进表单（R-008）。 */
+const archived = ref(false)
 const submitting = ref(false)
 const picking = ref(false)
 const error = ref('')
@@ -37,7 +40,7 @@ const recordId = computed(() => {
   return typeof raw === 'string' && /^\d+$/.test(raw) ? Number(raw) : null
 })
 const isEdit = computed(() => recordId.value !== null)
-const canSubmit = computed(() => form.url.trim().length > 0 && !submitting.value)
+const canSubmit = computed(() => form.url.trim().length > 0 && !submitting.value && !archived.value)
 
 async function loadOptions() {
   types.value = await listOptions(RESOURCE_TYPE_ROOT_ID)
@@ -50,6 +53,7 @@ async function loadExisting(id: number) {
   form.typeId = data.type_id
   form.date = data.date ?? ''
   statusLabel.value = data.status_label ?? ''
+  archived.value = data.download_status_id === STATUS_ARCHIVED
   form.path = data.path ?? ''
   form.unzipCode = data.unzip_code ?? ''
   form.extractionCode = data.extraction_code ?? ''
@@ -129,6 +133,15 @@ onMounted(async () => {
           class="error"
           :title="error"
           type="error"
+          :closable="false"
+          show-icon
+        />
+        <el-alert
+          v-if="archived"
+          class="error"
+          data-test="archived-tip"
+          title="该记录已归档，只能查看，不能再保存修改"
+          type="info"
           :closable="false"
           show-icon
         />

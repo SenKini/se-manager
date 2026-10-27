@@ -25,6 +25,7 @@ import {
 import DownloadDetailDialog from '../components/DownloadDetailDialog.vue'
 import DownloadTable from '../components/DownloadTable.vue'
 import PromoteRejectDialog from '../components/PromoteRejectDialog.vue'
+import { STATUS_ARCHIVED } from '../types'
 import type { DownloadRecord, DownloadStats, RejectedItem } from '../types'
 import type { DictNode } from '@/features/dictionary/types'
 
@@ -133,6 +134,10 @@ function openDetail(row: DownloadRecord) {
 }
 
 function openEdit(row: DownloadRecord) {
+  if (row.download_status_id === STATUS_ARCHIVED) {
+    ElMessage.info('已归档的记录只读，不能编辑')
+    return
+  }
   void router.push({ name: 'download-edit', params: { id: row.id } })
 }
 

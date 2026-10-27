@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import * as dictionaryApi from '@/features/dictionary/api'
 import * as downloadApi from '@/features/download/api'
+import DownloadTable from '@/features/download/components/DownloadTable.vue'
 import PromoteRejectDialog from '@/features/download/components/PromoteRejectDialog.vue'
 import DownloadListView from '@/features/download/pages/DownloadListView.vue'
 import type { DownloadRecord } from '@/features/download/types'
@@ -50,8 +51,11 @@ const routes: RouteRecordRaw[] = [
   { path: '/downloads/new', name: 'download-new', component: { template: '<div />' } },
 ]
 
+let currentRouter: ReturnType<typeof createRouter> | null = null
+
 async function mountPage() {
   const router = createRouter({ history: createMemoryHistory(), routes })
+  currentRouter = router
   await router.push('/downloads')
   await router.isReady()
   const wrapper = mount(DownloadListView, { global: { plugins: [router, ElementPlus] } })
@@ -118,5 +122,50 @@ describe('PromoteRejectDialog', () => {
     expect(text).toContain('整批都不会被修改')
     expect(text).toContain('未填写已下载路径')
     expect(text).toContain('已下载路径在磁盘上不存在')
+  })
+})
+
+describe('DownloadListView 已归档只读', () => {
+  it('103 行没有「编辑」，改为只读标记', async () => {
+    downloadMock.listDownloads.mockResolvedValue({
+      items: [record({ download_status_id: 103, status_label: '已归档' })],
+      total: 1,
+      page: 1,
+      size: 20,
+    })
+    const wrapper = await mountPage()
+
+    const labels = wrapper.findAll('button').map((btn) => btn.text())
+    expect(labels).not.toContain('编辑')
+    expect(wrapper.find('[data-test="row-readonly"]').text()).toBe('只读')
+  })
+
+  it('102 行仍然有「编辑」', async () => {
+    downloadMock.listDownloads.mockResolvedValue({
+      items: [record({ download_status_id: 102, status_label: '待归档', path: '/data/x' })],
+      total: 1,
+      page: 1,
+      size: 20,
+    })
+    const wrapper = await mountPage()
+
+    expect(wrapper.findAll('button').map((btn) => btn.text())).toContain('编辑')
+  })
+
+  it('即便收到 103 行的编辑事件也不跳转', async () => {
+    downloadMock.listDownloads.mockResolvedValue({
+      items: [record({ download_status_id: 103, status_label: '已归档' })],
+      total: 1,
+      page: 1,
+      size: 20,
+    })
+    const wrapper = await mountPage()
+
+    wrapper
+      .findComponent(DownloadTable)
+      .vm.$emit('edit', record({ id: 9, download_status_id: 103, status_label: '已归档' }))
+    await flushPromises()
+
+    expect(currentRouter?.currentRoute.value.name).toBe('downloads')
   })
 })
