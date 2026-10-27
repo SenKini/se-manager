@@ -11,3 +11,8 @@
 -- ============================================================
 
 PRAGMA foreign_keys = ON;
+
+-- 资源编号全局唯一：约定升级为数据库约束。
+-- 0001 已建过同列普通索引 idx_resource_code 且不可修改，这里换名新建唯一索引；
+-- 建索引失败说明存量有重复编号，启动前的 ensure_unique_codes 会先给出可读报错。
+CREATE UNIQUE INDEX IF NOT EXISTS idx_resource_code_unique ON resource (code);

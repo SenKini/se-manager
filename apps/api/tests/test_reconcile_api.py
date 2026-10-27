@@ -74,14 +74,10 @@ def _seed_all_kinds(client: TestClient, database: Database, media: Path) -> None
     _resource(client, "缺失的资源", media / "missing-dir")
     (media / "stray-file.txt").write_text("x", encoding="utf-8")
 
+    # 重复编号无法再用 SQL 造出来：incremental.sql 的 idx_resource_code_unique
+    # 让 resource.code 全局唯一，对账的 duplicate_code 分类因此恒为空（T013）。
     with database.session() as conn:
         conn.execute("PRAGMA foreign_keys = OFF")
-        conn.execute(
-            """
-            INSERT INTO resource (code, title, type_id, level, file_path)
-            VALUES ('COMIC_000001', '重复编号资源', 201, 0, NULL)
-            """
-        )
         conn.execute(
             """
             INSERT INTO resource_extra (resource_id, field_id, value)
@@ -114,8 +110,11 @@ def test_reconcile_reports_all_five_kinds_and_is_read_only(
         "sequence_anomaly",
         "orphan_extra",
     }
+    # 唯一索引上线后重复编号写不进库，这一分类恒为 0；保留它是为了老库的诊断信息。
+    assert counts["duplicate_code"] == 0
     for kind, count in counts.items():
-        assert count >= 1, kind
+        if kind != "duplicate_code":
+            assert count >= 1, kind
     assert summary["status"] == "done"
     assert summary["scope"]["dir_type_label"] == "资源"
 
