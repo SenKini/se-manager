@@ -145,6 +145,45 @@ def test_download_children_absent_for_file_source(client: TestClient, tmp_path: 
     assert item["children"] == []
 
 
+def test_download_children_execute_creates_level1(client: TestClient, tmp_path: Path) -> None:
+    """下载来源是目录时，勾选的子条目真会变成 level=1 资源，且仍留在父目录内（R-015 / R-036）。"""
+    _archive_dir, data_dir = _configure(client, tmp_path)
+    folder = tmp_path / "downloads" / "某动画"
+    folder.mkdir(parents=True)
+    for name in ("01.mp4", "02.mp4", "03.mp4"):
+        (folder / name).write_text("a", encoding="utf-8")
+    record = _download(client, folder, type_id=ANIME)
+
+    response = client.post(
+        "/api/archive/execute",
+        json={
+            "source": "download",
+            "items": [
+                {
+                    "download_id": record["id"],
+                    "title": "某动画",
+                    "type_id": ANIME,
+                    "children": [{"name": "01.mp4", "alias": "第一集"}, {"name": "02.mp4"}],
+                }
+            ],
+        },
+    )
+
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["succeeded"] == 1
+    assert body["failed"] == 0
+    resource_id = body["items"][0]["resource_id"]
+    children = client.get(f"/api/resources/{resource_id}/children").json()
+    assert children["total"] == 2
+    assert {child["level"] for child in children["items"]} == {1}
+    # 两个子文件都还在父目录里，未被勾选的 03.mp4 也原样保留
+    moved_dir = data_dir / "ANIME_000001"
+    assert {path.name for path in moved_dir.iterdir()} == {"01.mp4", "02.mp4", "03.mp4"}
+    by_alias = {child["alias"]: child for child in children["items"]}
+    assert by_alias["第一集"]["file_path"] == str(moved_dir / "01.mp4")
+
+
 def test_execute_download_moves_file_and_marks_archived(client: TestClient, tmp_path: Path) -> None:
     _archive_dir, data_dir = _configure(client, tmp_path)
     source = tmp_path / "downloads" / "某漫画.zip"

@@ -1,0 +1,165 @@
+/**
+ * 确认清单里的「二级」相关行为：逐条编辑、逐条选作者、下载来源目录拆二级。
+ * 单独成文件，避免 `archive-view.spec.ts` 堆到 300 行以上。
+ */
+
+import { flushPromises } from '@vue/test-utils'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+
+import * as archiveApi from '@/features/archive/api'
+import ArchiveChildTable from '@/features/archive/components/ArchiveChildTable.vue'
+import ArchiveReviewTable from '@/features/archive/components/ArchiveReviewTable.vue'
+import ArchiveReviewView from '@/features/archive/pages/ArchiveReviewView.vue'
+import * as fieldApi from '@/features/field/api'
+import {
+  batchItem,
+  childBatch,
+  directoryDownload,
+  mountWith,
+  primeArchiveMocks,
+  saveBatch,
+  selectAllRows,
+} from './support/archive-fixtures'
+
+vi.mock('@/features/archive/api', () => ({
+  fetchPreflight: vi.fn(),
+  listArchiveDownloads: vi.fn(),
+  listArchiveSubdirs: vi.fn(),
+  scanScope: vi.fn(),
+  previewCodes: vi.fn(),
+  precheckArchive: vi.fn(),
+  executeArchive: vi.fn(),
+}))
+
+vi.mock('@/features/author/api', () => ({ listAuthorOptions: vi.fn() }))
+
+vi.mock('@/features/dictionary/api', () => ({
+  fetchTree: vi.fn(),
+  listOptions: vi.fn(),
+}))
+
+vi.mock('@/features/field/api', () => ({
+  listFields: vi.fn().mockResolvedValue({ items: [], total: 0 }),
+}))
+
+vi.mock('@/features/archive/confirm', () => ({
+  confirmArchive: vi.fn().mockResolvedValue(true),
+}))
+
+const api = vi.mocked(archiveApi)
+
+beforeEach(() => {
+  vi.clearAllMocks()
+  sessionStorage.clear()
+  primeArchiveMocks()
+})
+
+describe('ArchiveReviewView child entry', () => {
+  it('归档子条目保存别名与扩展字段', async () => {
+    vi.mocked(fieldApi).listFields.mockResolvedValue([
+      {
+        id: 706,
+        type_id: 606,
+        key: 'episode_no',
+        label: '集号',
+        type: 'text',
+        sort_order: 0,
+        value_count: 0,
+      },
+    ])
+    saveBatch(childBatch())
+    const { wrapper } = await mountWith(ArchiveReviewView, '/archive/review')
+    await wrapper.find('.el-table__expand-icon').trigger('click')
+    await flushPromises()
+    await wrapper.get('[data-test="edit-child"]').trigger('click')
+    await flushPromises()
+    await wrapper.get('[data-test="alias"]').setValue('第1话')
+    await wrapper.find('.extra input').setValue('01')
+    await wrapper.get('[data-test="child-save"]').trigger('click')
+    await flushPromises()
+    await selectAllRows(wrapper)
+    await wrapper.get('[data-test="execute-archive"]').trigger('click')
+    await flushPromises()
+
+    expect(api.executeArchive).toHaveBeenCalledWith(
+      'download',
+      [
+        expect.objectContaining({
+          children: [
+            expect.objectContaining({
+              alias: '第1话',
+              extras: [{ field_id: 706, value: '01' }],
+            }),
+          ],
+        }),
+      ],
+      'incremental',
+    )
+  })
+})
+
+describe('ArchiveReviewView 下载来源二级', () => {
+  it('目录型记录的子条目可勾选并随归档提交（R-015 / R-036）', async () => {
+    const item = { ...batchItem, child_options: directoryDownload().children }
+    saveBatch(item)
+    const { wrapper } = await mountWith(ArchiveReviewView, '/archive/review')
+    wrapper.findComponent(ArchiveReviewTable).vm.$emit('edit', item)
+    await flushPromises()
+
+    expect(wrapper.text()).toContain('二级条目')
+    const childTable = wrapper.findComponent(ArchiveChildTable)
+    // 表头也有一个「全选」复选框，只取表体内的两行
+    const boxes = childTable.findAll('tbody input.el-checkbox__original')
+    expect(boxes).toHaveLength(2)
+    for (const box of boxes) await box.setValue(true)
+    await flushPromises()
+    await wrapper.get('[data-test="item-save"]').trigger('click')
+    await flushPromises()
+
+    await selectAllRows(wrapper)
+    await wrapper.get('[data-test="execute-archive"]').trigger('click')
+    await flushPromises()
+
+    expect(api.executeArchive).toHaveBeenCalledWith(
+      'download',
+      [
+        expect.objectContaining({
+          children: [
+            expect.objectContaining({ name: '01.mp4' }),
+            expect.objectContaining({ name: '02.mp4' }),
+          ],
+        }),
+      ],
+      'incremental',
+    )
+  })
+})
+
+describe('ArchiveReviewView 二级作者', () => {
+  it('二级条目可以逐条选作者，不选则继承一级（R-016）', async () => {
+    saveBatch(childBatch())
+    const { wrapper } = await mountWith(ArchiveReviewView, '/archive/review')
+    await wrapper.find('.el-table__expand-icon').trigger('click')
+    await flushPromises()
+    await wrapper.get('[data-test="edit-child"]').trigger('click')
+    await flushPromises()
+
+    // 文案与能力一致：给了下拉就说明「不选则继承」
+    expect(wrapper.text()).toContain('不选则继承')
+    const author = wrapper.get('[data-test="author"]')
+    await author.findComponent({ name: 'ElSelect' }).vm.$emit('update:modelValue', 1)
+    await flushPromises()
+    await wrapper.get('[data-test="child-save"]').trigger('click')
+    await flushPromises()
+
+    await selectAllRows(wrapper)
+    await wrapper.get('[data-test="execute-archive"]').trigger('click')
+    await flushPromises()
+
+    expect(api.executeArchive).toHaveBeenCalledWith(
+      'download',
+      [expect.objectContaining({ children: [expect.objectContaining({ author_id: 1 })] })],
+      'incremental',
+    )
+  })
+})

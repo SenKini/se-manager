@@ -59,6 +59,12 @@ export async function mountWith(component: unknown, path: string) {
   return { wrapper, router }
 }
 
+/** 确认清单默认不勾任何条目：执行前必须先「全选」（S3 语义）。 */
+export async function selectAllRows(wrapper: Awaited<ReturnType<typeof mountWith>>['wrapper']) {
+  await wrapper.find('[data-test="select-all-rows"]').trigger('click')
+  await flushPromises()
+}
+
 /** 可归档下载记录：默认是单文件；目录型用 `directoryDownload()`。 */
 export function downloadRecord(overrides: Partial<ArchivableDownload> = {}): ArchivableDownload {
   return {

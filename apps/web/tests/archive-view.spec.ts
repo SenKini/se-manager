@@ -7,7 +7,6 @@ import * as confirmModule from '@/features/archive/confirm'
 import ArchiveEntryView from '@/features/archive/pages/ArchiveEntryView.vue'
 import ArchiveReviewView from '@/features/archive/pages/ArchiveReviewView.vue'
 import ArchiveReviewTable from '@/features/archive/components/ArchiveReviewTable.vue'
-import * as fieldApi from '@/features/field/api'
 import {
   batchItem,
   childBatch,
@@ -15,6 +14,7 @@ import {
   mountWith,
   primeArchiveMocks,
   saveBatch,
+  selectAllRows,
 } from './support/archive-fixtures'
 
 vi.mock('@/features/archive/api', () => ({
@@ -45,14 +45,6 @@ vi.mock('@/features/archive/confirm', () => ({
 }))
 
 const api = vi.mocked(archiveApi)
-
-type Mounted = Awaited<ReturnType<typeof mountWith>>
-
-/** 确认清单默认不勾任何条目：执行前必须先「全选」（S3 语义）。 */
-async function selectAllRows(wrapper: Mounted['wrapper']) {
-  await wrapper.find('[data-test="select-all-rows"]').trigger('click')
-  await flushPromises()
-}
 
 beforeEach(() => {
   vi.clearAllMocks()
@@ -164,79 +156,6 @@ describe('ArchiveReviewView selection', () => {
     await wrapper.find('.el-table__body-wrapper input.el-checkbox__original').setValue(true)
     await flushPromises()
     expect(wrapper.text()).toContain('已选 1 / 共 1 条')
-  })
-})
-
-describe('ArchiveReviewView child entry', () => {
-  it('归档子条目保存别名与扩展字段', async () => {
-    vi.mocked(fieldApi).listFields.mockResolvedValue([
-      {
-        id: 706,
-        type_id: 606,
-        key: 'episode_no',
-        label: '集号',
-        type: 'text',
-        sort_order: 0,
-        value_count: 0,
-      },
-    ])
-    saveBatch(childBatch())
-    const { wrapper } = await mountWith(ArchiveReviewView, '/archive/review')
-    await wrapper.find('.el-table__expand-icon').trigger('click')
-    await flushPromises()
-    await wrapper.get('[data-test="edit-child"]').trigger('click')
-    await flushPromises()
-    await wrapper.get('[data-test="alias"]').setValue('第1话')
-    await wrapper.find('.extra input').setValue('01')
-    await wrapper.get('[data-test="child-save"]').trigger('click')
-    await flushPromises()
-    await selectAllRows(wrapper)
-    await wrapper.get('[data-test="execute-archive"]').trigger('click')
-    await flushPromises()
-
-    expect(api.executeArchive).toHaveBeenCalledWith(
-      'download',
-      [
-        expect.objectContaining({
-          children: [
-            expect.objectContaining({
-              alias: '第1话',
-              extras: [{ field_id: 706, value: '01' }],
-            }),
-          ],
-        }),
-      ],
-      'incremental',
-    )
-  })
-})
-
-describe('ArchiveReviewView 二级作者', () => {
-  it('二级条目可以逐条选作者，不选则继承一级（R-016）', async () => {
-    saveBatch(childBatch())
-    const { wrapper } = await mountWith(ArchiveReviewView, '/archive/review')
-    await wrapper.find('.el-table__expand-icon').trigger('click')
-    await flushPromises()
-    await wrapper.get('[data-test="edit-child"]').trigger('click')
-    await flushPromises()
-
-    // 文案与能力一致：给了下拉就说明「不选则继承」
-    expect(wrapper.text()).toContain('不选则继承')
-    const author = wrapper.get('[data-test="author"]')
-    await author.findComponent({ name: 'ElSelect' }).vm.$emit('update:modelValue', 1)
-    await flushPromises()
-    await wrapper.get('[data-test="child-save"]').trigger('click')
-    await flushPromises()
-
-    await selectAllRows(wrapper)
-    await wrapper.get('[data-test="execute-archive"]').trigger('click')
-    await flushPromises()
-
-    expect(api.executeArchive).toHaveBeenCalledWith(
-      'download',
-      [expect.objectContaining({ children: [expect.objectContaining({ author_id: 1 })] })],
-      'incremental',
-    )
   })
 })
 
