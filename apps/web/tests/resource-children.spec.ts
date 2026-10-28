@@ -93,8 +93,8 @@ function clickButton(label: string) {
   button?.click()
 }
 
-async function mountPage(children: Resource[]) {
-  api.getResource.mockResolvedValue(resource())
+async function mountPage(children: Resource[], parent: Partial<Resource> = {}) {
+  api.getResource.mockResolvedValue(resource(parent))
   api.listChildren.mockResolvedValue({
     items: children,
     total: children.length,
@@ -129,6 +129,27 @@ async function mountPage(children: Resource[]) {
   await flushPromises()
   return { wrapper, router }
 }
+
+describe('ResourceChildrenView 单文件父资源', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    document.body.innerHTML = ''
+  })
+
+  it('目录型父资源有「新增二级」入口', async () => {
+    await mountPage([], { file_type_id: 302 })
+    expect(document.querySelector('[data-test="new-child"]')).not.toBeNull()
+    expect(document.querySelector('[data-test="file-parent-tip"]')).toBeNull()
+  })
+
+  it('文件型父资源不给入口并说明原因', async () => {
+    await mountPage([], { file_type_id: 301 })
+    expect(document.querySelector('[data-test="new-child"]')).toBeNull()
+    expect(document.querySelector('[data-test="file-parent-tip"]')?.textContent).toContain(
+      '该一级资源是单个文件，不支持二级资源',
+    )
+  })
+})
 
 describe('ResourceChildrenView', () => {
   beforeEach(() => {

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { FILE_TYPE_DIRECTORY } from '../fileTypes'
 import type { Resource } from '../types'
 
 defineProps<{ items: Resource[] }>()
@@ -49,7 +50,15 @@ const emit = defineEmits<{
       <template #default="{ row }">
         <el-button link type="primary" @click="emit('open', row)">打开</el-button>
         <el-button link type="primary" @click="emit('edit', row.id)">编辑</el-button>
-        <el-button link type="primary" @click="emit('children', row.id)">二级</el-button>
+        <!-- 单文件一级资源不产生二级资源，入口直接不给（R-014）。 -->
+        <el-button
+          v-if="row.file_type_id === FILE_TYPE_DIRECTORY"
+          link
+          type="primary"
+          @click="emit('children', row.id)"
+        >
+          二级
+        </el-button>
         <el-button link type="danger" @click="emit('remove', row)">删除</el-button>
       </template>
     </el-table-column>

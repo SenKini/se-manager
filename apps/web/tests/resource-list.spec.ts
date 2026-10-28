@@ -13,6 +13,7 @@ import * as authorApi from '@/features/author/api'
 import * as dictionaryApi from '@/features/dictionary/api'
 import * as resourceApi from '@/features/resource/api'
 import type { Resource } from '@/features/resource/types'
+import { resourceFixture } from './support/resourceFixtures'
 import { dictNode, resourceTypeNode } from './support/fixtures'
 
 vi.mock('@/features/resource/api', () => ({
@@ -44,28 +45,9 @@ const authors = vi.mocked(authorApi)
 const dictionary = vi.mocked(dictionaryApi)
 const download = vi.mocked(triggerDownload)
 
+/** 列表页默认标题不同，其余字段与共享夹具一致（R-014 用 file_type_id 区分文件/目录）。 */
 function resource(overrides: Partial<Resource> = {}): Resource {
-  return {
-    id: 1,
-    code: 'COMIC_000001',
-    title: '海边的卡夫卡',
-    alias: null,
-    cover_path: null,
-    type_id: 201,
-    type_key: 'COMIC',
-    type_label: '漫画',
-    author_id: null,
-    author_name: null,
-    correction_id: null,
-    correction_label: null,
-    date: null,
-    file_path: null,
-    file_type_id: null,
-    remark: null,
-    parent_id: null,
-    level: 0,
-    ...overrides,
-  }
+  return resourceFixture({ title: '海边的卡夫卡', ...overrides })
 }
 
 async function mountPage() {
@@ -140,6 +122,23 @@ beforeEach(() => {
     total: 45,
     page: 1,
     size: 20,
+  })
+})
+
+describe('ResourceListView 单文件一级资源', () => {
+  it('文件型一级资源没有「二级」入口，目录型才有', async () => {
+    api.listResources.mockResolvedValue({
+      items: [resource({ id: 1, file_type_id: 301 }), resource({ id: 2, file_type_id: 302 })],
+      total: 2,
+      page: 1,
+      size: 20,
+    })
+    await mountPage()
+
+    const labels = Array.from(document.querySelectorAll('button')).map(
+      (button) => button.textContent?.trim() ?? '',
+    )
+    expect(labels.filter((text) => text === '二级')).toHaveLength(1)
   })
 })
 
