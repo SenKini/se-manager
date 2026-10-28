@@ -56,9 +56,9 @@ pytest（`filterwarnings=error`）、前端 typecheck、ESLint、Prettier、Vite
 - 双栏/卡片页复用 `apps/web/src/styles/layout.css` 的 `.workspace` + `.panel`（标题栏/内容/底注）与其中 1180px、900px 断点；页面骨架 `.app` 固定视口高度、内容区自己滚动，弹窗用 `.el-dialog` 的 `max-height` + body 内部滚动，任何窗口高度下都不能出现全局滚动条；表格列不要再用 `show-overflow-tooltip`；
 - HTTP 错误统一抛 `se_manager.core.errors.AppError(code, status_code, message)`（需要带冲突清单时传 `details=`），由全局处理器转成 JSON；
 - 需要用户挑本地文件或目录时调 `POST /api/files/pick` / `POST /api/files/pick-dir`（后端 `core/filedialog.py` 弹 Windows 原生对话框，取消返回 `{"path": null}`，非 Windows 返回 501），前端用 `@/api/files` 的 `pickFile()` / `pickDirectory()`；
-- 下拉选项一律走字典：`GET /api/dictionaries/options?root_id=`（资源类型 2、修正情况 5…），前端用 `features/dictionary/api.ts` 的 `listOptions(rootId)`，不要新增大类专用的选项端点；
+- 下拉选项一律走字典：`GET /api/dictionaries/options?root_id=`（资源类型 2、修正情况 5…），前端用 `features/dictionary/api.ts` 的 `listOptions(rootId)`，不要新增大类专用的选项端点；树形层级判断用 `features/dictionary/types.ts` 的 `DICT_DEPTH_ROOT` / `DICT_DEPTH_ITEM` / `DICT_DEPTH_SUB`（1/2/3），按钮文案按 `DICT_DEPTH_ITEM` 区分「新增二级 / 新增三级」，不要写死数字；
 - 资源列表按作者/日期筛选用 `GET /api/resources?author_id=&date_from=&date_to=`（日期闭区间），导出沿用同一组参数；
-- 扩展字段定义只挂资源类型（201–205 与三级 606）的下级：`GET /api/fields?type_id=` 取定义、`PATCH /api/fields/{id}` 改类型（存量值解析失败返回 409 与 `details.conflicts`），资源读写的 `extras: [{field_id, value}]` 由后端按定义校验类型；
+- 扩展字段定义只挂资源类型（201–205 与三级 606）的下级：`GET /api/fields?type_id=` 取定义、`PATCH /api/fields/{id}` 改类型（存量值解析失败返回 409 与 `details.conflicts`），资源读写的 `extras: [{field_id, value}]` 由后端按定义校验类型；前端判断「一级资源类型」用 `@/features/dictionary/types` 的 `RESOURCE_TYPE_ROOT_ID`，不写死 2；
 - 字典项/字段被引用时不要硬删：字典批量删返回 `skipped` 与中文原因，字段删除依赖 `resource_extra` 的级联；
 - 作者类型只接受资源类型 201–205（`author_type` 去重）；删作者必须手动级联（`resource_extra → 二级 → 一级 → author_type → author`），先调 `GET /api/authors/{id}/delete-preview` 展示影响面；
 - 目录配置类型固定 401–404，同类型只能有一个主目录（部分唯一索引兜底）；归档/对账取主目录一律用 `get_main_dir`，不要自己查 `config` 表；主目录删除会被跳过，需先切主；
@@ -69,7 +69,7 @@ pytest（`filterwarnings=error`）、前端 typecheck、ESLint、Prettier、Vite
 - 导入导出统一走 `features/impexp`：导出 xlsx（`GET /api/impexp/export?kind=resource|download|author`，按当前筛选）、模板（`GET /api/impexp/template?kind=`）、预检与导入（`POST /api/impexp/preflight` / `POST /api/impexp/import`，base64 xlsx、整批单事务、预检有错不写）；覆盖模式会先把数据库 VACUUM INTO 到 404 备份目录；扩展列的表头是「扩展:字段名」，列识别按表头名而非列序；
 - 资源/作者的批量填写走 `POST /api/resources/batch` 与 `POST /api/authors/batch`（只改传入字段、逐条跳过不存在项、写一条汇总日志），前端用各自 feature 的 `*BatchDialog` 独立弹窗；归档批量填写用 `ArchiveBatchDialog` 只改待提交清单、不发请求；
 - 资源编号前缀取类型 `resource_type.key` 原样（不转大小写）：606 的 key 是 `episode`，子资源编号就是 `episode_000001`；没有 key 时前缀用 `OTHER`；`code` 全局唯一且不可修改（`idx_resource_code_unique` 兜底），存量有重复时启动会被 `ensure_unique_codes` 拒绝并列出重复清单；
-- 对账只读：`POST /api/reconcile/jobs` 起后台任务（结果只在内存、只保留最近 20 个），轮询 summary、`/cancel` 中断，差异固定五类并支持 `kind=all` 合成；比对路径里禁止写库，xlsx 导出集中在 `features/reconcile/infrastructure/xlsx.py`；一级条目按资源编号匹配（目录名或文件名去扩展名，匹配不到才回退 `file_path`），且只有该资源库里存在二级资源时才进入它的目录再扫一层（`queries.py` 的 `ENTRY_DEPTH=1`），没有二级资源的目录不向下扫描；
+- 对账只读：`POST /api/reconcile/jobs` 起后台任务（结果只在内存、只保留最近 20 个），轮询 summary、`/cancel` 中断，差异固定五类并支持 `kind=all` 合成；比对路径里禁止写库，xlsx 导出集中在 `features/reconcile/infrastructure/xlsx.py`；一级条目按资源编号匹配（目录名或文件名去扩展名，匹配不到才回退 `file_path`），且只有该资源库里存在二级资源时才进入它的目录再扫一层（`queries.py` 的 `ENTRY_DEPTH=1`），没有二级资源的目录不向下扫描；目录类型只决定扫描根、不改差异判定，前端用 `features/reconcile/scopeNote.ts` 解释这两种读法，导出/复制的差异路径用 `features/reconcile/collectPaths.ts` 按后端 `limit` 上限（500）分页取全分类；
 - 数据库连接必须经由 `core/db.py` 的 `Database`（已开启 `PRAGMA foreign_keys=ON` 与 WAL），不要自己 `sqlite3.connect`；feature 的 `api.py` 用 `core/web.py` 的 `get_database(request)` 取库，不要再写本地 `_database`；
 - 字段值归一化用 `core/values.py` 的 `optional_text`（`strip=True` 表示先去掉首尾空白）/ `optional_int`，日志里的新旧值用 `core/logfmt.py` 的 `display`；前端分页栏用 `apps/web/src/components/PagerFooter.vue`；
 - 时间一律存 `YYYY-MM-DD HH:MM:SS` 文本（本地时区），排序即时间序。
