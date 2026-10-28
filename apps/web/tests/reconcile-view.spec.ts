@@ -1,11 +1,10 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import ElementPlus from 'element-plus'
 import { describe, expect, it, vi } from 'vitest'
-import { createMemoryHistory, createRouter } from 'vue-router'
 
-import ReconcileResultView from '@/features/reconcile/pages/ReconcileResultView.vue'
 import ReconcileRunView from '@/features/reconcile/pages/ReconcileRunView.vue'
-import type { DiffPage, ReconcileSummary } from '@/features/reconcile/types'
+import { messages, stubClipboard } from './support/clipboard'
+import { makeRunRouter, mountResult, page, selectKind, summary } from './support/reconcileFixtures'
 
 const { startJob, fetchJob, cancelJob, fetchDifferences } = vi.hoisted(() => ({
   startJob: vi.fn(),
@@ -21,75 +20,12 @@ vi.mock('@/features/dictionary/api', () => ({
   ]),
 }))
 
-function summary(overrides: Partial<ReconcileSummary> = {}): ReconcileSummary {
-  return {
-    job_id: 'job-1',
-    status: 'done',
-    scope: {
-      dir_type_id: 402,
-      type_ids: [201],
-      all_types: false,
-      dir_type_label: '资源',
-      type_labels: [{ id: 201, label: '漫画' }],
-      root: 'D:/media',
-    },
-    started_at: '2026-10-25 10:00:00',
-    finished_at: '2026-10-25 10:00:05',
-    elapsed_seconds: 5,
-    scanned: 12,
-    total: 12,
-    current: null,
-    counts: {
-      file_missing: 1,
-      unregistered_file: 1,
-      duplicate_code: 0,
-      sequence_anomaly: 0,
-      orphan_extra: 0,
-    },
-    total_diffs: 2,
-    skipped_dirs: [],
-    error: null,
-    ...overrides,
-  }
-}
-
-function page(items: DiffPage['items']): DiffPage {
-  return { kind: 'all', kind_label: '全部差异', items, total: items.length, offset: 0, limit: 100 }
-}
-
-async function makeRouter(path: string) {
-  const router = createRouter({
-    history: createMemoryHistory(),
-    routes: [
-      {
-        path: '/reconcile',
-        name: 'reconcile',
-        component: { template: '<div />' },
-      },
-      {
-        path: '/reconcile/result',
-        name: 'reconcile-result',
-        component: { template: '<div />' },
-      },
-      { path: '/resources', name: 'resources', component: { template: '<div />' } },
-      {
-        path: '/:pathMatch(.*)*',
-        component: { template: '<div />' },
-      },
-    ],
-  })
-  await router.push(path)
-  return router
-}
-
 describe('ReconcileRunView', () => {
   it('starts a job and shows finished counts', async () => {
     startJob.mockResolvedValue(summary({ status: 'running', total_diffs: 0 }))
     fetchJob.mockResolvedValue(summary())
-    const router = await makeRouter('/reconcile')
-    const wrapper = mount(ReconcileRunView, {
-      global: { plugins: [router, ElementPlus] },
-    })
+    const router = await makeRunRouter()
+    const wrapper = mount(ReconcileRunView, { global: { plugins: [router, ElementPlus] } })
     await flushPromises()
 
     const button = wrapper.findAll('button').find((item) => item.text().includes('开始检查'))
@@ -118,12 +54,7 @@ describe('ReconcileResultView', () => {
         },
       ]),
     )
-    const router = await makeRouter('/reconcile/result?job=job-1')
-    const wrapper = mount(ReconcileResultView, {
-      global: { plugins: [router, ElementPlus] },
-      attachTo: document.body,
-    })
-    await flushPromises()
+    const wrapper = await mountResult()
 
     expect(fetchDifferences).toHaveBeenCalledWith('job-1', 'file_missing', 0, 100)
     expect(wrapper.text()).toContain('COMIC_000001')
@@ -133,12 +64,74 @@ describe('ReconcileResultView', () => {
     expect(wrapper.findAll('button').some((item) => item.text().includes('上一类'))).toBe(false)
     expect(wrapper.findAll('button').some((item) => item.text().includes('下一类'))).toBe(false)
 
-    const tab = wrapper
-      .findAll('.el-radio-button')
-      .find((item) => item.text().includes('未登记文件'))
-    expect(tab).toBeTruthy()
-    await tab?.find('input').setValue(true)
-    await flushPromises()
+    await selectKind(wrapper, '未登记文件')
     expect(fetchDifferences).toHaveBeenLastCalledWith('job-1', 'unregistered_file', 0, 100)
+  })
+
+  it('复制按钮的名字跟着当前分类变（R-028）', async () => {
+    fetchJob.mockResolvedValue(summary())
+    fetchDifferences.mockResolvedValue(page([]))
+    const wrapper = await mountResult()
+
+    expect(wrapper.get('[data-test="copy-paths"]').text()).toContain('文件缺失')
+
+    await selectKind(wrapper, '未登记文件')
+
+    expect(wrapper.get('[data-test="copy-paths"]').text()).toContain('未登记文件')
+  })
+})
+
+describe('ReconcileResultView 复制范围', () => {
+  it('复制的是当前分类的全部路径，不是当前页 100 条（R-028 / Q-20）', async () => {
+    fetchJob.mockResolvedValue(summary())
+    fetchDifferences.mockResolvedValue(
+      page([{ kind: 'file_missing', code: null, title: null, path: 'D:/a', reason: '' }], {
+        kind: 'file_missing',
+        kind_label: '文件缺失',
+        total: 1200,
+      }),
+    )
+    const restore = stubClipboard(() => Promise.resolve())
+    const wrapper = await mountResult()
+
+    await wrapper.get('[data-test="copy-paths"]').trigger('click')
+    await flushPromises()
+
+    expect(fetchDifferences).toHaveBeenLastCalledWith('job-1', 'file_missing', 1000, 500)
+    expect(messages().some((text) => text.includes('已复制 3 条'))).toBe(true)
+    restore()
+  })
+
+  it('剪贴板不可用时给中文提示，不把英文 DOMException 上屏', async () => {
+    fetchJob.mockResolvedValue(summary())
+    fetchDifferences.mockResolvedValue(
+      page([{ kind: 'file_missing', code: null, title: null, path: 'D:/a', reason: '' }]),
+    )
+    const restore = stubClipboard(() =>
+      Promise.reject(new DOMException("Failed to execute 'writeText' on 'Clipboard'")),
+    )
+    const wrapper = await mountResult()
+
+    await wrapper.get('[data-test="copy-paths"]').trigger('click')
+    await flushPromises()
+
+    expect(messages().some((text) => text.includes('复制失败'))).toBe(true)
+    expect(messages().some((text) => text.includes('writeText'))).toBe(false)
+    // 失败只走消息提示，不再塞进页面的 error alert
+    expect(wrapper.find('.el-alert').exists()).toBe(false)
+    restore()
+  })
+})
+
+describe('ReconcileResultView 适用范围', () => {
+  it('归档目录扫描时结果页说明未登记文件属预期（R-029）', async () => {
+    fetchJob.mockResolvedValue(
+      summary({ scope: { ...summary().scope, dir_type_id: 401, dir_type_label: '归档' } }),
+    )
+    fetchDifferences.mockResolvedValue(page([]))
+    const wrapper = await mountResult()
+
+    expect(wrapper.text()).toContain('属预期')
+    expect(wrapper.text()).toContain('未登记文件')
   })
 })

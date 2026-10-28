@@ -1,22 +1,7 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 
 import { copyText } from '@/lib/clipboard'
-
-/** 装一个假的 `navigator.clipboard`；`writeText` 省略即模拟浏览器不支持。 */
-function stubClipboard(writeText?: (text: string) => Promise<void>) {
-  const original = navigator.clipboard
-  Object.defineProperty(navigator, 'clipboard', {
-    configurable: true,
-    value: writeText ? { writeText } : undefined,
-  })
-  return () => {
-    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: original })
-  }
-}
-
-afterEach(() => {
-  vi.restoreAllMocks()
-})
+import { stubClipboard } from './support/clipboard'
 
 describe('copyText', () => {
   it('写入成功时返回 null', async () => {

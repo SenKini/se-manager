@@ -6,7 +6,11 @@ import { ElMessage } from 'element-plus'
 import AppShell from '@/components/AppShell.vue'
 import PagerFooter from '@/components/PagerFooter.vue'
 
+import { copyText } from '@/lib/clipboard'
+
 import { exportUrl, fetchDifferences, fetchJob } from '../api'
+import { collectPaths } from '../collectPaths'
+import { scopeNote } from '../scopeNote'
 import { KIND_ALL, KIND_LABELS, KIND_ORDER } from '../types'
 import type { DiffItem, DiffKindFilter, ReconcileSummary } from '../types'
 
@@ -44,6 +48,7 @@ const scopeText = computed(() => {
   )
 })
 const cancelled = computed(() => summary.value?.status === 'cancelled')
+const scopeHint = computed(() => (summary.value ? scopeNote(summary.value.scope.dir_type_id) : ''))
 
 function report(cause: unknown) {
   error.value = cause instanceof Error ? cause.message : String(cause)
@@ -87,17 +92,21 @@ async function loadItems() {
   }
 }
 
+/** 复制的是当前分类的**全部**路径（分页拉完），不是当前页那 100 条（R-028 / Q-20）。 */
 async function copyPaths() {
-  const paths = items.value
-    .map((item) => item.path)
-    .filter((value): value is string => Boolean(value))
-  if (paths.length === 0) {
-    ElMessage.info('当前分类没有可复制的路径')
-    return
-  }
+  if (!jobId.value) return
   try {
-    await navigator.clipboard.writeText(paths.join('\n'))
-    ElMessage.success('已复制 ' + paths.length + ' 条路径')
+    const paths = await collectPaths(jobId.value, kind.value, total.value)
+    if (paths.length === 0) {
+      ElMessage.info('当前分类没有可复制的路径')
+      return
+    }
+    const failed = await copyText(paths.join('\n'))
+    if (failed) {
+      ElMessage.error(failed)
+      return
+    }
+    ElMessage.success('已复制 ' + paths.length + ' 条' + kindLabel(kind.value) + '路径')
   } catch (cause) {
     report(cause)
   }
@@ -140,6 +149,7 @@ onMounted(async () => {
           </span>
           <span v-else>只读检查结果</span>
         </p>
+        <p v-if="scopeHint" class="sub scope">{{ scopeHint }}</p>
       </div>
       <div class="acts">
         <el-button @click="restart">重新检查</el-button>
@@ -156,7 +166,9 @@ onMounted(async () => {
         </el-radio-button>
       </el-radio-group>
       <span class="fright" />
-      <el-button size="small" @click="copyPaths">复制全部路径</el-button>
+      <el-button size="small" data-test="copy-paths" @click="copyPaths">
+        复制{{ kindLabel(kind) }}路径
+      </el-button>
       <el-button size="small" type="primary" @click="download">导出差异清单</el-button>
     </section>
 

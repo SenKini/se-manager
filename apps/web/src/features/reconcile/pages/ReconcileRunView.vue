@@ -11,6 +11,7 @@ import { RESOURCE_TYPE_ROOT_ID } from '@/features/dictionary/types'
 import type { DictNode } from '@/features/dictionary/types'
 
 import { cancelJob, fetchJob, startJob } from '../api'
+import { scopeNote } from '../scopeNote'
 import { DIR_TYPE_ARCHIVE, DIR_TYPE_RESOURCE } from '../types'
 import type { ReconcileSummary } from '../types'
 
@@ -159,7 +160,9 @@ onBeforeUnmount(stopPolling)
       <el-button type="primary" :loading="starting || running" @click="start">
         {{ finished ? '重新检查' : '开始检查' }}
       </el-button>
-      <span class="fright hint">检查范围：{{ dirLabel }}全量；只读，不修改任何数据</span>
+      <span class="fright hint">
+        检查范围：{{ dirLabel }}全量；只读，不修改任何数据。{{ scopeNote(dirType) }}
+      </span>
     </section>
 
     <section class="content">
