@@ -111,6 +111,40 @@ def test_scan_lists_scope_items_with_children(client: TestClient, tmp_path: Path
     assert [child["name"] for child in folder["children"]] == ["01.mp4"]
 
 
+def test_download_children_are_listed_for_directory_source(
+    client: TestClient, tmp_path: Path
+) -> None:
+    """已下载路径是目录时，接口把直接条目带出来，且只扫一层（R-015 / R-036）。"""
+    _archive_dir, _data_dir = _configure(client, tmp_path)
+    folder = tmp_path / "downloads" / "某动画"
+    folder.mkdir(parents=True)
+    (folder / "01.mp4").write_text("a", encoding="utf-8")
+    (folder / "子目录").mkdir()
+    (folder / "子目录" / "更深层.mp4").write_text("x", encoding="utf-8")
+    _download(client, folder)
+
+    body = client.get("/api/archive/downloads").json()
+
+    item = next(row for row in body["items"] if str(row["path"]) == str(folder))
+    assert item["is_dir"] is True
+    assert [child["name"] for child in item["children"]] == ["子目录", "01.mp4"]
+    assert next(child for child in item["children"] if child["is_dir"])["children"] == []
+
+
+def test_download_children_absent_for_file_source(client: TestClient, tmp_path: Path) -> None:
+    _archive_dir, _data_dir = _configure(client, tmp_path)
+    single = tmp_path / "downloads" / "单文件.cbz"
+    single.parent.mkdir()
+    single.write_text("z", encoding="utf-8")
+    _download(client, single)
+
+    body = client.get("/api/archive/downloads").json()
+
+    item = next(row for row in body["items"] if str(row["path"]) == str(single))
+    assert item["is_dir"] is False
+    assert item["children"] == []
+
+
 def test_execute_download_moves_file_and_marks_archived(client: TestClient, tmp_path: Path) -> None:
     _archive_dir, data_dir = _configure(client, tmp_path)
     source = tmp_path / "downloads" / "某漫画.zip"

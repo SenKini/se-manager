@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import sqlite3
+from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 
@@ -48,7 +49,25 @@ def preflight(conn: sqlite3.Connection) -> dict[str, Any]:
 
 
 def list_downloads(conn: sqlite3.Connection) -> dict[str, Any]:
-    return download_queries.list_archivable(conn)
+    listed = download_queries.list_archivable(conn)
+    return {**listed, "items": [_with_children(item) for item in listed["items"]]}
+
+
+def _with_children(row: Mapping[str, Any]) -> dict[str, Any]:
+    """「已下载路径」是目录时把直接条目带出来，供勾选为二级（R-015 / R-036）。
+
+    只扫一层，且读取失败（权限/占用/刚被删）只让这条没有二级可选，不影响整份清单。
+    """
+    item = dict(row)
+    path = Path(str(item.get("path") or ""))
+    item["is_dir"] = path.is_dir()
+    item["children"] = []
+    if item["is_dir"]:
+        try:
+            item["children"] = [entry.to_dict() for entry in files.list_entries(path)]
+        except (files.MoveError, OSError):
+            item["children"] = []
+    return item
 
 
 def list_subdirs(conn: sqlite3.Connection, raw_path: object = None) -> dict[str, Any]:
