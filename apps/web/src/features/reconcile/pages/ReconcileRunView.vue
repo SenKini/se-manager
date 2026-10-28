@@ -160,9 +160,6 @@ onBeforeUnmount(stopPolling)
       <el-button type="primary" :loading="starting || running" @click="start">
         {{ finished ? '重新检查' : '开始检查' }}
       </el-button>
-      <span class="fright hint">
-        检查范围：{{ dirLabel }}全量；只读，不修改任何数据。{{ scopeNote(dirType) }}
-      </span>
     </section>
 
     <section class="content">
@@ -214,7 +211,6 @@ onBeforeUnmount(stopPolling)
   color: var(--mute);
 }
 
-.hint,
 .dim {
   font-size: 11.5px;
   color: var(--mute-2);
