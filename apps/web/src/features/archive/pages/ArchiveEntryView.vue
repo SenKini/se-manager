@@ -50,7 +50,7 @@ function startDownloadArchive() {
     display_path: row.path ?? '',
     size_bytes: 0,
     modified_at: '',
-    child_options: [],
+    child_options: row.children ?? [],
   }))
   saveBatch({ source: 'download', items })
   void router.push({ name: 'archive-review' })
@@ -183,9 +183,13 @@ onMounted(load)
             >
           </el-table-column>
           <el-table-column label="已下载路径" min-width="220">
-            <template #default="{ row }"
-              ><span class="t2">{{ row.path ?? '—' }}</span></template
-            >
+            <template #default="{ row }">
+              <span class="t2">{{ row.path ?? '—' }}</span>
+              <!-- 目录型记录可以拆二级，标一下免得和单文件记录混着看（R-036）。 -->
+              <el-tag v-if="row.is_dir" size="small" effect="plain" data-test="dir-tag"
+                >目录</el-tag
+              >
+            </template>
           </el-table-column>
           <template #empty>没有可归档的下载记录，先在下载记录里把状态推进为「待归档」。</template>
         </el-table>

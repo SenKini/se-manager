@@ -23,6 +23,9 @@ export interface ArchivableDownload {
   date: string | null
   path: string | null
   type_label: string | null
+  /** 已下载路径是目录时为真，此时 `children` 是它的直接条目（R-015 / R-036）。 */
+  is_dir: boolean
+  children: ScanChildOption[]
 }
 
 export interface ArchiveSubdir {

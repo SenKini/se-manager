@@ -6,7 +6,7 @@ import { expect, vi } from 'vitest'
 import * as archiveApi from '@/features/archive/api'
 import ArchiveEntryView from '@/features/archive/pages/ArchiveEntryView.vue'
 import ArchiveResultDialog from '@/features/archive/components/ArchiveResultDialog.vue'
-import type { ArchiveBatchItem, Preflight } from '@/features/archive/types'
+import type { ArchivableDownload, ArchiveBatchItem, Preflight } from '@/features/archive/types'
 import * as authorApi from '@/features/author/api'
 import * as dictionaryApi from '@/features/dictionary/api'
 import { dictNode, resourceTypeNode } from './fixtures'
@@ -59,24 +59,39 @@ export async function mountWith(component: unknown, path: string) {
   return { wrapper, router }
 }
 
+/** 可归档下载记录：默认是单文件；目录型用 `directoryDownload()`。 */
+export function downloadRecord(overrides: Partial<ArchivableDownload> = {}): ArchivableDownload {
+  return {
+    id: 1,
+    url: 'https://example.com/comic',
+    author: '某某',
+    type_id: 201,
+    date: '2026-01-31',
+    path: 'D:/arc/Comic.zip',
+    type_label: '漫画',
+    is_dir: false,
+    children: [],
+    ...overrides,
+  }
+}
+
+/** 已下载路径是目录的记录：带两个可直接勾选的二级条目（R-015 / R-036）。 */
+export function directoryDownload(): ArchivableDownload {
+  return downloadRecord({
+    path: 'D:/arc/某动画',
+    is_dir: true,
+    children: [
+      { name: '01.mp4', path: 'D:/arc/某动画/01.mp4', is_dir: false, size_bytes: 10 },
+      { name: '02.mp4', path: 'D:/arc/某动画/02.mp4', is_dir: false, size_bytes: 20 },
+    ],
+  })
+}
+
 /** 归档相关接口的默认桩数据；调用方需先用 vi.mock 声明同名模块。 */
 export function primeArchiveMocks(): void {
   const api = vi.mocked(archiveApi)
   api.fetchPreflight.mockResolvedValue(preflight)
-  api.listArchiveDownloads.mockResolvedValue({
-    items: [
-      {
-        id: 1,
-        url: 'https://example.com/comic',
-        author: '某某',
-        type_id: 201,
-        date: '2026-01-31',
-        path: 'D:/arc/Comic.zip',
-        type_label: '漫画',
-      },
-    ],
-    total: 1,
-  })
+  api.listArchiveDownloads.mockResolvedValue({ items: [downloadRecord()], total: 1 })
   api.previewCodes.mockResolvedValue({ codes: ['COMIC_000001'], children: [[]] })
   api.precheckArchive.mockResolvedValue({
     ok: true,

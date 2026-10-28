@@ -11,6 +11,7 @@ import * as fieldApi from '@/features/field/api'
 import {
   batchItem,
   childBatch,
+  directoryDownload,
   mountWith,
   primeArchiveMocks,
   saveBatch,
@@ -85,6 +86,22 @@ describe('ArchiveEntryView 空选', () => {
     expect(router.currentRoute.value.name).toBe('archive')
     expect(sessionStorage.getItem('se-manager:archive-batch')).toBeNull()
     expect(document.body.textContent).toContain('请先勾选要归档的下载记录')
+  })
+})
+
+describe('ArchiveEntryView 目录型记录', () => {
+  it('路径是目录时标「目录」并把直接条目带进确认清单', async () => {
+    api.listArchiveDownloads.mockResolvedValue({ items: [directoryDownload()], total: 1 })
+    const { wrapper, router } = await mountWith(ArchiveEntryView, '/archive')
+
+    expect(wrapper.find('[data-test="dir-tag"]').text()).toContain('目录')
+    await wrapper.get('[data-test="entry-select-all"]').trigger('click')
+    await wrapper.get('[data-test="start-download"]').trigger('click')
+    await flushPromises()
+
+    expect(router.currentRoute.value.name).toBe('archive-review')
+    const saved = JSON.parse(sessionStorage.getItem('se-manager:archive-batch') ?? '{}')
+    expect(saved.items[0].child_options).toHaveLength(2)
   })
 })
 
