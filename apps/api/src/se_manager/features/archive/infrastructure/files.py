@@ -40,6 +40,30 @@ def scan_directory(scope: Path) -> list[ScanEntry]:
     return entries
 
 
+def list_entries(scope: Path) -> list[ScanEntry]:
+    """列一个目录下的**直接条目**（只一层），给下载来源拆二级用（R-015）。
+
+    与 `scan_directory` 的区别：不递归、不算整棵子树大小——下载目录里可能有上万个文件，
+    走 `_tree_size` 会把「列一下有什么」变成一次全量深扫。
+    """
+    if not scope.is_dir():
+        raise MoveError(f"目录不存在: {scope}")
+    entries: list[ScanEntry] = []
+    for child in sorted(scope.iterdir(), key=_sort_key):
+        stat = child.stat()
+        entries.append(
+            ScanEntry(
+                name=child.name,
+                path=str(child),
+                is_dir=child.is_dir(),
+                size_bytes=0 if child.is_dir() else stat.st_size,
+                modified_at=datetime.fromtimestamp(stat.st_mtime).strftime(TIME_FORMAT),
+                children=(),
+            )
+        )
+    return entries
+
+
 def list_dir_nodes(scope: Path) -> list[DirNode]:
     """只列直接子目录，带上是否有下一层与直接条目数（懒加载目录树用，不递归统计大小）。"""
     if not scope.is_dir():

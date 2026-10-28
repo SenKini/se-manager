@@ -121,3 +121,27 @@ def test_rename_path_moves_within_parent(tmp_path: Path) -> None:
     assert renamed == tmp_path / "02.mp4"
     with pytest.raises(files.MoveError, match="不合法"):
         files.rename_path(renamed, "a/b.mp4")
+
+
+def test_list_entries_returns_direct_children_only(tmp_path: Path) -> None:
+    scope = tmp_path / "下载目录"
+    (scope / "子目录").mkdir(parents=True)
+    (scope / "01.mp4").write_text("abcd", encoding="utf-8")
+    (scope / "子目录" / "更深层.mp4").write_text("x", encoding="utf-8")
+
+    entries = files.list_entries(scope)
+
+    assert [entry.name for entry in entries] == ["子目录", "01.mp4"]
+    assert entries[0].is_dir is True
+    # 只扫一层：不带 children、也不递归统计大小
+    assert entries[0].children == ()
+    assert entries[0].size_bytes == 0
+    assert entries[1].size_bytes == 4
+
+
+def test_list_entries_rejects_file_scope(tmp_path: Path) -> None:
+    scope = tmp_path / "单文件.mp4"
+    scope.write_text("x", encoding="utf-8")
+
+    with pytest.raises(files.MoveError, match="目录不存在"):
+        files.list_entries(scope)
