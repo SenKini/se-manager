@@ -177,11 +177,57 @@ def test_download_children_execute_creates_level1(client: TestClient, tmp_path: 
     children = client.get(f"/api/resources/{resource_id}/children").json()
     assert children["total"] == 2
     assert {child["level"] for child in children["items"]} == {1}
-    # 两个子文件都还在父目录里，未被勾选的 03.mp4 也原样保留
+    # 勾选的两个按自身编号改名，未被勾选的 03.mp4 原样保留
     moved_dir = data_dir / "ANIME_000001"
-    assert {path.name for path in moved_dir.iterdir()} == {"01.mp4", "02.mp4", "03.mp4"}
+    assert {path.name for path in moved_dir.iterdir()} == {
+        "episode_000001.mp4",
+        "episode_000002.mp4",
+        "03.mp4",
+    }
     by_alias = {child["alias"]: child for child in children["items"]}
-    assert by_alias["第一集"]["file_path"] == str(moved_dir / "01.mp4")
+    assert by_alias["第一集"]["file_path"] == str(moved_dir / "episode_000001.mp4")
+
+
+def test_execute_child_code_name_renames_children(client: TestClient, tmp_path: Path) -> None:
+    """二级按自身编号改名：末段 == 编号 + 后缀，没勾选的同目录条目不动（R-017 / D-05）。"""
+    _archive_dir, data_dir = _configure(client, tmp_path)
+    folder = tmp_path / "downloads" / "某动画"
+    folder.mkdir(parents=True)
+    for name in ("01.mp4", "02.mp4", "海报.jpg"):
+        (folder / name).write_text("a", encoding="utf-8")
+    (folder / "花絮").mkdir()
+    record = _download(client, folder, type_id=ANIME)
+
+    response = client.post(
+        "/api/archive/execute",
+        json={
+            "source": "download",
+            "items": [
+                {
+                    "download_id": record["id"],
+                    "title": "某动画",
+                    "type_id": ANIME,
+                    "children": [{"name": "01.mp4"}, {"name": "花絮"}],
+                }
+            ],
+        },
+    )
+
+    assert response.status_code == 200, response.text
+    resource_id = response.json()["items"][0]["resource_id"]
+    children = client.get(f"/api/resources/{resource_id}/children").json()
+    by_code = {child["code"]: child for child in children["items"]}
+    assert set(by_code) == {"episode_000001", "episode_000002"}
+    assert Path(by_code["episode_000001"]["file_path"]).name == "episode_000001.mp4"
+    # 目录型二级没有后缀，落盘名就是编号本身
+    assert Path(by_code["episode_000002"]["file_path"]).name == "episode_000002"
+    moved_dir = data_dir / "ANIME_000001"
+    assert {path.name for path in moved_dir.iterdir()} == {
+        "episode_000001.mp4",
+        "episode_000002",
+        "02.mp4",
+        "海报.jpg",
+    }
 
 
 def test_execute_download_moves_file_and_marks_archived(client: TestClient, tmp_path: Path) -> None:
@@ -254,7 +300,9 @@ def test_execute_scan_creates_children_with_inherited_fields(
     item = response.json()["items"][0]
     assert item["code"] == "ANIME_000001"
     assert len(item["children"]) == 2
-    assert (data_dir / "ANIME_000001" / "01.mp4").is_file()
+    assert (data_dir / "ANIME_000001" / "episode_000001.mp4").is_file()
+    # 标题由改名前的路径推出来，不会因为改名变成编号
+    assert {child["title"] for child in item["children"]} == {"第一集", "02"}
     children = client.get(f"/api/resources/{item['resource_id']}/children").json()
     assert len(children["items"]) == 2
     assert {child["level"] for child in children["items"]} == {1}
@@ -263,6 +311,56 @@ def test_execute_scan_creates_children_with_inherited_fields(
     assert first["correction_id"] == 601
     detail = client.get(f"/api/resources/{first['id']}").json()
     assert [extra["value"] for extra in detail["extras"]] == ["01"]
+
+
+def test_execute_child_rename_rollback_restores_names(
+    client: TestClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """二级改名后写资源失败：文件名逆序改回原名，源目录整体搬回（R-017）。"""
+    archive_dir, data_dir = _configure(client, tmp_path)
+    folder = archive_dir / "某动画"
+    folder.mkdir()
+    for name in ("01.mp4", "02.mp4", "03.mp4"):
+        (folder / name).write_text("a", encoding="utf-8")
+
+    from se_manager.features.archive.application import writer
+    from se_manager.features.resource.application.errors import ValidationError
+
+    original = writer.create_resource
+    calls = {"count": 0}
+
+    def flaky(*args: object, **kwargs: object) -> dict[str, object]:
+        calls["count"] += 1
+        # 第 1 次建一级资源，第 2、3 次建两个二级：让第二个二级写入失败
+        if calls["count"] == 3:
+            raise ValidationError("注入的二级写入失败")
+        return original(*args, **kwargs)  # type: ignore[arg-type]
+
+    monkeypatch.setattr(writer, "create_resource", flaky)
+
+    response = client.post(
+        "/api/archive/execute",
+        json={
+            "source": "scan",
+            "items": [
+                {
+                    "path": str(folder),
+                    "title": "某动画",
+                    "type_id": ANIME,
+                    "children": [{"name": "01.mp4"}, {"name": "02.mp4"}],
+                }
+            ],
+        },
+    )
+
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert (body["succeeded"], body["failed"]) == (0, 1)
+    assert "注入的二级写入失败" in body["errors"][0]["reason"]
+    # 两个二级都已改成编号，回滚把它们逆序改回原名，再把整个目录搬回归档目录
+    assert {path.name for path in folder.iterdir()} == {"01.mp4", "02.mp4", "03.mp4"}
+    assert list(data_dir.iterdir()) == []
+    assert client.get("/api/resources").json()["total"] == 0
 
 
 def test_execute_single_file_source_with_children_fails(client: TestClient, tmp_path: Path) -> None:

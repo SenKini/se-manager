@@ -1,4 +1,4 @@
-"""归档写入：分配编号、搬文件、创建一级/二级资源，任一步失败回滚文件移动。"""
+"""归档写入：分配编号、搬文件、创建一级/二级资源，任一步失败回滚文件移动与二级改名。"""
 
 from __future__ import annotations
 
@@ -30,6 +30,16 @@ class Prepared:
     cover_path: str | None
     extras: tuple[Mapping[str, Any], ...]
     children: tuple[models.ArchiveChildInput, ...] = ()
+
+
+@dataclass(slots=True, frozen=True)
+class PlannedChild:
+    """一条二级条目落盘前的全部决定：编号、改名后的路径、标题、类型（R-017 / D-05）。"""
+
+    path: Path
+    code: str
+    type_id: int | None
+    title: str
 
 
 def archive_one(
@@ -92,41 +102,78 @@ def _create_children(
     if not moved.is_dir():
         raise ArchiveInvalidError("单文件一级资源不能包含二级条目")
     records: list[dict[str, Any]] = []
-    for child in prepared.children:
-        child_path = moved / child.name
-        if not child_path.exists():
-            raise models.ArchiveValidationError(f"二级条目不存在: {child.name}")
-        detail = _create_child(conn, child_path, parent_id, child, prepared, log_source)
-        records.append(
-            {
-                "resource_id": int(detail["id"]),
-                "code": str(detail["code"]),
-                "title": str(detail["title"]),
-            }
-        )
+    renamed: list[tuple[Path, str]] = []
+    try:
+        for child in prepared.children:
+            original = moved / child.name
+            if not original.exists():
+                raise models.ArchiveValidationError(f"二级条目不存在: {child.name}")
+            planned = _plan_child(conn, original, moved, prepared, child)
+            if planned.path != original:
+                renamed.append((planned.path, original.name))
+            detail = _create_child(conn, planned, parent_id, child, prepared, log_source)
+            records.append(
+                {
+                    "resource_id": int(detail["id"]),
+                    "code": str(detail["code"]),
+                    "title": str(detail["title"]),
+                }
+            )
+    except BaseException:
+        # `archive_one` 的 move_back 只搬目录，改过的二级文件名得自己还原。
+        _undo_renames(renamed)
+        raise
     return records
+
+
+def _plan_child(
+    conn: sqlite3.Connection,
+    original: Path,
+    moved: Path,
+    prepared: Prepared,
+    child: models.ArchiveChildInput,
+) -> PlannedChild:
+    """把标题、编号、改名后的路径一次算好再动磁盘（R-017 / D-05）。
+
+    标题必须用**改名前的路径**推：改名后 `default_title` 拿到的是编号而不是「第一集」。
+    """
+    resolved_type = child_type_id(conn, prepared.type_id, child.type_id)
+    code = allocate_code(conn, resolved_type)
+    target = models.naming_target(original, moved, code)
+    path = original if target == original else files.rename_path(original, target.name)
+    return PlannedChild(
+        path=path,
+        code=code,
+        type_id=resolved_type,
+        title=models.require_title(child.title, original),
+    )
+
+
+def _undo_renames(renames: list[tuple[Path, str]]) -> None:
+    """逆序改回原名：正序可能撞上后一条条目改名后腾出来的名字。"""
+    for current, original_name in reversed(renames):
+        files.rename_path(current, original_name)
 
 
 def _create_child(
     conn: sqlite3.Connection,
-    child_path: Path,
+    planned: PlannedChild,
     parent_id: int,
     child: models.ArchiveChildInput,
     prepared: Prepared,
     log_source: str,
 ) -> dict[str, Any]:
-    resolved_type = child_type_id(conn, prepared.type_id, child.type_id)
     return create_resource(
         conn,
-        code=allocate_code(conn, resolved_type),
-        title=models.require_title(child.title, child_path),
-        type_id=resolved_type,
+        code=planned.code,
+        title=planned.title,
+        type_id=planned.type_id,
         author_id=prepared.author_id if child.author_id is None else child.author_id,
         correction_id=child.correction_id,
         alias=child.alias,
         date=child.date or prepared.date,
         cover_path=child.cover_path,
-        file_path=str(child_path),
+        file_path=str(planned.path),
         remark=child.remark,
         extras=list(child.extras) if child.extras else None,
         parent_id=parent_id,
