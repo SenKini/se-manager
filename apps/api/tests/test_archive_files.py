@@ -145,3 +145,34 @@ def test_list_entries_rejects_file_scope(tmp_path: Path) -> None:
 
     with pytest.raises(files.MoveError, match="目录不存在"):
         files.list_entries(scope)
+
+
+def test_prune_empty_dir_removes_emptied_directory(tmp_path: Path) -> None:
+    scope = tmp_path / "2025冬番"
+    scope.mkdir()
+
+    assert files.prune_empty_dir(scope, protected=(tmp_path / "media",)) is True
+    assert not scope.exists()
+
+
+def test_prune_empty_dir_keeps_directory_with_entries(tmp_path: Path) -> None:
+    scope = tmp_path / "2025冬番"
+    scope.mkdir()
+    (scope / "没勾选.mp4").write_text("a", encoding="utf-8")
+
+    assert files.prune_empty_dir(scope, protected=()) is False
+    assert scope.is_dir()
+    assert (scope / "没勾选.mp4").is_file()
+
+
+def test_prune_empty_dir_never_touches_protected_or_missing(tmp_path: Path) -> None:
+    main = tmp_path / "archive"
+    main.mkdir()
+    missing = tmp_path / "不存在"
+    single = tmp_path / "单文件.mp4"
+    single.write_text("x", encoding="utf-8")
+
+    assert files.prune_empty_dir(main, protected=(main,)) is False
+    assert files.prune_empty_dir(missing, protected=(main,)) is False
+    assert files.prune_empty_dir(single, protected=(main,)) is False
+    assert main.is_dir()

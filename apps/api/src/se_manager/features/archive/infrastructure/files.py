@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import os
 import shutil
+from collections.abc import Iterable
 from datetime import datetime
 from pathlib import Path
 
@@ -131,6 +132,22 @@ def move_back(moved: Path, original: Path) -> None:
         raise MoveError(f"回滚失败，文件停留在 {moved}: {error}") from error
 
 
+def prune_empty_dir(path: Path, *, protected: Iterable[Path]) -> bool:
+    """删掉搬空的源目录；非空、不是目录、命中保护清单都原样保留（R-031）。
+
+    只清一层：归档搬走的是 `path` 的直接条目，孙目录是否跟着变空不归这一趟管。
+    """
+    if not path.is_dir() or any(_same_path(path, guard) for guard in protected):
+        return False
+    try:
+        if any(path.iterdir()):
+            return False
+        path.rmdir()
+    except OSError:
+        return False
+    return True
+
+
 def rename_path(path: Path, new_name: str) -> Path:
     """在父目录内改名（二级改名同步磁盘，R-021）。"""
     clean = new_name.strip()
@@ -144,6 +161,11 @@ def rename_path(path: Path, new_name: str) -> Path:
     except OSError as error:
         raise MoveError(f"改名失败: {error}") from error
     return target
+
+
+def _same_path(left: Path, right: Path) -> bool:
+    """两条路径是否指向同一个目录（Windows 下大小写与盘符不敏感）。"""
+    return os.path.normcase(str(left.resolve())) == os.path.normcase(str(right.resolve()))
 
 
 def _make_entry(path: Path, *, with_children: bool) -> ScanEntry:

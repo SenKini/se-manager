@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from se_manager.core.logfmt import field
 from se_manager.features.archive.domain import models
 
 
@@ -28,6 +29,18 @@ def source_log_label(source: str) -> str:
 
 def mode_label(mode: str) -> str:
     return "覆盖" if mode == models.MODE_REPLACE else "增量"
+
+
+def summary_fields(mode: str, succeeded: int, failed: int, pruned: int) -> list[str]:
+    """归档完成日志的「执行后」段：清理空目录只有真清掉了才出现一行。"""
+    rows = [
+        field("模式", mode_label(mode)),
+        field("成功", f"{succeeded} 条"),
+        field("失败", f"{failed} 条"),
+    ]
+    if pruned:
+        rows.append(field("清理空目录", f"{pruned} 个"))
+    return rows
 
 
 def optional_int(value: object) -> int | None:

@@ -65,8 +65,10 @@ def execute_batch(
     archive_dir = context.require_main_dir(database, DIR_TYPE_ARCHIVE, "归档目录", "无法扫描归档")
     if normalized_mode == models.MODE_REPLACE:
         return _execute_replace(database, normalized_source, inputs, data_dir, archive_dir)
-    succeeded, failed = _run_items(database, normalized_source, inputs, data_dir, archive_dir)
-    _write_summary(database, normalized_source, normalized_mode, 0, succeeded, failed)
+    succeeded, failed, pruned = _run_items(
+        database, normalized_source, inputs, data_dir, archive_dir
+    )
+    _write_summary(database, normalized_source, normalized_mode, 0, succeeded, failed, pruned)
     return _result(normalized_source, normalized_mode, 0, succeeded, failed)
 
 
@@ -112,6 +114,7 @@ def _execute_replace(
     staged = None
     succeeded: list[dict[str, Any]] = []
     placed: list[tuple[Path, Path]] = []
+    pruned = 0
     try:
         with database.transaction() as conn:
             dropped = replacement.drop_author_resources(conn, inputs, data_dir)
@@ -119,8 +122,11 @@ def _execute_replace(
             for item, issue in zip(inputs, report.items, strict=True):
                 if issue.resolved is None:
                     raise ArchiveInvalidError(f"预检结果缺失: {issue.title}")
-                record = _archive(conn, source, item, issue.resolved, data_dir)
+                record, cleaned = _archive(
+                    conn, source, item, issue.resolved, data_dir, archive_dir
+                )
                 succeeded.append(record)
+                pruned += cleaned
                 placed.append((Path(str(record["file_path"])), issue.resolved.source))
     except BaseException:
         _undo_moves(placed)
@@ -130,7 +136,7 @@ def _execute_replace(
     if staged is not None:
         staged.discard()
     replaced = dropped.deleted
-    _write_summary(database, source, models.MODE_REPLACE, replaced, succeeded, [])
+    _write_summary(database, source, models.MODE_REPLACE, replaced, succeeded, [], pruned)
     return _result(source, models.MODE_REPLACE, replaced, succeeded, [])
 
 
@@ -166,19 +172,17 @@ def _write_summary(
     replaced: int,
     succeeded: list[dict[str, Any]],
     failed: list[dict[str, Any]],
+    pruned: int,
 ) -> None:
     before = [field("覆盖删除", f"{replaced} 条")] if mode == models.MODE_REPLACE else []
+    after = labels.summary_fields(mode, len(succeeded), len(failed), pruned)
     with database.transaction() as conn:
         write_log(
             conn,
             content=entry(
                 f"归档完成：{labels.source_label(source)}",
                 before=before,
-                after=[
-                    field("模式", labels.mode_label(mode)),
-                    field("成功", f"{len(succeeded)} 条"),
-                    field("失败", f"{len(failed)} 条"),
-                ],
+                after=after,
             ),
         )
 
@@ -189,10 +193,14 @@ def _run_items(
     inputs: list[models.ArchiveItemInput],
     data_dir: Path,
     archive_dir: Path,
-) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
-    """逐条先只读预检、再独立事务写入：一条失败只回滚该条并写 WARN（R-006）。"""
+) -> tuple[list[dict[str, Any]], list[dict[str, Any]], int]:
+    """逐条先只读预检、再独立事务写入：一条失败只回滚该条并写 WARN（R-006）。
+
+    第三个返回值是顺手清理掉的空源目录数，交给 `_write_summary` 记进汇总日志。
+    """
     succeeded: list[dict[str, Any]] = []
     failed: list[dict[str, Any]] = []
+    pruned = 0
     for index, item in enumerate(inputs):
         with database.session() as conn:
             report = precheck.check_items(
@@ -204,10 +212,14 @@ def _run_items(
             continue
         try:
             with database.transaction() as conn:
-                succeeded.append(_archive(conn, source, item, check.resolved, data_dir))
+                record, cleaned = _archive(
+                    conn, source, item, check.resolved, data_dir, archive_dir
+                )
+                succeeded.append(record)
+                pruned += cleaned
         except _ARCHIVE_ERRORS as error:
             _report_failure(database, source, index, item, str(error), failed)
-    return succeeded, failed
+    return succeeded, failed, pruned
 
 
 def _prepared(item: models.ArchiveItemInput, resolved: precheck.Resolved) -> writer.Prepared:
@@ -231,8 +243,13 @@ def _archive(
     item: models.ArchiveItemInput,
     resolved: precheck.Resolved,
     data_dir: Path,
-) -> dict[str, Any]:
-    """写入一条归档：搬文件 + 建资源（下载来源顺带把状态改成 103）。"""
+    archive_dir: Path,
+) -> tuple[dict[str, Any], int]:
+    """写入一条归档：搬文件 + 建资源（下载来源顺带把状态改成 103）。
+
+    返回（资源详情，清理掉的空源目录数）。源目录搬空后顺手删掉，只清一层，
+    两个主目录受 `protected` 保护，绝不删。
+    """
     detail = writer.archive_one(
         conn,
         resolved.source,
@@ -240,8 +257,9 @@ def _archive(
         data_dir,
         labels.source_log_label(source),
     )
+    pruned = int(files.prune_empty_dir(resolved.source.parent, protected=(data_dir, archive_dir)))
     if resolved.download_id is None:
-        return detail
+        return detail, pruned
     repository.update_download_status(conn, resolved.download_id, STATUS_ARCHIVED)
     write_log(
         conn,
@@ -255,7 +273,7 @@ def _archive(
             ],
         ),
     )
-    return {**detail, "download_id": resolved.download_id, "url": resolved.url}
+    return {**detail, "download_id": resolved.download_id, "url": resolved.url}, pruned
 
 
 def _report_failure(

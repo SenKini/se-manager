@@ -751,3 +751,44 @@ def test_replace_rolls_back_files_and_rows_when_write_fails(
     assert old_dir.is_dir() and (old_dir / "01.mp4").is_file()
     for scope in scopes:
         assert (scope / "01.mp4").is_file()
+
+
+def test_execute_empty_dir_is_pruned_after_last_item(client: TestClient, tmp_path: Path) -> None:
+    """源子目录的最后一条归档后，该子目录被清掉；主目录本身不动（R-031）。"""
+    archive_dir, data_dir = _configure(client, tmp_path)
+    scope = archive_dir / "2025冬番"
+    (scope / "某动画").mkdir(parents=True)
+
+    response = client.post(
+        "/api/archive/execute",
+        json={"source": "scan", "items": [{"path": str(scope / "某动画"), "title": "某动画"}]},
+    )
+
+    assert response.status_code == 200, response.text
+    assert (data_dir / "OTHER_000001").is_dir()
+    assert not scope.exists()
+    assert archive_dir.is_dir()
+    log = client.get("/api/logs", params={"keyword": "归档完成"}).json()["items"][0]
+    content = client.get(f"/api/logs/{log['id']}").json()["content"]
+    assert "清理空目录" in str(content)
+
+
+def test_execute_empty_dir_left_alone_when_siblings_remain(
+    client: TestClient, tmp_path: Path
+) -> None:
+    """同目录还有其它条目时源目录保留，也不算失败（R-031）。"""
+    archive_dir, _data_dir = _configure(client, tmp_path)
+    scope = archive_dir / "2025冬番"
+    (scope / "某动画").mkdir(parents=True)
+    (scope / "另一部").mkdir()
+
+    response = client.post(
+        "/api/archive/execute",
+        json={"source": "scan", "items": [{"path": str(scope / "某动画"), "title": "某动画"}]},
+    )
+
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert (body["succeeded"], body["failed"]) == (1, 0)
+    assert scope.is_dir()
+    assert (scope / "另一部").is_dir()
