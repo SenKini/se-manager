@@ -5,9 +5,9 @@
 
 ## 当前
 
-- 里程碑：M6 归档与层级规则（第 6 / 7）
-- 当前任务：等 `tasks/M6.md` 展开后从 S1 开工
-- 上次更新：2026-10-28（M5 全部 26 个任务完成；M6 任务表已展开，未动代码）
+- 里程碑：M7 文案与一致性收口（第 7 / 7）
+- 当前任务：等 `tasks/M7.md` 展开后从 S1 开工
+- 上次更新：2026-10-28（M6 全部 30 个任务完成，R-014/015/016/017/030/031/036 落地）
 
 ## 已完成
 
@@ -22,9 +22,14 @@
   批量删除与「全选当前筛选结果」接 `lib/chunk.ts` / `lib/selectAll.ts`；卡片封面端点 `GET /resources/{id}/cover`。
 - M5 前端稳健与只读态（26 任务）：四个新逻辑落点 `archive/useArchiveResult.ts`、`archive/useUnsavedGuard.ts`、
   `components/DateField.vue`、`lib/formErrors.ts` + `lib/confirm.ts`；103 只读、空选不再等于全选、失败项保留。
+- M6 归档与层级规则（30 任务）：`checks.child_issues` 的 `parent_file_type` 成为「单文件不产二级」唯一规则来源；
+  `files.list_entries`（只扫一层）让下载来源目录能拆二级；二级作者逐条可选（`PlannedChild` 之外的前端接线）；
+  `writer._plan_child` 改二级按自身编号命名并带逆序改名回滚；`files.prune_empty_dir` 清理搬空的源目录；
+  失败项在清单行内标「失败 / 移除」。
 - 计划落盘（九份文件）；36 项问题 + 1 项缺口编号为 R-001…R-037；10 条待确认锁定为 D-04…D-13，
   未决追加 Q-11…Q-19（Q-15/Q-16 属 M5，Q-17/Q-18/Q-19 属 M6）。
 - 门禁基线：后端 234 用例、前端 116 用例、ruff/mypy/import-linter/体积预算全绿。
+- 当前水位（M6 收尾）：后端 251 用例、前端 126 用例，十道门禁全绿。
 
 ## 未决 / 阻塞
 
@@ -35,19 +40,16 @@
   **`pnpm check` 在本机因此无法直接跑通**，需要用户在自己环境确认一次。
 - Q-11（R-005 只拦导入预检、不拦手工编辑）与 Q-12（导入更新下载记录时空状态继承库中值）按建议默认执行，
   若用户否决：Q-11 只影响 `resource/application/checks.py` 的调用点，Q-12 要回退 `preflight/download.py::_status_id`。
-- 预算余量吃紧的文件：`resource/application/commands.py` 293 行、`resource/infrastructure/repository.py` 295 行
-  （M4 若往这两处加参数必须先拆）。
+- 预算余量吃紧的文件：`resource/infrastructure/repository.py` 295 行、
+  `archive/application/commands.py` 299 行（再往这两处加东西必须先拆）；
+  `resource/application/commands.py` 已由 293 降到 280（S1 把规则挪去了 `checks.py`）。
 
 ## 下一步
 
-1. 按 `tasks/M6.md` 从 **S1 单文件不开二级（T601）** 开工：规则只写进 `checks.py` + `validation.py`，
-   `resource/application/commands.py`（293 行，只剩 7 行）只换成一行调用；归档侧已有三道拒绝，**只补用例不改代码**。
-2. S2 之前先建 `files.list_entries`（只扫一层）：`/archive/subdirs` 只列子目录且强制在归档主目录内，
-   `/archive/scan` 同理，都取不到下载记录路径下的条目。不要复用 `scan_directory`（`_tree_size` 会深扫整棵子树）。
-3. S4 改 `writer.py` 的二级命名（D-05）时记住两个坑：默认标题必须用**改名前的**路径推，`archive_one` 的
-   `move_back` **不还原已改的文件名**（改名要自带逆序回滚）；`test_archive_execute.py:184` 的 `01.mp4` 断言会必挂。
-4. 遗留口径：Q-17（空源目录只清一层 + 主目录受保护）、Q-18（失败项在清单行内移除）、
-   Q-19（改名撞同名则整条回滚）按建议默认执行。
+1. 按 `tasks/M7.md` 开工：R-025/R-028/R-029/R-033 + 文档同步。
+2. M6 留到 M7 的口径：归档侧说「单文件一级资源不能包含二级条目」、资源侧说「单文件资源不能包含二级资源」，
+   语义相同字面不同，两条既有断言各锁一句，统一时要一起改。
+3. 预算：`archive/application/commands.py` 只剩 1 行余量，M7 若动归档编排先拆 `labels.py` 或提新模块。
 
 ## 活跃偏离
 
