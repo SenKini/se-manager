@@ -12,7 +12,7 @@ import { executeArchive } from '../api'
 import { confirmArchive } from '../confirm'
 import { toInput } from '../mapping'
 import { clearBatch, loadBatch, saveBatch } from '../state'
-import { pruneItems } from '../useArchiveResult'
+import { pruneItems, removeKeys } from '../useArchiveResult'
 import { useArchiveOptions } from '../useArchiveOptions'
 import { useArchivePrecheck } from '../useArchivePrecheck'
 import { usePreviewCodes } from '../usePreviewCodes'
@@ -51,6 +51,8 @@ const running = ref(false)
 const error = ref('')
 const result = ref<ArchiveResult | null>(null)
 const resultVisible = ref(false)
+/** 上一次归档失败的条目：行内给「失败 / 移除」，移完即可重试其余条目（R-030）。 */
+const failedKeys = ref<string[]>([])
 
 /** 提交范围只认显式勾选：空选不等于全部（R-010）。 */
 const targets = computed(() => selected.value)
@@ -140,6 +142,7 @@ async function submit() {
   }
   running.value = true
   error.value = ''
+  failedKeys.value = []
   const payload = rows.map((item) => toInput(item))
   try {
     const preview = await archiveCheck.run(source, mode.value, payload)
@@ -163,13 +166,27 @@ async function submit() {
 function finishResult() {
   const outcome = pruneItems(items.value, submitted.value, result.value)
   items.value = outcome.items
+  failedKeys.value = outcome.failedKeys
   selected.value = []
   submitted.value = []
-  if (outcome.shouldClear) clearBatch()
-  else saveBatch({ source, items: items.value })
+  persist()
   markClean()
   reloadCodes()
   result.value = null
+}
+
+/** 写缓存：清单空了就整批清掉，否则存剩下的条目。 */
+function persist() {
+  if (items.value.length === 0) clearBatch()
+  else saveBatch({ source, items: items.value })
+}
+
+function removeItem(key: string) {
+  items.value = removeKeys(items.value, [key])
+  failedKeys.value = failedKeys.value.filter((item) => item !== key)
+  selected.value = selected.value.filter((row) => row.key !== key)
+  persist()
+  reloadCodes()
 }
 
 const backToEntry = () => router.push({ name: 'archive' })
@@ -242,9 +259,11 @@ onMounted(() => {
         :type-tree="typeTree"
         :author-options="authorOptions"
         :correction-options="correctionOptions"
+        :failed-keys="failedKeys"
         @selection-change="onSelectionChange"
         @edit="openEditor"
         @edit-child="openChildEditor"
+        @remove="removeItem"
       />
 
       <div v-if="items.length > 0" class="batchbar">

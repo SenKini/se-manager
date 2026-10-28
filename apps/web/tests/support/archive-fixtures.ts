@@ -159,14 +159,26 @@ export function childBatch(): ArchiveBatchItem {
   }
 }
 
-export function failedBatchItem(): ArchiveBatchItem {
+export function failedBatchItem(overrides: Partial<ArchiveBatchItem> = {}): ArchiveBatchItem {
   return {
     ...batchItem,
     key: 'download-2',
     download_id: 2,
     title: 'Fail',
     display_path: 'D:/arc/Fail.zip',
+    ...overrides,
   }
+}
+
+/** 归档执行桩：让给定下标的条目全部失败、其余都不算成功（`errors.index` 对应提交顺序）。 */
+export function primeFailures(indices: number[]): void {
+  vi.mocked(archiveApi).executeArchive.mockResolvedValue({
+    source: 'download',
+    succeeded: 0,
+    failed: indices.length,
+    items: [],
+    errors: indices.map((index) => ({ index, title: `条目${index}`, reason: '源路径不存在' })),
+  })
 }
 
 /** 归档执行桩：第一条成功、第二条失败（errors.index 对应提交顺序）。 */

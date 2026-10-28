@@ -3,15 +3,18 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import ArchiveResultDialog from '@/features/archive/components/ArchiveResultDialog.vue'
 import ArchiveReviewView from '@/features/archive/pages/ArchiveReviewView.vue'
+import { pruneItems, removeKeys } from '@/features/archive/useArchiveResult'
 import {
   batchItem,
   closeResult,
   failedBatchItem,
   mountWith,
   primeArchiveMocks,
+  primeFailures,
   primePartialFailure,
   saveBatch,
   saveBatchItems,
+  selectAllRows,
 } from './support/archive-fixtures'
 
 vi.mock('@/features/archive/api', () => ({
@@ -42,12 +45,6 @@ vi.mock('@/features/archive/confirm', () => ({
 }))
 
 type Mounted = Awaited<ReturnType<typeof mountWith>>
-
-/** 执行前必须先勾选条目（S3：空选不再等于全部）。 */
-async function selectAllRows(wrapper: Mounted['wrapper']) {
-  await wrapper.find('[data-test="select-all-rows"]').trigger('click')
-  await flushPromises()
-}
 
 async function goResources(wrapper: Mounted['wrapper']): Promise<void> {
   const dialog = wrapper.findComponent(ArchiveResultDialog)
@@ -100,6 +97,70 @@ describe('ArchiveReviewView result handling', () => {
 
     expect(sessionStorage.getItem('se-manager:archive-batch')).toBeNull()
     expect(wrapper.text()).toContain('一级 0 条')
+  })
+})
+
+describe('useArchiveResult 原语', () => {
+  it('pruneItems 的 failedKeys 只含失败项', () => {
+    const items = [batchItem, failedBatchItem()]
+    const result = {
+      source: 'download' as const,
+      succeeded: 1,
+      failed: 1,
+      items: [],
+      errors: [{ index: 1, title: 'Fail', reason: '源路径不存在' }],
+    }
+
+    const outcome = pruneItems(items, items, result)
+
+    expect(outcome.items.map((row) => row.key)).toEqual(['download-2'])
+    expect(outcome.failedKeys).toEqual(['download-2'])
+    expect(outcome.shouldClear).toBe(false)
+  })
+
+  it('removeKeys 只删给定 key，其它字段原样保留', () => {
+    const items = [batchItem, failedBatchItem()]
+
+    const kept = removeKeys(items, ['download-2'])
+
+    expect(kept).toEqual([batchItem])
+    expect(items).toHaveLength(2)
+  })
+})
+
+describe('ArchiveReviewView 失败项移除', () => {
+  it('部分失败后失败行带「失败」标记与「移除」按钮', async () => {
+    saveBatchItems([batchItem, failedBatchItem()])
+    primePartialFailure()
+    const { wrapper } = await mountWith(ArchiveReviewView, '/archive/review')
+    await selectAllRows(wrapper)
+    await wrapper.find('[data-test="execute-archive"]').trigger('click')
+    await flushPromises()
+    await closeResult(wrapper)
+
+    const failRow = wrapper.findAll('tbody tr').find((row) => row.text().includes('Fail'))
+    expect(failRow?.text()).toContain('失败')
+    expect(wrapper.findAll('[data-test="remove-item"]')).toHaveLength(1)
+  })
+
+  it('移除失败行后它不再进缓存，其余失败项仍在且不自动勾选', async () => {
+    const second = failedBatchItem({ key: 'download-3', download_id: 3, title: 'Fail2' })
+    saveBatchItems([batchItem, failedBatchItem(), second])
+    primeFailures([1, 2])
+    const { wrapper } = await mountWith(ArchiveReviewView, '/archive/review')
+    await selectAllRows(wrapper)
+    await wrapper.find('[data-test="execute-archive"]').trigger('click')
+    await flushPromises()
+    await closeResult(wrapper)
+
+    expect(wrapper.findAll('[data-test="remove-item"]')).toHaveLength(2)
+    await wrapper.findAll('[data-test="remove-item"]')[0]!.trigger('click')
+    await flushPromises()
+
+    const saved = JSON.parse(sessionStorage.getItem('se-manager:archive-batch') ?? 'null')
+    expect(saved.items.map((row: { key: string }) => row.key)).toEqual(['download-3'])
+    expect(wrapper.findAll('[data-test="remove-item"]')).toHaveLength(1)
+    expect(wrapper.find('[data-test="execute-archive"]').attributes('disabled')).toBeDefined()
   })
 })
 

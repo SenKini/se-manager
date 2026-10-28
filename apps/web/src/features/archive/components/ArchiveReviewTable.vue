@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { computed } from 'vue'
+
 import type { DictNode } from '@/features/dictionary/types'
 import { typeLabelOf } from '@/features/resource/typeOptions'
 
@@ -12,13 +14,19 @@ const props = defineProps<{
   typeTree: DictNode[]
   authorOptions: DictOption[]
   correctionOptions: DictOption[]
+  /** 上一次归档失败的条目 key：行内给「失败」标记与「移除」入口（R-030）。 */
+  failedKeys?: string[]
 }>()
 
 const emit = defineEmits<{
   'selection-change': [rows: ArchiveBatchItem[]]
   edit: [item: ArchiveBatchItem]
   'edit-child': [item: ArchiveBatchItem, childName: string]
+  remove: [key: string]
 }>()
+
+const failed = computed(() => new Set(props.failedKeys ?? []))
+const isFailed = (key: string) => failed.value.has(key)
 
 const itemTypeLabel = (value: number | null) => typeLabelOf(props.typeTree, value)
 const authorLabel = (value: number | null) =>
@@ -79,10 +87,20 @@ const correctionLabel = (value: number | null | undefined) =>
       <el-table-column label="二级" width="64">
         <template #default="{ row }">{{ row.children?.length ?? 0 }}</template>
       </el-table-column>
-      <el-table-column label="操作" width="90" fixed="right" align="right">
+      <el-table-column label="操作" width="150" fixed="right" align="right">
         <template #default="{ row }">
+          <el-tag v-if="isFailed(row.key)" type="danger" size="small">失败</el-tag>
           <el-button link type="primary" data-test="edit-item" @click="emit('edit', row)">
             编辑
+          </el-button>
+          <el-button
+            v-if="isFailed(row.key)"
+            link
+            type="danger"
+            data-test="remove-item"
+            @click="emit('remove', row.key)"
+          >
+            移除
           </el-button>
         </template>
       </el-table-column>
