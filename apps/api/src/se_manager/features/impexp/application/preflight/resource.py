@@ -44,6 +44,7 @@ def resource_row(
                 parent_level=int(parent.get("level") or 0),
                 parent_path=parent.get("file_path"),
                 child_path=file_path,
+                parent_file_type=parent.get("file_type_id"),
             )
         )
     extra_payload = extras_payload(context, type_id, extras, issues)

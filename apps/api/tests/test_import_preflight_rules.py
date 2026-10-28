@@ -100,6 +100,23 @@ def test_child_path_outside_parent_is_reported(client: TestClient, tmp_path: Pat
     assert "二级资源必须位于一级资源目录内" in str(error["message"])
 
 
+def test_file_parent_cannot_have_children(client: TestClient, tmp_path: Path) -> None:
+    cover = tmp_path / "cover.cbz"
+    cover.write_bytes(b"x")
+    created = client.post(
+        "/api/resources",
+        json={"title": "单文件", "type_id": COMIC, "file_path": str(cover)},
+    )
+    assert created.status_code == 201, created.text
+    error = _first_error(
+        client,
+        "resource",
+        _sheet(["标题*", "类型", "父资源编号"], [["二级", "漫画", created.json()["code"]]]),
+    )
+    assert error["row"] == 2
+    assert "单文件资源不能包含二级资源" in str(error["message"])
+
+
 def test_parent_pointing_to_child_is_reported(client: TestClient) -> None:
     created = client.post("/api/resources", json={"title": "一级", "type_id": ANIME})
     root_id = int(created.json()["id"])
