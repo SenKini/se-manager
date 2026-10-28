@@ -40,9 +40,10 @@
   **`pnpm check` 在本机因此无法直接跑通**，需要用户在自己环境确认一次。
 - Q-11（R-005 只拦导入预检、不拦手工编辑）与 Q-12（导入更新下载记录时空状态继承库中值）按建议默认执行，
   若用户否决：Q-11 只影响 `resource/application/checks.py` 的调用点，Q-12 要回退 `preflight/download.py::_status_id`。
-- 预算余量吃紧的文件：`resource/infrastructure/repository.py` 295 行、
-  `archive/application/commands.py` 299 行（再往这两处加东西必须先拆）；
-  `resource/application/commands.py` 已由 293 降到 280（S1 把规则挪去了 `checks.py`）。
+- 预算余量吃紧的文件：`archive/application/commands.py` 299 行（只剩 1 行，再往里加东西必须先拆）；
+  `resource/infrastructure/repository.py` 已由 295 降到 **267**（M6 拆走筛选后实测，旧数字作废）；
+  `resource/application/commands.py` 已由 293 降到 280（S1 把规则挪去了 `checks.py`）；
+  `writer.py` 134 → 181、`checks.py` 140 → 159（M6 的二级改名与 `parent_file_type` 规则）。
 
 ## 下一步
 
@@ -50,6 +51,8 @@
 2. M6 留到 M7 的口径：归档侧说「单文件一级资源不能包含二级条目」、资源侧说「单文件资源不能包含二级资源」，
    语义相同字面不同，两条既有断言各锁一句，统一时要一起改。
 3. 预算：`archive/application/commands.py` 只剩 1 行余量，M7 若动归档编排先拆 `labels.py` 或提新模块。
+4. M7 开工顺序建议：先 `lib/clipboard.ts` + `reconcile/collectPaths.ts` + `reconcile/scopeNote.ts`（三个新文件，不动语义），
+   再动 `ReconcileResultView.vue:159` 的按钮文案与范围（Q-20 定「当前分类全部」）；字典页按钮「新增三级」单独一批。
 
 ## 活跃偏离
 
