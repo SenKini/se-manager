@@ -202,6 +202,21 @@ def test_create_child_outside_parent_directory_rejected(client: TestClient, tmp_
     assert response.json()["code"] == "invalid_request"
 
 
+def test_file_parent_cannot_have_children(client: TestClient, tmp_path: Path) -> None:
+    cover = tmp_path / "cover.cbz"
+    cover.write_bytes(b"x")
+    parent = _create(client, type_id=COMIC, file_path=str(cover), title="单文件资源")
+    assert parent["file_type_id"] == 301
+
+    response = client.post(
+        "/api/resources",
+        json={"title": "二级", "type_id": COMIC, "parent_id": parent["id"]},
+    )
+
+    assert response.status_code == 400
+    assert response.json()["message"] == "单文件资源不能包含二级资源"
+
+
 def test_delete_parent_cascades_children_and_extras(
     client: TestClient, database: Database, tmp_path: Path
 ) -> None:

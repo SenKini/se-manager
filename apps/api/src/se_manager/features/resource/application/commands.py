@@ -107,7 +107,7 @@ def _prepare_storage(
     if move_file:
         normalized_path = placement.place_new_file(conn, normalized_path, resolved_code, parent)
     if parent is not None:
-        _ensure_inside_parent(parent, normalized_path)
+        validation.ensure_inside_parent(parent["file_path"], normalized_path)
     return normalized_path, resolved_code, parent
 
 
@@ -240,28 +240,15 @@ def _resolve_parent(
     file_path: str | None,
     type_id: int | None = None,
 ) -> Mapping[str, Any] | None:
-    """二级资源：父级存在、最多两级、文件落在父目录内、类型不越级（R-004/R-016）。"""
+    """二级资源：父级存在、不是单文件、最多两级、落在父目录内、类型不越级（R-004/R-014/R-016）。"""
     if parent_id is None:
         return None
     parent = repository.get_resource(conn, parent_id)
     if parent is None:
         raise ValidationError(f"父资源不存在: {parent_id}")
-    if int(parent["level"]) >= 1:
-        raise ValidationError("最多两级，二级资源下不能再挂子级")
     resolved = cast("Mapping[str, Any]", parent)
-    _ensure_inside_parent(resolved, file_path)
-    validation.ensure_child_type(conn, resolved["type_id"], type_id)
+    validation.ensure_child_placement(conn, resolved, type_id, file_path)
     return resolved
-
-
-def _ensure_inside_parent(parent: Mapping[str, Any], file_path: str | None) -> None:
-    parent_path = parent["file_path"]
-    if not file_path or not parent_path:
-        return
-    try:
-        Path(file_path).resolve().relative_to(Path(str(parent_path)).resolve())
-    except ValueError as exc:
-        raise ValidationError(f"二级资源必须位于一级资源目录内: {file_path}") from exc
 
 
 def _require_title(value: object) -> str:

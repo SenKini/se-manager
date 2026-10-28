@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import sqlite3
+from collections.abc import Mapping
+from typing import Any
 
 from se_manager.features.resource.application import checks
 from se_manager.features.resource.application.errors import ValidationError
@@ -41,6 +43,30 @@ def ensure_type_for_resource(
     if parent is None:
         return
     ensure_child_type(conn, parent["type_id"], type_id)
+
+
+def ensure_inside_parent(parent_path: Any, child_path: Any) -> None:
+    """搬完文件后复查归属：规则来自 `checks.inside_issue`，这里只抛异常（I-02）。"""
+    _raise_first(checks.inside_issue(parent_path, child_path))
+
+
+def ensure_child_placement(
+    conn: sqlite3.Connection,
+    parent_row: Mapping[str, Any],
+    child_type_id: int | None,
+    child_path: str | None,
+) -> None:
+    """二级资源的落位校验：四条规则一次查完，只抛第一条（R-004 / R-014 / R-016）。"""
+    issues = checks.child_issues(
+        conn,
+        parent_row["type_id"],
+        child_type_id,
+        parent_level=int(parent_row["level"] or 0),
+        parent_path=parent_row["file_path"],
+        child_path=child_path,
+        parent_file_type=parent_row["file_type_id"],
+    )
+    _raise_first(issues[0] if issues else None)
 
 
 def ensure_references(conn: sqlite3.Connection, author_id: object, correction_id: object) -> None:
