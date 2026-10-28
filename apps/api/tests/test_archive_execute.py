@@ -192,6 +192,35 @@ def test_execute_scan_creates_children_with_inherited_fields(
     assert [extra["value"] for extra in detail["extras"]] == ["01"]
 
 
+def test_execute_single_file_source_with_children_fails(client: TestClient, tmp_path: Path) -> None:
+    archive_dir, data_dir = _configure(client, tmp_path)
+    source = archive_dir / "单文件.cbz"
+    source.write_text("x", encoding="utf-8")
+
+    response = client.post(
+        "/api/archive/execute",
+        json={
+            "source": "scan",
+            "items": [
+                {
+                    "path": str(source),
+                    "title": "单文件",
+                    "type_id": COMIC,
+                    "children": [{"name": "里面的"}],
+                }
+            ],
+        },
+    )
+
+    # 归档侧是「逐条失败项」而不是 400：整批只有一个条目，所以整条失败。
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["succeeded"] == 0
+    assert body["failed"] == 1
+    assert "单文件一级资源不能包含二级条目" in body["errors"][0]["reason"]
+    assert list(data_dir.iterdir()) == []
+
+
 def test_execute_reports_failure_per_item_and_writes_warn(
     client: TestClient, tmp_path: Path
 ) -> None:

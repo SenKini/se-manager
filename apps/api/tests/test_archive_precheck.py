@@ -124,6 +124,26 @@ def test_check_items_rejects_second_level_type_for_root(
     assert "一级资源只能使用一级资源类型" in str(report.failed[0].reason)
 
 
+def test_check_items_rejects_children_under_single_file(
+    client: TestClient, database: Database, tmp_path: Path
+) -> None:
+    archive_dir, data_dir = _configure(client, tmp_path)
+    source = archive_dir / "单文件.cbz"
+    source.write_text("x", encoding="utf-8")
+    before = _snapshot(database, data_dir)
+
+    report = _check(
+        database,
+        [_item(source, title="单文件", type_id=COMIC, children=[{"name": "里面的"}])],
+        data_dir,
+        archive_dir,
+    )
+
+    assert report.ok is False
+    assert "单文件一级资源不能包含二级条目" in str(report.failed[0].reason)
+    assert _snapshot(database, data_dir) == before
+
+
 def test_check_replace_counts_resources_and_files(
     client: TestClient, database: Database, tmp_path: Path
 ) -> None:
