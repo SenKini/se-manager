@@ -16,6 +16,7 @@ from se_manager.core.config import Settings
 from se_manager.core.db import Database
 
 RESOURCE_DIR = 402
+ARCHIVE_DIR = 401
 COMIC = 201
 
 
@@ -228,6 +229,83 @@ def _unregistered_paths(client: TestClient, job_id: str) -> set[str]:
         params={"kind": "unregistered_file", "offset": 0, "limit": 200},
     ).json()
     return {str(item["path"]) for item in data["items"]}
+
+
+def _config_dir(client: TestClient, path: Path, type_id: int) -> Path:
+    path.mkdir(exist_ok=True)
+    response = client.post(
+        "/api/configs", json={"path": str(path), "type_id": type_id, "is_main": True}
+    )
+    assert response.status_code == 201, response.text
+    return path
+
+
+def test_reconcile_dir_type_only_narrows_scan_root(
+    client: TestClient, database: Database, tmp_path: Path
+) -> None:
+    """目录类型只决定扫描根（R-029 现状说明）：编号 / 流水号 / 孤儿扩展值三类与它无关。
+
+    `repository.list_resources` 只按 type_ids 过滤，完全不看 dir_type_id，
+    所以两个目录类型下这三类数量必须相同；只有需要遍历磁盘的「未登记文件」随扫描根变化。
+    """
+    media = _main_dir(client, tmp_path)
+    archive = _config_dir(client, tmp_path / "archive", ARCHIVE_DIR)
+    _seed_all_kinds(client, database, media)
+    (archive / "archive-stray.txt").write_text("x", encoding="utf-8")
+
+    counts: dict[int, dict[str, int]] = {}
+    keys: dict[int, set[str]] = {}
+    for dir_type in (ARCHIVE_DIR, RESOURCE_DIR):
+        response = client.post(
+            "/api/reconcile/jobs", json={"dir_type_id": dir_type, "type_ids": [COMIC]}
+        )
+        assert response.status_code == 202, response.text
+        job_id = str(response.json()["job_id"])
+        summary = _wait(client, job_id)
+        assert summary["status"] == "done"
+        counts[dir_type] = summary["counts"]
+        keys[dir_type] = {Path(path).name for path in _unregistered_paths(client, job_id)}
+
+    # 只读库的三类差异不受目录类型影响。
+    for kind in ("duplicate_code", "sequence_anomaly", "orphan_extra"):
+        assert counts[ARCHIVE_DIR][kind] == counts[RESOURCE_DIR][kind], kind
+    assert counts[ARCHIVE_DIR]["sequence_anomaly"] >= 1
+    assert counts[ARCHIVE_DIR]["orphan_extra"] >= 1
+    assert counts[ARCHIVE_DIR]["duplicate_code"] == 0
+
+    # 未登记文件只看本次扫描的根。
+    assert keys[ARCHIVE_DIR] == {"archive-stray.txt"}
+    assert keys[RESOURCE_DIR] == {"stray-file.txt"}
+    assert counts[ARCHIVE_DIR]["unregistered_file"] == 1
+    assert counts[RESOURCE_DIR]["unregistered_file"] == 1
+
+
+def test_reconcile_scope_payload_is_independent_of_dir_type(
+    client: TestClient, database: Database, tmp_path: Path
+) -> None:
+    """scope 是前端说明文字（`reconcile/scopeNote.ts`）的唯一输入：类型标签与目录标签口径固定。"""
+    media = _main_dir(client, tmp_path)
+    _config_dir(client, tmp_path / "archive", ARCHIVE_DIR)
+    _seed_all_kinds(client, database, media)
+
+    scopes: dict[int, dict[str, object]] = {}
+    for dir_type in (ARCHIVE_DIR, RESOURCE_DIR):
+        response = client.post(
+            "/api/reconcile/jobs", json={"dir_type_id": dir_type, "type_ids": [COMIC]}
+        )
+        assert response.status_code == 202, response.text
+        summary = _wait(client, str(response.json()["job_id"]))
+        assert summary["status"] == "done"
+        scope = summary["scope"]
+        assert isinstance(scope, dict)
+        scopes[dir_type] = scope
+
+    assert scopes[ARCHIVE_DIR]["dir_type_id"] == ARCHIVE_DIR
+    assert scopes[RESOURCE_DIR]["dir_type_id"] == RESOURCE_DIR
+    assert scopes[ARCHIVE_DIR]["dir_type_label"] == "归档"
+    assert scopes[RESOURCE_DIR]["dir_type_label"] == "资源"
+    assert scopes[ARCHIVE_DIR]["type_labels"] == [{"id": COMIC, "label": "漫画"}]
+    assert scopes[RESOURCE_DIR]["type_labels"] == scopes[ARCHIVE_DIR]["type_labels"]
 
 
 def test_reconcile_matches_entries_by_resource_code(client: TestClient, tmp_path: Path) -> None:

@@ -140,7 +140,7 @@ def test_check_items_rejects_children_under_single_file(
     )
 
     assert report.ok is False
-    assert "单文件一级资源不能包含二级条目" in str(report.failed[0].reason)
+    assert "单文件资源不能包含二级资源" in str(report.failed[0].reason)
     assert _snapshot(database, data_dir) == before
 
 

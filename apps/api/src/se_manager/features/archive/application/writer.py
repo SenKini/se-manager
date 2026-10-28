@@ -100,7 +100,7 @@ def _create_children(
     if not prepared.children:
         return []
     if not moved.is_dir():
-        raise ArchiveInvalidError("单文件一级资源不能包含二级条目")
+        raise ArchiveInvalidError("单文件资源不能包含二级资源")
     records: list[dict[str, Any]] = []
     renamed: list[tuple[Path, str]] = []
     try:

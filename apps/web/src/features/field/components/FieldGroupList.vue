@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { RESOURCE_TYPE_ROOT_ID } from '@/features/dictionary/types'
+
 import type { FieldGroup } from '../types'
 
 defineProps<{ groups: FieldGroup[]; selectedId: number | null }>()
@@ -22,7 +24,7 @@ const emit = defineEmits<{ select: [group: FieldGroup] }>()
       >
         <span class="side-name">
           {{ group.label }}
-          <small v-if="group.parent_id !== 2">二级</small>
+          <small v-if="group.parent_id !== RESOURCE_TYPE_ROOT_ID">二级</small>
         </span>
         <span class="count">{{ group.field_count }}</span>
       </button>

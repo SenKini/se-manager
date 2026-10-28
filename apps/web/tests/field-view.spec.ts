@@ -64,6 +64,19 @@ describe('FieldListView', () => {
     expect(api.listFields).toHaveBeenCalledWith(201)
   })
 
+  it('二级资源类型分组标「二级」，一级不标', async () => {
+    api.listGroups.mockResolvedValue([
+      { id: 203, key: 'ANIME', label: '动画', parent_id: 2, field_count: 0 },
+      { id: 606, key: 'EPISODE', label: '剧集', parent_id: 203, field_count: 0 },
+    ])
+    api.listFields.mockResolvedValue([])
+    const wrapper = await mountPage()
+    const items = wrapper.findAll('.side-item')
+    expect(items).toHaveLength(2)
+    expect(items[0]!.text()).not.toContain('二级')
+    expect(items[1]!.text()).toContain('二级')
+  })
+
   it('删除字段时调用批量删除接口', async () => {
     api.listGroups.mockResolvedValue(groups)
     api.listFields.mockResolvedValue(fields)

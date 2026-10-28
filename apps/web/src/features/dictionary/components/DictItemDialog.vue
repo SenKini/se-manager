@@ -2,13 +2,15 @@
 import { computed, reactive, ref, watch } from 'vue'
 
 import { createItem, updateItem } from '../api'
-import type { DictItemInput, DictItemUpdate, DictNode } from '../types'
+import { DICT_DEPTH_ITEM, type DictItemInput, type DictItemUpdate, type DictNode } from '../types'
 
 const props = defineProps<{
   visible: boolean
   item: DictNode | null
   parentId: number
   parentLabel: string
+  /** 父节点层级：在二级字典项（depth=2）下新增时，弹窗标题叫「新增三级字典项」。 */
+  parentDepth?: number | null
 }>()
 const emit = defineEmits<{ 'update:visible': [value: boolean]; saved: [] }>()
 
@@ -18,7 +20,10 @@ const error = ref('')
 
 const editing = computed(() => props.item !== null)
 const builtin = computed(() => props.item?.builtin === true)
-const title = computed(() => (editing.value ? '编辑字典项' : '新增字典项'))
+const title = computed(() => {
+  if (editing.value) return '编辑字典项'
+  return props.parentDepth === DICT_DEPTH_ITEM ? '新增三级字典项' : '新增字典项'
+})
 
 watch(
   () => props.visible,

@@ -7,7 +7,13 @@ import AppShell from '@/components/AppShell.vue'
 import { deleteItems, fetchTree } from '../api'
 import DictItemDialog from '../components/DictItemDialog.vue'
 import DictTree from '../components/DictTree.vue'
-import type { DictNode, DictTree as DictTreeData, SkippedItem } from '../types'
+import {
+  DICT_DEPTH_ITEM,
+  DICT_DEPTH_SUB,
+  type DictNode,
+  type DictTree as DictTreeData,
+  type SkippedItem,
+} from '../types'
 
 const roots = ref<DictNode[]>([])
 const count = ref(0)
@@ -105,7 +111,7 @@ function removeOne(row: DictNode) {
 }
 
 function attribute(row: DictNode) {
-  return row.builtin ? '内置' : row.depth === 2 ? '自定义' : '三级'
+  return row.builtin ? '内置' : row.depth === DICT_DEPTH_ITEM ? '自定义' : '三级'
 }
 
 onMounted(() => {
@@ -200,8 +206,14 @@ onMounted(() => {
             >
               <template #default="{ row }">
                 <el-button link type="primary" @click="openEdit(row)">改标签</el-button>
-                <el-button v-if="row.depth < 3" link type="primary" @click="openCreateChild(row)">
-                  新增二级
+                <el-button
+                  v-if="row.depth < DICT_DEPTH_SUB"
+                  link
+                  type="primary"
+                  data-test="add-child"
+                  @click="openCreateChild(row)"
+                >
+                  {{ row.depth === DICT_DEPTH_ITEM ? '新增三级' : '新增二级' }}
                 </el-button>
                 <el-button link type="danger" @click="removeOne(row)">删除</el-button>
               </template>
@@ -222,6 +234,7 @@ onMounted(() => {
       v-model:visible="dialogVisible"
       :item="editing"
       :parent-id="dialogParentId"
+      :parent-depth="findNode(roots, dialogParentId)?.depth ?? null"
       :parent-label="findNode(roots, dialogParentId)?.label ?? selected?.label ?? ''"
       @saved="load()"
     />
@@ -237,7 +250,7 @@ onMounted(() => {
   text-overflow: ellipsis;
 }
 
-/* 操作列按钮排成一行，避免「新增二级」把「删除」挤到第二行。 */
+/* 操作列按钮排成一行，避免「新增三级」把「删除」挤到第二行。 */
 :deep(.ops-cell .cell) {
   display: flex;
   justify-content: flex-end;

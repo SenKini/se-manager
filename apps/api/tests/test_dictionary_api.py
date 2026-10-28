@@ -96,6 +96,7 @@ def test_create_custom_item_rejects_duplicate_key(client: TestClient) -> None:
     fourth = client.post("/api/dictionaries/items", json={"parent_id": 606, "label": "第四级"})
     assert fourth.status_code == 400
     assert fourth.json()["code"] == "dict_invalid"
+    assert "最多三级" in fourth.json()["message"]
 
 
 def test_builtin_item_can_only_change_label(client: TestClient) -> None:

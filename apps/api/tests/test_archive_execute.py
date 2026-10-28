@@ -388,7 +388,7 @@ def test_execute_single_file_source_with_children_fails(client: TestClient, tmp_
     body = response.json()
     assert body["succeeded"] == 0
     assert body["failed"] == 1
-    assert "单文件一级资源不能包含二级条目" in body["errors"][0]["reason"]
+    assert "单文件资源不能包含二级资源" in body["errors"][0]["reason"]
     assert list(data_dir.iterdir()) == []
 
 

@@ -268,7 +268,7 @@ def _ensure_children(
     if not item.children:
         return
     if not resolved.source.is_dir():
-        raise ArchiveInvalidError("单文件一级资源不能包含二级条目")
+        raise ArchiveInvalidError("单文件资源不能包含二级资源")
     for child in item.children:
         if not (resolved.source / child.name).exists():
             raise models.ArchiveValidationError(f"二级条目不存在: {child.name}")
