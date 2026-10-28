@@ -290,6 +290,7 @@ onMounted(() => {
       :item="childEditing"
       :child-name="childName"
       :type-tree="typeTree"
+      :author-options="authorOptions"
       @save="saveChild"
     />
 

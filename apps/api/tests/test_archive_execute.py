@@ -293,6 +293,44 @@ def _author(client: TestClient, name: str) -> dict[str, object]:
     return body
 
 
+def test_child_author_is_explicit_or_inherited(client: TestClient, tmp_path: Path) -> None:
+    """二级显式填作者就用它，不填继承一级的作者（R-016，后端早已实现，这里固化）。"""
+    archive_dir, _data_dir = _configure(client, tmp_path)
+    parent_author = _author(client, "一级作者")
+    child_author = _author(client, "二级作者")
+    folder = archive_dir / "某动画"
+    folder.mkdir()
+    for name in ("01.mp4", "02.mp4"):
+        (folder / name).write_text("a", encoding="utf-8")
+
+    response = client.post(
+        "/api/archive/execute",
+        json={
+            "source": "scan",
+            "items": [
+                {
+                    "path": str(folder),
+                    "title": "某动画",
+                    "type_id": ANIME,
+                    "author_id": parent_author["id"],
+                    "children": [
+                        {"name": "01.mp4", "author_id": child_author["id"], "alias": "显式作者"},
+                        {"name": "02.mp4", "alias": "继承作者"},
+                    ],
+                }
+            ],
+        },
+    )
+
+    assert response.status_code == 200, response.text
+    listing = client.get(f"/api/resources/{response.json()['items'][0]['resource_id']}/children")
+    children = listing.json()["items"]
+    # 按别名取，避免依赖二级文件名（S4 改名后文件名会变成编号）
+    by_alias = {child["alias"]: child for child in children}
+    assert by_alias["显式作者"]["author_name"] == "二级作者"
+    assert by_alias["继承作者"]["author_name"] == "一级作者"
+
+
 def test_replace_mode_drops_existing_resources_of_author(
     client: TestClient, tmp_path: Path
 ) -> None:

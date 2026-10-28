@@ -4,17 +4,22 @@ import { computed, ref, watch } from 'vue'
 import type { DictNode } from '@/features/dictionary/types'
 import ChildItemDialog from '@/features/resource/components/ChildItemDialog.vue'
 import { extrasToInput } from '@/features/resource/form'
+import type { FormOption } from '@/features/resource/form'
 import type { ChildItemDraft } from '@/features/resource/types'
 import { defaultChildTypeId } from '@/features/resource/typeOptions'
 
 import type { ArchiveBatchItem, ArchiveChildInput } from '../types'
 
-const props = defineProps<{
-  visible: boolean
-  item: ArchiveBatchItem | null
-  childName: string | null
-  typeTree: DictNode[]
-}>()
+const props = withDefaults(
+  defineProps<{
+    visible: boolean
+    item: ArchiveBatchItem | null
+    childName: string | null
+    typeTree: DictNode[]
+    authorOptions?: FormOption[]
+  }>(),
+  { authorOptions: () => [] },
+)
 
 const emit = defineEmits<{
   'update:visible': [value: boolean]
@@ -32,6 +37,7 @@ function toDraft(child: ArchiveChildInput): ChildItemDraft {
     title: child.title ?? child.name,
     alias: child.alias ?? null,
     type_id: child.type_id ?? defaultChildTypeId(props.typeTree, parentTypeId.value),
+    author_id: child.author_id ?? null,
     correction_id: child.correction_id ?? null,
     date: child.date ?? null,
     cover_path: child.cover_path ?? null,
@@ -62,6 +68,7 @@ function save(value: ChildItemDraft) {
           title: value.title,
           alias: value.alias,
           type_id: value.type_id,
+          author_id: value.author_id,
           correction_id: value.correction_id,
           date: value.date,
           cover_path: value.cover_path,
@@ -82,6 +89,8 @@ function save(value: ChildItemDraft) {
     :parent-type-id="parentTypeId"
     :type-id="draft?.type_id ?? null"
     :draft="draft"
+    :author-options="authorOptions"
+    :show-author="true"
     @update:visible="emit('update:visible', $event)"
     @save="save"
   />

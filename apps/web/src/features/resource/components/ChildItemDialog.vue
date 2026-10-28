@@ -6,19 +6,25 @@ import { RESOURCE_CORRECTION_ROOT_ID } from '@/features/dictionary/types'
 import type { DictNode } from '@/features/dictionary/types'
 
 import { blankToNull } from '../form'
+import type { FormOption } from '../form'
 import { buildTypeOptions } from '../typeOptions'
 import type { ChildItemDraft } from '../types'
 import ExtraFieldSection from './ExtraFieldSection.vue'
 import ResourceFields from './ResourceFields.vue'
 
-const props = defineProps<{
-  visible: boolean
-  heading?: string
-  parentTypeId: number | null
-  typeId: number | null
-  typeLabel?: string | null
-  draft: ChildItemDraft | null
-}>()
+const props = withDefaults(
+  defineProps<{
+    visible: boolean
+    heading?: string
+    parentTypeId: number | null
+    typeId: number | null
+    typeLabel?: string | null
+    draft: ChildItemDraft | null
+    authorOptions?: FormOption[]
+    showAuthor?: boolean
+  }>(),
+  { authorOptions: () => [], showAuthor: false },
+)
 
 const emit = defineEmits<{
   'update:visible': [value: boolean]
@@ -28,6 +34,7 @@ const emit = defineEmits<{
 const form = reactive({
   title: '',
   typeId: null as number | null,
+  authorId: null as number | null,
   alias: '',
   correctionId: null as number | null,
   date: '',
@@ -73,6 +80,7 @@ watch(
     if (!props.visible || !props.draft) return
     error.value = ''
     form.title = props.draft.title
+    form.authorId = props.draft.author_id
     form.alias = props.draft.alias ?? ''
     form.correctionId = props.draft.correction_id ?? null
     form.date = props.draft.date ?? ''
@@ -99,6 +107,7 @@ function submit() {
     title: form.title.trim(),
     alias: blankToNull(form.alias),
     type_id: form.typeId,
+    author_id: form.authorId,
     correction_id: form.correctionId,
     date: blankToNull(form.date),
     cover_path: blankToNull(form.coverPath),
@@ -117,21 +126,25 @@ function submit() {
     @update:model-value="emit('update:visible', $event)"
   >
     <p class="dialog-note">
-      二级条目的类型只能选上级类型下的二级类型；上级类型还没有二级类型时沿用上级类型。作者继承上级资源。
+      二级条目的类型只能选上级类型下的二级类型；上级类型还没有二级类型时沿用上级类型。{{
+        showAuthor ? '作者不选则继承上级资源。' : '作者继承上级资源。'
+      }}
     </p>
     <el-alert v-if="error" class="error" :title="error" type="error" :closable="false" show-icon />
     <el-form label-position="top" @submit.prevent="submit">
       <ResourceFields
         v-model:title="form.title"
         v-model:type-id="form.typeId"
+        v-model:author-id="form.authorId"
         v-model:alias="form.alias"
         v-model:date="form.date"
         v-model:cover-path="form.coverPath"
         v-model:correction-id="form.correctionId"
         v-model:remark="form.remark"
         :type-options="typeOptions"
+        :author-options="authorOptions"
         :correction-options="corrections"
-        :show-author="false"
+        :show-author="showAuthor"
         :show-file-path="false"
         :remark-rows="2"
         @type-change="onTypeChange"

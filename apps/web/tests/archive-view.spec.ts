@@ -194,6 +194,35 @@ describe('ArchiveReviewView child entry', () => {
   })
 })
 
+describe('ArchiveReviewView 二级作者', () => {
+  it('二级条目可以逐条选作者，不选则继承一级（R-016）', async () => {
+    saveBatch(childBatch())
+    const { wrapper } = await mountWith(ArchiveReviewView, '/archive/review')
+    await wrapper.find('.el-table__expand-icon').trigger('click')
+    await flushPromises()
+    await wrapper.get('[data-test="edit-child"]').trigger('click')
+    await flushPromises()
+
+    // 文案与能力一致：给了下拉就说明「不选则继承」
+    expect(wrapper.text()).toContain('不选则继承')
+    const author = wrapper.get('[data-test="author"]')
+    await author.findComponent({ name: 'ElSelect' }).vm.$emit('update:modelValue', 1)
+    await flushPromises()
+    await wrapper.get('[data-test="child-save"]').trigger('click')
+    await flushPromises()
+
+    await selectAllRows(wrapper)
+    await wrapper.get('[data-test="execute-archive"]').trigger('click')
+    await flushPromises()
+
+    expect(api.executeArchive).toHaveBeenCalledWith(
+      'download',
+      [expect.objectContaining({ children: [expect.objectContaining({ author_id: 1 })] })],
+      'incremental',
+    )
+  })
+})
+
 describe('ArchiveReviewView overwrite mode', () => {
   it('覆盖模式要求每条都指定作者', async () => {
     saveBatch(batchItem)

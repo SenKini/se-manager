@@ -108,6 +108,8 @@ export interface ChildItemDraft {
   title: string
   alias: string | null
   type_id: number | null
+  /** 为 null 表示「继承上级资源」，由后端按一级的作者落值（R-016）。 */
+  author_id: number | null
   correction_id: number | null
   date: string | null
   cover_path: string | null

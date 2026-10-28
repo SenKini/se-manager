@@ -75,7 +75,7 @@ const remark = defineModel<string>('remark', { default: '' })
       <el-input data-test="alias" v-model="alias" placeholder="别名 / 原名" clearable />
     </el-form-item>
     <el-form-item v-if="showAuthor" label="作者">
-      <el-select v-model="authorId" placeholder="选择作者" clearable filterable>
+      <el-select v-model="authorId" data-test="author" placeholder="选择作者" clearable filterable>
         <el-option
           v-for="author in authorOptions"
           :key="author.id"
