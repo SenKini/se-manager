@@ -100,7 +100,12 @@ describe('ArchiveReviewView child entry', () => {
 
 describe('ArchiveReviewView 下载来源二级', () => {
   it('目录型记录的子条目可勾选并随归档提交（R-015 / R-036）', async () => {
-    const item = { ...batchItem, child_options: directoryDownload().children }
+    // 二级条目只在拥有二级类型的条目上出现（203 动画 → 606 剧集），201 漫画没有下级类型
+    const item = {
+      ...batchItem,
+      type_id: 203,
+      child_options: directoryDownload().children,
+    }
     saveBatch(item)
     const { wrapper } = await mountWith(ArchiveReviewView, '/archive/review')
     wrapper.findComponent(ArchiveReviewTable).vm.$emit('edit', item)

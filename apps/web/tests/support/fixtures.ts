@@ -32,3 +32,21 @@ export const RESOURCE_TYPES: DictNode[] = [
   resourceTypeNode(),
   resourceTypeNode({ id: 203, key: 'ANIME', value: 'anime', label: '动画' }),
 ]
+
+/** 资源类型树：漫画（201）没有下级、动画（203）挂剧集（606）。 */
+export function resourceTypeTree(): DictNode {
+  const anime = resourceTypeNode({ id: 203, key: 'ANIME', value: 'anime', label: '动画' })
+  anime.children = [
+    dictNode({
+      id: 606,
+      parent_id: 203,
+      key: 'episode',
+      value: 'episode',
+      label: '剧集',
+      depth: 3,
+    }),
+  ]
+  const root = dictNode({ id: 2, label: '资源类型' })
+  root.children = [resourceTypeNode(), anime]
+  return root
+}

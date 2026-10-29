@@ -9,7 +9,7 @@ import ArchiveResultDialog from '@/features/archive/components/ArchiveResultDial
 import type { ArchivableDownload, ArchiveBatchItem, Preflight } from '@/features/archive/types'
 import * as authorApi from '@/features/author/api'
 import * as dictionaryApi from '@/features/dictionary/api'
-import { dictNode, resourceTypeNode } from './fixtures'
+import { resourceTypeNode, resourceTypeTree } from './fixtures'
 
 export const preflight: Preflight = {
   archive_dir: { id: 1, path: 'D:/arc', type_id: 401, type_label: '归档' },
@@ -121,25 +121,8 @@ export function primeArchiveMocks(): void {
   })
   const dictMock = vi.mocked(dictionaryApi)
   dictMock.listOptions.mockResolvedValue([resourceTypeNode()])
-  dictMock.fetchTree.mockResolvedValue({ count: 1, roots: [typeTree()] })
+  dictMock.fetchTree.mockResolvedValue({ count: 1, roots: [resourceTypeTree()] })
   vi.mocked(authorApi).listAuthorOptions.mockResolvedValue([{ id: 1, name: '某某' }])
-}
-
-/** 资源类型树：一级三种 + 动画下的剧集。 */
-function typeTree() {
-  const anime = resourceTypeNode({ id: 203, key: 'ANIME', value: 'anime', label: '动画' })
-  const episode = resourceTypeNode({
-    id: 606,
-    parent_id: 203,
-    key: 'episode',
-    value: 'episode',
-    label: '剧集',
-    depth: 3,
-  })
-  anime.children = [episode]
-  const root = dictNode({ id: 2, label: '资源类型' })
-  root.children = [resourceTypeNode(), anime]
-  return root
 }
 
 export function saveBatch(item: ArchiveBatchItem): void {

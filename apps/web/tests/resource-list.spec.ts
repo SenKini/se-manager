@@ -13,8 +13,8 @@ import * as authorApi from '@/features/author/api'
 import * as dictionaryApi from '@/features/dictionary/api'
 import * as resourceApi from '@/features/resource/api'
 import type { Resource } from '@/features/resource/types'
-import { resourceFixture } from './support/resourceFixtures'
-import { dictNode, resourceTypeNode } from './support/fixtures'
+import { animeParent, resourceFixture } from './support/resourceFixtures'
+import { dictNode, resourceTypeNode, resourceTypeTree } from './support/fixtures'
 
 vi.mock('@/features/resource/api', () => ({
   listResources: vi.fn(),
@@ -25,7 +25,7 @@ vi.mock('@/features/resource/api', () => ({
 
 vi.mock('@/features/author/api', () => ({ listAuthorOptions: vi.fn() }))
 
-vi.mock('@/features/dictionary/api', () => ({ listOptions: vi.fn() }))
+vi.mock('@/features/dictionary/api', () => ({ listOptions: vi.fn(), fetchTree: vi.fn() }))
 
 vi.mock('@/api/download', () => ({
   triggerDownload: vi.fn(),
@@ -116,6 +116,7 @@ beforeEach(() => {
   dictionary.listOptions.mockImplementation(async (rootId: number) =>
     rootId === 2 ? [resourceTypeNode()] : [],
   )
+  dictionary.fetchTree.mockResolvedValue({ count: 1, roots: [resourceTypeTree()] })
   authors.listAuthorOptions.mockResolvedValue([])
   api.listResources.mockResolvedValue({
     items: [resource()],
@@ -128,7 +129,7 @@ beforeEach(() => {
 describe('ResourceListView 单文件一级资源', () => {
   it('文件型一级资源没有「二级」入口，目录型才有', async () => {
     api.listResources.mockResolvedValue({
-      items: [resource({ id: 1, file_type_id: 301 }), resource({ id: 2, file_type_id: 302 })],
+      items: [animeParent({ id: 1, file_type_id: 301 }), animeParent({ id: 2, file_type_id: 302 })],
       total: 2,
       page: 1,
       size: 20,

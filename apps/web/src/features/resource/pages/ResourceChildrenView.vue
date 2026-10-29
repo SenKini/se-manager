@@ -11,6 +11,7 @@ import { deleteResources, getResource, listChildren, openResource } from '../api
 import ResourceBatchDialog from '../components/ResourceBatchDialog.vue'
 import ResourceCardGrid from '../components/ResourceCardGrid.vue'
 import ResourceChildTable from '../components/ResourceChildTable.vue'
+import { FILE_TYPE_FILE } from '../fileTypes'
 import { flatTypeOptions, typeHasChildren } from '../typeOptions'
 import type { AuthorOption } from '@/features/author/types'
 import type { DictNode } from '@/features/dictionary/types'
@@ -33,9 +34,19 @@ const batchVisible = ref(false)
 const view = ref<'table' | 'cards'>('table')
 
 const parentId = computed(() => Number(route.params.id))
-/** 仅当一级资源类型拥有二级类型时才允许新增二级资源（入口与提示都按它切换）。 */
+/** 父级本身是单个文件时不产生二级资源（R-014）。 */
+const parentIsFile = computed(() => parent.value?.file_type_id === FILE_TYPE_FILE)
+/** 仅当一级资源类型拥有二级类型时才允许新增二级资源。 */
 const parentHasChildTypes = computed(() =>
   typeHasChildren(roots.value, parent.value?.type_id ?? null),
+)
+/** 「新增二级」入口：类型下有二级类型，且父级不是单个文件。 */
+const canAddChild = computed(() => !parentIsFile.value && parentHasChildTypes.value)
+/** 没有入口时的原因，按父级是文件 / 类型没二级类型分开说。 */
+const childTip = computed(() =>
+  parentIsFile.value
+    ? '该一级资源是单个文件，不支持二级资源'
+    : '该资源类型没有二级类型，不支持二级资源',
 )
 const typeOptions = computed(() => flatTypeOptions(roots.value))
 const items = computed(() => {
@@ -186,12 +197,7 @@ onMounted(() => {
       <div class="acts">
         <el-button :loading="loading" @click="load">刷新</el-button>
         <el-button @click="back">返回资源列表</el-button>
-        <el-button
-          v-if="parentHasChildTypes"
-          type="primary"
-          data-test="new-child"
-          @click="goNewChild"
-        >
+        <el-button v-if="canAddChild" type="primary" data-test="new-child" @click="goNewChild">
           新增二级
         </el-button>
       </div>
@@ -233,12 +239,12 @@ onMounted(() => {
         show-icon
       />
       <el-alert
-        v-if="!parentHasChildTypes"
+        v-if="!canAddChild"
         data-test="file-parent-tip"
         type="info"
         :closable="false"
         show-icon
-        title="该资源类型没有二级类型，不支持二级资源"
+        :title="childTip"
       />
       <div v-if="!error" class="tablewrap" :class="{ stacked: view === 'cards' }">
         <ResourceChildTable

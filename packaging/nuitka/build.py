@@ -43,8 +43,10 @@ def app_version_triple() -> str:
     return ".".join(match.group(1).split(".")[:3])
 
 
-EXE_NAME = ("se-manager-" + app_version_triple() + ".exe") if sys.platform == "win32" else (
-    "se-manager-" + app_version_triple()
+EXE_NAME = (
+    ("se-manager-" + app_version_triple() + ".exe")
+    if sys.platform == "win32"
+    else ("se-manager-" + app_version_triple())
 )
 LEGACY_DIST_DIR = OUTPUT_DIR / "se-manager.dist"
 BUILD_TMP = REPO_ROOT / "build" / "tmp" / "nuitka"

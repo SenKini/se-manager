@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { FILE_TYPE_FILE } from '../fileTypes'
 import type { Resource } from '../types'
 
 defineProps<{
@@ -53,9 +54,9 @@ const emit = defineEmits<{
       <template #default="{ row }">
         <el-button link type="primary" @click="emit('open', row)">打开</el-button>
         <el-button link type="primary" @click="emit('edit', row.id)">编辑</el-button>
-        <!-- 仅当该资源类型拥有二级类型时才给「二级」入口。 -->
+        <!-- 两个条件都要满足：类型下有二级类型，且父级本身不是单个文件（R-014）。 -->
         <el-button
-          v-if="childTypeIds.has(row.type_id)"
+          v-if="childTypeIds.has(row.type_id) && row.file_type_id !== FILE_TYPE_FILE"
           link
           type="primary"
           @click="emit('children', row.id)"
