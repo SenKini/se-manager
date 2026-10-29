@@ -75,3 +75,10 @@ export function typeLabelOf(roots: DictNode[], typeId: number | null, fallback =
   if (typeId === null) return fallback
   return findById(roots, typeId)?.label ?? fallback
 }
+
+/** 该类型在字典树中是否还有下一级（二级）类型；用于决定是否展示「二级」入口。 */
+export function typeHasChildren(roots: DictNode[], typeId: number | null): boolean {
+  if (typeId === null) return false
+  const node = findById(roots, typeId)
+  return node !== null && node.children.length > 0
+}

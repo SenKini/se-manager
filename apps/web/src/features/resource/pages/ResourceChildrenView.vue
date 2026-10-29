@@ -9,8 +9,7 @@ import { fetchTree, listOptions } from '@/features/dictionary/api'
 import { RESOURCE_CORRECTION_ROOT_ID } from '@/features/dictionary/types'
 import { deleteResources, getResource, listChildren, openResource } from '../api'
 import ResourceBatchDialog from '../components/ResourceBatchDialog.vue'
-import { FILE_TYPE_FILE } from '../fileTypes'
-import { flatTypeOptions } from '../typeOptions'
+import { flatTypeOptions, typeHasChildren } from '../typeOptions'
 import type { AuthorOption } from '@/features/author/types'
 import type { DictNode } from '@/features/dictionary/types'
 import type { Resource } from '../types'
@@ -31,8 +30,10 @@ const selected = ref<Resource[]>([])
 const batchVisible = ref(false)
 
 const parentId = computed(() => Number(route.params.id))
-/** 一级资源本身是单个文件时不产生二级资源，入口与提示都按它切换（R-014）。 */
-const isFileParent = computed(() => parent.value?.file_type_id === FILE_TYPE_FILE)
+/** 仅当一级资源类型拥有二级类型时才允许新增二级资源（入口与提示都按它切换）。 */
+const parentHasChildTypes = computed(() =>
+  typeHasChildren(roots.value, parent.value?.type_id ?? null),
+)
 const typeOptions = computed(() => flatTypeOptions(roots.value))
 const items = computed(() => {
   const text = keyword.value.trim().toLowerCase()
@@ -171,7 +172,12 @@ onMounted(() => {
       <div class="acts">
         <el-button :loading="loading" @click="load">刷新</el-button>
         <el-button @click="back">返回资源列表</el-button>
-        <el-button v-if="!isFileParent" type="primary" data-test="new-child" @click="goNewChild">
+        <el-button
+          v-if="parentHasChildTypes"
+          type="primary"
+          data-test="new-child"
+          @click="goNewChild"
+        >
           新增二级
         </el-button>
       </div>
@@ -205,12 +211,12 @@ onMounted(() => {
         show-icon
       />
       <el-alert
-        v-if="isFileParent"
+        v-if="!parentHasChildTypes"
         data-test="file-parent-tip"
         type="info"
         :closable="false"
         show-icon
-        title="该一级资源是单个文件，不支持二级资源"
+        title="该资源类型没有二级类型，不支持二级资源"
       />
       <div v-if="!error" class="tablewrap">
         <el-table :data="items" height="100%" row-key="id" @selection-change="onSelection">

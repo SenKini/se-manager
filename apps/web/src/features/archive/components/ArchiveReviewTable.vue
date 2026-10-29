@@ -63,11 +63,10 @@ const correctionLabel = (value: number | null | undefined) =>
           <span class="code">{{ codes[row.key] ?? '保存时生成' }}</span>
         </template>
       </el-table-column>
-      <el-table-column label="标题 / 来源路径" min-width="200">
+      <el-table-column label="标题 / 别名" min-width="200">
         <template #default="{ row }">
           <div class="t1">{{ row.title ?? '（未命名）' }}</div>
           <div v-if="row.alias" class="t2">{{ row.alias }}</div>
-          <div class="t2">{{ row.display_path }}</div>
         </template>
       </el-table-column>
       <el-table-column label="类型" width="100">

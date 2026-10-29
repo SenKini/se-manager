@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 
-import { pickFile } from '../api'
+import { pickDirectory, pickFile } from '../api'
 
 defineProps<{
   modelValue: string
@@ -13,18 +13,32 @@ const emit = defineEmits<{
   error: [message: string]
 }>()
 
-const picking = ref(false)
+const pickingFile = ref(false)
+const pickingDir = ref(false)
 
-async function choose() {
-  if (picking.value) return
-  picking.value = true
+async function chooseFile() {
+  if (pickingFile.value) return
+  pickingFile.value = true
   try {
     const selected = await pickFile({ title: '选择资源文件' })
     if (selected) emit('update:modelValue', selected)
   } catch (cause) {
     emit('error', cause instanceof Error ? cause.message : String(cause))
   } finally {
-    picking.value = false
+    pickingFile.value = false
+  }
+}
+
+async function chooseDir() {
+  if (pickingDir.value) return
+  pickingDir.value = true
+  try {
+    const selected = await pickDirectory('选择资源目录')
+    if (selected) emit('update:modelValue', selected)
+  } catch (cause) {
+    emit('error', cause instanceof Error ? cause.message : String(cause))
+  } finally {
+    pickingDir.value = false
   }
 }
 </script>
@@ -38,12 +52,17 @@ async function choose() {
     <el-input
       :model-value="modelValue"
       data-test="file-path"
-      placeholder="点「选择文件」或直接填写路径，可留空"
+      placeholder="点「选择文件 / 选择目录」或直接填写路径，可留空"
       clearable
       @update:model-value="emit('update:modelValue', $event)"
     >
       <template #append>
-        <el-button data-test="pick-file" :loading="picking" @click="choose">选择文件</el-button>
+        <el-button data-test="pick-file" :loading="pickingFile" @click="chooseFile">
+          选择文件
+        </el-button>
+        <el-button data-test="pick-dir" :loading="pickingDir" @click="chooseDir">
+          选择目录
+        </el-button>
       </template>
     </el-input>
   </el-form-item>

@@ -66,7 +66,7 @@ pnpm dev                 # 开发态：后端 :8765 + 前端 :5173（浏览器�
 | `pnpm dev` | 开发双进程（后端 reload + Vite HMR） |
 | `pnpm build:web` | 构建前端到 `apps/web/dist` |
 | `pnpm run new:feature -- <name>` | 按模板生成同名前后端 feature 骨架（`--only api\|web`） |
-| `pnpm run package` | 构建前端 + Nuitka onefile，产物为 `build/nuitka/se-manager.exe` |
+| `pnpm run package` | 构建前端 + Nuitka onefile，产物为 `build/nuitka/se-manager-2.2.0.exe`（文件名含版本号） |
 
 单跑某一项：
 
@@ -119,7 +119,7 @@ pnpm --dir apps/web run test          # 前端 Vitest
 pnpm run package
 ```
 
-产物是单个 `build/nuitka/se-manager.exe`：双击后解包到临时目录、挑空闲端口起本地服务，并打开原生窗口；
+产物是单个 `build/nuitka/se-manager-2.2.0.exe`（文件名含版本号）：双击后解包到临时目录、挑空闲端口起本地服务，并打开原生窗口；
 数据库与日志都写在 exe 同目录（便携形态），因此 exe 要放在可写目录。命令行加 `--serve` 可只起服务便于排查。
 注意：exe 所在目录与系统临时目录必须是**纯英文路径**（.NET Framework 加载 WebView 运行时的限制），
 放在含中文的目录下会弹窗报错、窗口起不来。

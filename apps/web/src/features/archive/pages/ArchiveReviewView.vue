@@ -298,6 +298,7 @@ onMounted(() => {
     <ArchiveItemDialog
       v-model:visible="dialogVisible"
       :item="editing"
+      :type-tree="typeTree"
       :type-options="typeOptions"
       :author-options="authorOptions"
       :correction-options="correctionOptions"

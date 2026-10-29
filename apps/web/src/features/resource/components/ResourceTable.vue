@@ -1,8 +1,11 @@
 <script setup lang="ts">
-import { FILE_TYPE_DIRECTORY } from '../fileTypes'
 import type { Resource } from '../types'
 
-defineProps<{ items: Resource[] }>()
+defineProps<{
+  items: Resource[]
+  /** 拥有二级类型的资源类型 id 集合；命中时才展示「二级」入口。 */
+  childTypeIds: Set<number>
+}>()
 
 const emit = defineEmits<{
   (event: 'selection-change', rows: Resource[]): void
@@ -50,9 +53,9 @@ const emit = defineEmits<{
       <template #default="{ row }">
         <el-button link type="primary" @click="emit('open', row)">打开</el-button>
         <el-button link type="primary" @click="emit('edit', row.id)">编辑</el-button>
-        <!-- 单文件一级资源不产生二级资源，入口直接不给（R-014）。 -->
+        <!-- 仅当该资源类型拥有二级类型时才给「二级」入口。 -->
         <el-button
-          v-if="row.file_type_id === FILE_TYPE_DIRECTORY"
+          v-if="childTypeIds.has(row.type_id)"
           link
           type="primary"
           @click="emit('children', row.id)"

@@ -6,11 +6,14 @@ import ResourceFields from '@/features/resource/components/ResourceFields.vue'
 import { extrasToInput } from '@/features/resource/form'
 
 import ArchiveChildTable from './ArchiveChildTable.vue'
+import type { DictNode } from '@/features/dictionary/types'
+import { typeHasChildren } from '@/features/resource/typeOptions'
 import type { ArchiveBatchItem, ArchiveChildInput, DictOption } from '../types'
 
 const props = defineProps<{
   visible: boolean
   item: ArchiveBatchItem | null
+  typeTree: DictNode[]
   typeOptions: DictOption[]
   authorOptions: DictOption[]
   correctionOptions: DictOption[]
@@ -141,7 +144,11 @@ function save() {
 
       <ExtraFieldSection v-model="extras" :type-id="form.typeId" />
 
-      <template v-if="item && item.child_options.length > 0">
+      <template
+        v-if="
+          item && item.child_options.length > 0 && typeHasChildren(typeTree, item.type_id ?? null)
+        "
+      >
         <div class="child-head">
           二级条目
           <span class="dim">

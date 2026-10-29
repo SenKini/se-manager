@@ -11,7 +11,7 @@ import { useSelectAll } from '@/lib/selectAll'
 
 import ExportButton from '@/components/ExportButton.vue'
 import { listAuthorOptions } from '@/features/author/api'
-import { listOptions } from '@/features/dictionary/api'
+import { fetchTree, listOptions } from '@/features/dictionary/api'
 import { exportPath } from '@/features/impexp/api'
 import { RESOURCE_CORRECTION_ROOT_ID, RESOURCE_TYPE_ROOT_ID } from '@/features/dictionary/types'
 import { deleteResources, listResources, openResource } from '../api'
@@ -30,6 +30,7 @@ const PAGE_SIZE = 20
 const router = useRouter()
 const items = ref<Resource[]>([])
 const types = ref<DictNode[]>([])
+const roots = ref<DictNode[]>([])
 const corrections = ref<DictNode[]>([])
 const authors = ref<AuthorOption[]>([])
 const total = ref(0)
@@ -91,18 +92,31 @@ async function load() {
 
 async function loadTypes() {
   try {
-    const [typeList, correctionList, authorList] = await Promise.all([
+    const [typeList, tree, correctionList, authorList] = await Promise.all([
       listOptions(RESOURCE_TYPE_ROOT_ID),
+      fetchTree(),
       listOptions(RESOURCE_CORRECTION_ROOT_ID),
       listAuthorOptions(),
     ])
     types.value = typeList
+    roots.value = tree.roots
     corrections.value = correctionList
     authors.value = authorList
   } catch (cause) {
     error.value = cause instanceof Error ? cause.message : String(cause)
   }
 }
+
+/** 拥有二级类型的资源类型 id 集合：命中时才在列表里展示「二级」入口。 */
+const childTypeIds = computed(() => {
+  const set = new Set<number>()
+  for (const root of roots.value) {
+    for (const node of root.children) {
+      if (node.children.length > 0) set.add(node.id)
+    }
+  }
+  return set
+})
 
 function applyFilter() {
   clearAll()
@@ -233,6 +247,7 @@ async function remove(row: Resource) {
       <div v-else-if="view === 'table'" class="tablewrap">
         <ResourceTable
           :items="items"
+          :child-type-ids="childTypeIds"
           @selection-change="selected = $event"
           @open="openFile"
           @edit="goEdit"

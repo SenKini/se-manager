@@ -65,5 +65,5 @@ export function updateResource(id: number, payload: Partial<ResourceInput>): Pro
   return api.patch<Resource>(`/resources/${id}`, payload)
 }
 
-export { pickFile } from '@/api/files'
+export { pickFile, pickDirectory } from '@/api/files'
 export type { PickFileOptions } from '@/api/files'

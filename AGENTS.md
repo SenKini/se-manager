@@ -15,7 +15,7 @@
 | 只跑前端测试 | `pnpm --dir apps/web run test` |
 | 构建前端 | `pnpm build:web` |
 | 安装打包依赖（Nuitka + pywebview） | `.venv/Scripts/python -m pip install -e "apps/api[packaging]"` |
-| 打包单文件 exe | **仅用户本人执行** `pnpm run package`（产物 `build/nuitka/se-manager.exe`）；Agent 不打包 |
+| 打包单文件 exe | **仅用户本人执行** `pnpm run package`（产物 `build/nuitka/se-manager-<版本号>.exe`，文件名含版本号）；Agent 不打包 |
 | 免打包预览桌面窗口 | `pnpm build:web` 后 `.venv/Scripts/python -m se_manager.desktop` |
 | 新建 feature 骨架 | `pnpm run new:feature -- <name>` |
 

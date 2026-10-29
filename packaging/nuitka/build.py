@@ -1,7 +1,7 @@
 """构建 Nuitka onefile 桌面程序。
 
 用法：python packaging/nuitka/build.py [--skip-web]
-产物：build/nuitka/se-manager.exe（单文件，内含前端产物与迁移脚本）
+产物：build/nuitka/se-manager-<version>.exe（单文件，内含前端产物与迁移脚本）
 """
 
 from __future__ import annotations
@@ -21,10 +21,33 @@ WEB_DIST = REPO_ROOT / "apps" / "web" / "dist"
 MIGRATIONS = REPO_ROOT / "apps" / "api" / "migrations"
 LAUNCHER = Path(__file__).with_name("launcher.py")
 ICON = REPO_ROOT / "packaging" / "icons" / "se-manager.ico"
-EXE_NAME = "se-manager.exe" if sys.platform == "win32" else "se-manager"
+VERSION_FILE = REPO_ROOT / "apps" / "api" / "src" / "se_manager" / "version.py"
+
+
+def app_version() -> str:
+    """从 version.py 读版本号，补成 Nuitka 要求的四段格式。"""
+    text = VERSION_FILE.read_text(encoding="utf-8")
+    match = re.search(r'__version__\s*=\s*"([0-9.]+)"', text)
+    if match is None:
+        raise SystemExit(f"无法从 {VERSION_FILE} 读取 __version__")
+    parts = ([*match.group(1).split("."), "0", "0", "0", "0"])[:4]
+    return ".".join(parts)
+
+
+def app_version_triple() -> str:
+    """从 version.py 读版本号，取前三段（如 2.2.0），用于 exe 文件名。"""
+    text = VERSION_FILE.read_text(encoding="utf-8")
+    match = re.search(r'__version__\s*=\s*"([0-9.]+)"', text)
+    if match is None:
+        raise SystemExit(f"无法从 {VERSION_FILE} 读取 __version__")
+    return ".".join(match.group(1).split(".")[:3])
+
+
+EXE_NAME = ("se-manager-" + app_version_triple() + ".exe") if sys.platform == "win32" else (
+    "se-manager-" + app_version_triple()
+)
 LEGACY_DIST_DIR = OUTPUT_DIR / "se-manager.dist"
 BUILD_TMP = REPO_ROOT / "build" / "tmp" / "nuitka"
-VERSION_FILE = REPO_ROOT / "apps" / "api" / "src" / "se_manager" / "version.py"
 
 # onefile 默认每次启动都解包到 %TEMP% 的随机目录，启动要几秒。
 # cached 模式把解包结果固定到 {TEMP}/se-manager/{VERSION}，第二次启动只做 CRC 校验、
@@ -49,16 +72,6 @@ def run(command: list[str]) -> None:
     env["TMP"] = str(BUILD_TMP)
     env["TEMP"] = str(BUILD_TMP)
     subprocess.run(command, cwd=REPO_ROOT, check=True, env=env)
-
-
-def app_version() -> str:
-    """从 version.py 读版本号，补成 Nuitka 要求的四段格式。"""
-    text = VERSION_FILE.read_text(encoding="utf-8")
-    match = re.search(r'__version__\s*=\s*"([0-9.]+)"', text)
-    if match is None:
-        raise SystemExit(f"无法从 {VERSION_FILE} 读取 __version__")
-    parts = ([*match.group(1).split("."), "0", "0", "0", "0"])[:4]
-    return ".".join(parts)
 
 
 def ensure_nuitka() -> None:
@@ -135,7 +148,7 @@ def ensure_exe_replaceable() -> None:
         raise SystemExit(
             f"旧产物被占用，无法覆盖: {exe}\n"
             "请先关闭正在运行的 se-manager 窗口"
-            "（或执行 taskkill /IM se-manager.exe /T /F）后重新构建。"
+            f"（或执行 taskkill /IM {EXE_NAME} /T /F）后重新构建。"
         ) from None
 
 
