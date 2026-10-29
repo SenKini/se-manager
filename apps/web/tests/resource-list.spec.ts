@@ -280,6 +280,12 @@ describe('ResourceCardGrid', () => {
     expect(ResourceCardGridSource).toMatch(/grid-auto-rows:\s*var\(--card-h\)/)
     expect(ResourceCardGridSource).toMatch(/height:\s*var\(--card-h\)/)
   })
+
+  it('封面框固定高度且裁切：竖图不会占满整张卡片', () => {
+    expect(ResourceCardGridSource).toMatch(/\.cover\s*\{[^}]*overflow:\s*hidden/)
+    expect(ResourceCardGridSource).toMatch(/\.cover img\s*\{[^}]*position:\s*absolute/)
+    expect(ResourceCardGridSource).toMatch(/\.cover img\s*\{[^}]*object-fit:\s*cover/)
+  })
 })
 
 describe('ResourceCardGrid 封面与空态', () => {

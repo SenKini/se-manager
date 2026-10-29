@@ -4,8 +4,14 @@ import { ref } from 'vue'
 import { coverUrl } from '../api'
 import type { Resource } from '../types'
 
-defineProps<{ items: Resource[] }>()
+defineProps<{
+  items: Resource[]
+  /** 空态文案：一级与二级资源列表的空态提示不同，由页面决定。 */
+  empty?: string
+}>()
 const emit = defineEmits<{ open: [id: number] }>()
+
+const DEFAULT_EMPTY = '没有匹配的资源，调整筛选或点「重置」'
 
 const DOT_CLASS: Record<string, string> = {
   COMIC: 'd-comic',
@@ -24,7 +30,7 @@ const showCover = (item: Resource) => Boolean(item.cover_path) && !failed.value.
 </script>
 
 <template>
-  <div v-if="items.length === 0" class="cards-empty">没有匹配的资源，调整筛选或点「重置」</div>
+  <div v-if="items.length === 0" class="cards-empty">{{ empty ?? DEFAULT_EMPTY }}</div>
   <div v-else class="cards">
     <el-card
       v-for="item in items"
@@ -58,16 +64,17 @@ const showCover = (item: Resource) => Boolean(item.cover_path) && !failed.value.
 
 <style scoped>
 .cards {
-  /* 固定卡片高度：封面 140 + 两行标题 + 作者/页脚，避免卡片随行数被拉伸 */
-  --card-h: 288px;
+  /* 固定卡片高度：封面 + 两行标题 + 作者/页脚，避免卡片随行数被拉伸 */
+  --card-h: 336px;
+  --cover-h: 184px;
   display: grid;
   flex: 1;
-  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
   grid-auto-rows: var(--card-h);
   align-content: start;
-  gap: 16px;
+  gap: 18px;
   min-height: 0;
-  padding: 16px 24px;
+  padding: 18px 24px;
   overflow: auto;
 }
 
@@ -86,6 +93,7 @@ const showCover = (item: Resource) => Boolean(item.cover_path) && !failed.value.
   display: flex;
   flex: 1;
   flex-direction: column;
+  min-height: 0;
   padding: 12px;
 }
 
@@ -94,13 +102,17 @@ const showCover = (item: Resource) => Boolean(item.cover_path) && !failed.value.
   box-shadow: var(--shadow-sm);
 }
 
+/* 封面框高度写死并裁切：图片绝对定位，竖图/超长图也不会把卡片撑变形 */
 .cover {
+  position: relative;
   display: grid;
+  flex: none;
   place-items: center;
-  height: 140px;
-  margin-bottom: 9px;
+  height: var(--cover-h);
+  margin-bottom: 10px;
+  overflow: hidden;
   font-family: var(--font-serif);
-  font-size: 30px;
+  font-size: 32px;
   color: var(--brass);
   background: var(--surface-3);
   border: 1px solid var(--line-soft);
@@ -108,6 +120,8 @@ const showCover = (item: Resource) => Boolean(item.cover_path) && !failed.value.
 }
 
 .cover img {
+  position: absolute;
+  inset: 0;
   display: block;
   width: 100%;
   height: 100%;
@@ -135,9 +149,9 @@ const showCover = (item: Resource) => Boolean(item.cover_path) && !failed.value.
 .ctitle {
   display: -webkit-box;
   overflow: hidden;
-  margin: 3px 0 7px;
+  margin: 3px 0 8px;
   font-family: var(--font-serif);
-  font-size: 13.5px;
+  font-size: 14px;
   font-weight: 600;
   line-height: 1.35;
   word-break: break-word;
@@ -191,10 +205,11 @@ const showCover = (item: Resource) => Boolean(item.cover_path) && !failed.value.
 
 .cfoot {
   display: flex;
+  flex: none;
   align-items: center;
   justify-content: space-between;
   margin-top: auto;
-  padding-top: 8px;
+  padding-top: 9px;
   border-top: 1px solid var(--line-soft);
 }
 </style>

@@ -9,6 +9,8 @@ import { fetchTree, listOptions } from '@/features/dictionary/api'
 import { RESOURCE_CORRECTION_ROOT_ID } from '@/features/dictionary/types'
 import { deleteResources, getResource, listChildren, openResource } from '../api'
 import ResourceBatchDialog from '../components/ResourceBatchDialog.vue'
+import ResourceCardGrid from '../components/ResourceCardGrid.vue'
+import ResourceChildTable from '../components/ResourceChildTable.vue'
 import { flatTypeOptions, typeHasChildren } from '../typeOptions'
 import type { AuthorOption } from '@/features/author/types'
 import type { DictNode } from '@/features/dictionary/types'
@@ -28,6 +30,7 @@ const keyword = ref('')
 const typeId = ref<number | null>(null)
 const selected = ref<Resource[]>([])
 const batchVisible = ref(false)
+const view = ref<'table' | 'cards'>('table')
 
 const parentId = computed(() => Number(route.params.id))
 /** 仅当一级资源类型拥有二级类型时才允许新增二级资源（入口与提示都按它切换）。 */
@@ -44,6 +47,18 @@ const items = computed(() => {
       value.toLowerCase().includes(text),
     )
   })
+})
+
+/** 卡片视图的空态：一条二级都没有和筛不到结果是两回事。 */
+const emptyText = computed(() =>
+  children.value.length === 0
+    ? '这个一级资源还没有二级条目，点右上角「新增二级」添加。'
+    : '没有匹配的二级资源，调整筛选或点「重置」',
+)
+
+// 卡片视图没有勾选语义，切过去就清掉表格里的选择，避免批量操作作用在看不见的行上。
+watch(view, () => {
+  selected.value = []
 })
 
 async function load() {
@@ -106,8 +121,7 @@ function onBatchApplied() {
   void load()
 }
 
-const openEdit = (child: Resource) =>
-  router.push({ name: 'resource-edit', params: { id: String(child.id) } })
+const openEdit = (id: number) => router.push({ name: 'resource-edit', params: { id: String(id) } })
 
 async function openFile(child: Resource) {
   try {
@@ -195,7 +209,15 @@ onMounted(() => {
       </el-select>
       <el-button link type="primary" @click="reset">重置</el-button>
       <div class="fright">
-        <el-button v-if="selected.length > 0" data-test="open-child-batch" @click="openBatchFill">
+        <el-radio-group v-model="view" class="seg" size="small">
+          <el-radio-button value="table">列表</el-radio-button>
+          <el-radio-button value="cards">卡片</el-radio-button>
+        </el-radio-group>
+        <el-button
+          v-if="view === 'table' && selected.length > 0"
+          data-test="open-child-batch"
+          @click="openBatchFill"
+        >
           批量填写（已选 {{ selected.length }} 条）
         </el-button>
       </div>
@@ -218,48 +240,19 @@ onMounted(() => {
         show-icon
         title="该资源类型没有二级类型，不支持二级资源"
       />
-      <div v-if="!error" class="tablewrap">
-        <el-table :data="items" height="100%" row-key="id" @selection-change="onSelection">
-          <el-table-column type="selection" width="44" />
-          <el-table-column label="编号" width="150">
-            <template #default="{ row }"
-              ><span class="code">{{ row.code }}</span></template
-            >
-          </el-table-column>
-          <el-table-column label="标题" min-width="200">
-            <template #default="{ row }">
-              <div class="t1">{{ row.title }}</div>
-              <div v-if="row.alias" class="t2">{{ row.alias }}</div>
-            </template>
-          </el-table-column>
-          <el-table-column label="类型" width="130">
-            <template #default="{ row }">{{ row.type_label ?? '—' }}</template>
-          </el-table-column>
-          <el-table-column label="作者" width="120">
-            <template #default="{ row }">{{ row.author_name ?? '—' }}</template>
-          </el-table-column>
-          <el-table-column label="日期" width="110">
-            <template #default="{ row }"
-              ><span class="dt">{{ row.date ?? '—' }}</span></template
-            >
-          </el-table-column>
-          <el-table-column label="文件路径" min-width="180">
-            <template #default="{ row }"
-              ><span class="path">{{ row.file_path ?? '—' }}</span></template
-            >
-          </el-table-column>
-          <el-table-column label="操作" width="190" fixed="right" align="right">
-            <template #default="{ row }">
-              <el-button link type="primary" @click="openFile(row)">打开</el-button>
-              <el-button link type="primary" @click="openEdit(row)">编辑</el-button>
-              <el-button link type="danger" @click="remove(row)">删除</el-button>
-            </template>
-          </el-table-column>
-          <template #empty>这个一级资源还没有二级条目，点右上角「新增二级」添加。</template>
-        </el-table>
+      <div v-if="!error" class="tablewrap" :class="{ stacked: view === 'cards' }">
+        <ResourceChildTable
+          v-if="view === 'table'"
+          :items="items"
+          @selection-change="onSelection"
+          @open="openFile"
+          @edit="openEdit"
+          @remove="remove"
+        />
+        <ResourceCardGrid v-else :items="items" :empty="emptyText" @open="openEdit" />
       </div>
 
-      <div v-if="selected.length > 0" class="batchbar">
+      <div v-if="view === 'table' && selected.length > 0" class="batchbar">
         <span>已选 {{ selected.length }} 项</span>
         <el-button link @click="selected = []">取消选择</el-button>
         <el-button size="small" type="primary" plain @click="openBatchFill"> 批量填写 </el-button>
@@ -280,10 +273,16 @@ onMounted(() => {
 </template>
 
 <style scoped>
-.path {
-  color: var(--ink-2);
-  font-family: var(--mono);
-  font-size: 12px;
-  word-break: break-all;
+/* 视图切换与批量入口并排，批量入口只在列表视图出现 */
+.fright {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+
+/* 卡片区靠 flex:1 拿确定高度才能自己滚动，父级必须是竖向 flex */
+.tablewrap.stacked {
+  display: flex;
+  flex-direction: column;
 }
 </style>

@@ -13,6 +13,7 @@ vi.mock('@/features/resource/api', () => ({
   deleteResources: vi.fn(),
   updateResource: vi.fn(),
   openResource: vi.fn(),
+  coverUrl: (id: number) => `/api/resources/${id}/cover`,
 }))
 
 vi.mock('@/features/author/api', () => ({ listAuthorOptions: vi.fn(async () => []) }))
@@ -187,5 +188,49 @@ describe('ResourceChildrenView', () => {
 
     expect(router.currentRoute.value.name).toBe('resource-edit')
     expect(router.currentRoute.value.params.id).toBe('3')
+  })
+})
+
+async function toCards(children: Resource[], parent: Partial<Resource> = {}) {
+  const page = await mountPage(children, parent)
+  const radio = page.wrapper.findAll('.el-radio-button').find((item) => item.text() === '卡片')
+  expect(radio).toBeTruthy()
+  await radio!.find('input').setValue(true)
+  await flushPromises()
+  return page
+}
+
+describe('ResourceChildrenView 卡片视图', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    document.body.innerHTML = ''
+  })
+
+  it('切到卡片后按二级条目渲染卡片，点卡片进编辑页', async () => {
+    const { wrapper, router } = await toCards([
+      resource({ id: 3, code: 'episode_000001', title: '第一集', parent_id: 1, level: 1 }),
+    ])
+
+    const cards = wrapper.findAll('.card')
+    expect(cards).toHaveLength(1)
+    expect(cards[0]!.text()).toContain('第一集')
+    expect(cards[0]!.text()).toContain('episode_000001')
+
+    await cards[0]!.trigger('click')
+    await flushPromises()
+    expect(router.currentRoute.value.name).toBe('resource-edit')
+    expect(router.currentRoute.value.params.id).toBe('3')
+  })
+
+  it('一条二级都没有时卡片视图给新增提示', async () => {
+    const { wrapper } = await toCards([])
+    expect(wrapper.text()).toContain('这个一级资源还没有二级条目')
+  })
+
+  it('有二级但筛不到时提示调整筛选', async () => {
+    const { wrapper } = await toCards([resource({ id: 4, title: '第一话' })])
+    await wrapper.find('.search input').setValue('不存在')
+    await flushPromises()
+    expect(wrapper.text()).toContain('没有匹配的二级资源')
   })
 })
