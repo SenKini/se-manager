@@ -11,7 +11,6 @@ import { RESOURCE_TYPE_ROOT_ID } from '@/features/dictionary/types'
 import type { DictNode } from '@/features/dictionary/types'
 
 import { cancelJob, fetchJob, startJob } from '../api'
-import { scopeNote } from '../scopeNote'
 import { DIR_TYPE_ARCHIVE, DIR_TYPE_RESOURCE } from '../types'
 import type { ReconcileSummary } from '../types'
 
@@ -29,7 +28,6 @@ let pollTimer: ReturnType<typeof setTimeout> | undefined
 
 const running = computed(() => summary.value?.status === 'running')
 const finished = computed(() => summary.value !== null && summary.value.status !== 'running')
-const dirLabel = computed(() => (dirType.value === DIR_TYPE_ARCHIVE ? '归档目录' : '资源目录'))
 const scopeText = computed(() => {
   const current = summary.value
   if (!current) return ''
