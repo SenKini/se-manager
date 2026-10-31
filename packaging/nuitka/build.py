@@ -1,7 +1,7 @@
-"""构建 Nuitka onefile 桌面程序。
+"""构建 Nuitka standalone 便携版。
 
 用法：python packaging/nuitka/build.py [--skip-web]
-产物：build/nuitka/se-manager-<version>.exe（单文件，内含前端产物与迁移脚本）
+产物：build/nuitka/se-manager-<版本号>/（整个目录可拷贝）与同名 zip。
 """
 
 from __future__ import annotations
@@ -22,6 +22,11 @@ MIGRATIONS = REPO_ROOT / "apps" / "api" / "migrations"
 LAUNCHER = Path(__file__).with_name("launcher.py")
 ICON = REPO_ROOT / "packaging" / "icons" / "se-manager.ico"
 VERSION_FILE = REPO_ROOT / "apps" / "api" / "src" / "se_manager" / "version.py"
+BUILD_TMP = REPO_ROOT / "build" / "tmp" / "nuitka"
+
+# pywebview 由 Nuitka 内置插件（始终启用）负责，包含 WebView2 加载器等数据文件；
+# pythonnet 与 clr_loader 是动态加载的 .NET 桥，需显式纳入。
+DOTNET_PACKAGES = ("pythonnet", "clr_loader")
 
 
 def app_version() -> str:
@@ -35,7 +40,7 @@ def app_version() -> str:
 
 
 def app_version_triple() -> str:
-    """从 version.py 读版本号，取前三段（如 2.2.0），用于 exe 文件名。"""
+    """从 version.py 读版本号，取前三段（如 2.3.0），用于目录和 exe 文件名。"""
     text = VERSION_FILE.read_text(encoding="utf-8")
     match = re.search(r'__version__\s*=\s*"([0-9.]+)"', text)
     if match is None:
@@ -43,22 +48,19 @@ def app_version_triple() -> str:
     return ".".join(match.group(1).split(".")[:3])
 
 
-EXE_NAME = (
-    ("se-manager-" + app_version_triple() + ".exe")
-    if sys.platform == "win32"
-    else ("se-manager-" + app_version_triple())
+DIST_NAME = "se-manager-" + app_version_triple()
+EXE_NAME = DIST_NAME + ".exe"
+DIST_DIR = OUTPUT_DIR / DIST_NAME
+ZIP_PATH = OUTPUT_DIR / f"{DIST_NAME}-portable.zip"
+
+# 旧 onefile / 旧 standalone 产物：构建前清掉，避免把过期文件混进新目录。
+LEGACY_ARTIFACTS = (
+    OUTPUT_DIR / "se-manager.dist",
+    OUTPUT_DIR / "launcher.dist",
+    OUTPUT_DIR / "launcher.build",
+    OUTPUT_DIR / "launcher.onefile-build",
+    OUTPUT_DIR / f"{DIST_NAME}.exe",
 )
-LEGACY_DIST_DIR = OUTPUT_DIR / "se-manager.dist"
-BUILD_TMP = REPO_ROOT / "build" / "tmp" / "nuitka"
-
-# onefile 默认每次启动都解包到 %TEMP% 的随机目录，启动要几秒。
-# cached 模式把解包结果固定到 {TEMP}/se-manager/{VERSION}，第二次启动只做 CRC 校验、
-# 不再解压写盘；目录里的 {VERSION} 由 --file-version/--product-version 提供。
-ONEFILE_CACHE_SPEC = "{TEMP}/se-manager/{VERSION}"
-
-# pywebview 由 Nuitka 内置插件（始终启用）负责，包含 WebView2 加载器等数据文件；
-# pythonnet 与 clr_loader 是动态加载的 .NET 桥，需显式纳入。
-DOTNET_PACKAGES = ("pythonnet", "clr_loader")
 
 
 def run(command: list[str]) -> None:
@@ -102,21 +104,21 @@ def build_web(skip: bool) -> None:
 
 
 def nuitka_command() -> list[str]:
+    """standalone 命令：产物是目录，exe 与 web/、migrations/、运行库同级。"""
     command = [
         sys.executable,
         "-m",
         "nuitka",
-        "--onefile",
+        "--mode=standalone",
         "--assume-yes-for-downloads",
         "--remove-output",
         f"--output-dir={OUTPUT_DIR}",
         f"--output-filename={EXE_NAME}",
+        f"--output-folder-name={DIST_NAME}",
         f"--include-data-dir={WEB_DIST}=web",
         f"--include-data-dir={MIGRATIONS}=migrations",
         "--include-package=se_manager",
         "--include-package=uvicorn",
-        "--onefile-cache-mode=cached",
-        f"--onefile-tempdir-spec={ONEFILE_CACHE_SPEC}",
         f"--product-version={app_version()}",
         f"--file-version={app_version()}",
     ]
@@ -129,51 +131,69 @@ def nuitka_command() -> list[str]:
 
 
 def cleanup_legacy() -> None:
-    """清掉旧版 standalone 目录与上次中断留下的中间产物。"""
-    stale = [LEGACY_DIST_DIR]
-    stale += [
-        OUTPUT_DIR / f"{LAUNCHER.stem}{suffix}" for suffix in (".build", ".dist", ".onefile-build")
-    ]
-    for path in stale:
+    """清掉旧的 onefile 产物与上次中断留下的中间目录。"""
+    for path in LEGACY_ARTIFACTS:
         if path.is_dir():
-            shutil.rmtree(path)
+            shutil.rmtree(path, ignore_errors=True)
+        elif path.is_file():
+            path.unlink(missing_ok=True)
 
 
-def ensure_exe_replaceable() -> None:
-    """运行中的旧 exe 会锁住文件，提前给出可操作的提示。"""
-    exe = OUTPUT_DIR / EXE_NAME
-    if not exe.exists():
+def prepare_output() -> None:
+    """删除上一次的便携目录；被运行中的 exe 占用时给出可操作提示。"""
+    try:
+        cleanup_legacy()
+    except OSError as exc:
+        raise SystemExit(
+            f"旧产物被占用，无法清理: {exc}\n请先关闭正在运行的程序后重新构建。"
+        ) from exc
+    if not DIST_DIR.exists():
         return
     try:
-        exe.unlink()
-    except PermissionError:
+        shutil.rmtree(DIST_DIR)
+    except OSError as exc:
         raise SystemExit(
-            f"旧产物被占用，无法覆盖: {exe}\n"
-            "请先关闭正在运行的 se-manager 窗口"
-            f"（或执行 taskkill /IM {EXE_NAME} /T /F）后重新构建。"
-        ) from None
+            f"旧便携目录被占用，无法覆盖: {DIST_DIR}\n"
+            f"请先关闭正在运行的程序（或执行 taskkill /IM {EXE_NAME} /T /F）后重新构建。"
+        ) from exc
+
+
+def make_zip() -> Path:
+    """把便携目录打成同名 zip，方便整体分发。"""
+    if ZIP_PATH.exists():
+        ZIP_PATH.unlink()
+    shutil.make_archive(
+        str(ZIP_PATH.with_suffix("")),
+        "zip",
+        root_dir=OUTPUT_DIR,
+        base_dir=DIST_NAME,
+    )
+    return ZIP_PATH
 
 
 def main(argv: list[str]) -> int:
-    parser = argparse.ArgumentParser(description="构建 Nuitka onefile 桌面程序")
+    parser = argparse.ArgumentParser(description="构建 se-manager 便携版")
     parser.add_argument("--skip-web", action="store_true", help="复用已有 apps/web/dist")
     args = parser.parse_args(argv)
 
     ensure_nuitka()
     ensure_icon()
     build_web(args.skip_web)
-    cleanup_legacy()
-    ensure_exe_replaceable()
+    prepare_output()
     run(nuitka_command())
 
-    exe = OUTPUT_DIR / EXE_NAME
+    exe = DIST_DIR / EXE_NAME
     if not exe.is_file():
         raise SystemExit(f"未找到可执行文件: {exe}")
+    archive = make_zip()
+    folder_mb = sum(path.stat().st_size for path in DIST_DIR.rglob("*") if path.is_file()) / (
+        1024 * 1024
+    )
 
-    size_mb = exe.stat().st_size / (1024 * 1024)
     print()
-    print(f"产物: {exe}（{size_mb:.1f} MB）")
-    print("运行: 双击该文件；命令行加 --serve 可只启动服务用于调试")
+    print(f"便携目录: {DIST_DIR}（{folder_mb:.1f} MB）")
+    print(f"分发压缩包: {archive}")
+    print(f"运行: 双击 {exe}；整个目录可拷贝到其它位置，数据写在 exe 同目录")
     return 0
 
 

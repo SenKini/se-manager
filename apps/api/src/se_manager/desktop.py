@@ -1,6 +1,6 @@
 """桌面入口：本地起 HTTP 服务，用系统 WebView 打开前端窗口。
 
-打包产物（Nuitka onefile）双击即走这里；开发态用
+打包产物（Nuitka standalone 便携版）双击即走这里；开发态用
 `python -m se_manager.desktop` 预览窗口（先 `pnpm build:web`）。
 """
 
@@ -32,9 +32,9 @@ WINDOW_MIN_WIDTH = 960
 WINDOW_MIN_HEIGHT = 600
 HEALTH_TIMEOUT_SECONDS = 20.0
 HEALTH_POLL_SECONDS = 0.1
-NON_ASCII_HINT = (
-    "提示：.NET Framework 无法从含非 ASCII 字符的路径加载 WebView 运行时。"
-    "请把程序放到纯英文路径下运行（系统临时目录也需为英文路径）。"
+WINDOW_RUNTIME_HINT = (
+    "提示：窗口依赖 .NET/WebView2。请确认程序目录可写、WebView2 运行时已安装，"
+    "并避免把便携目录放在只读盘或网络盘；便携版支持中文路径。"
 )
 
 logger = logging.getLogger(__name__)
@@ -127,7 +127,7 @@ def explain_error(exc: BaseException) -> str:
     """给已知的环境类失败补一句可操作的提示。"""
     text = str(exc)
     if "0x80131515" in text or "Python.Runtime.Loader" in text or "file:///" in text:
-        return f"{text}\n\n{NON_ASCII_HINT}"
+        return f"{text}\n\n{WINDOW_RUNTIME_HINT}"
     return text
 
 

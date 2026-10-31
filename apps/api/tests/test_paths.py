@@ -32,27 +32,10 @@ def test_data_dir_when_frozen_sits_next_to_exe(
     assert paths.default_data_dir() == exe_dir
 
 
-def test_executable_dir_prefers_onefile_parent(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
-    # onefile 子进程里 sys.executable 指向 %TEMP% 解包目录，数据要跟着真正的 exe 走
-    unpacked = tmp_path / "temp" / "se-manager" / "2.0.0.0"
-    portable = tmp_path / "portable"
-    monkeypatch.setattr(paths, "is_frozen", lambda: True)
-    monkeypatch.setattr(paths, "onefile_parent_dir", lambda: portable)
-    monkeypatch.setattr(sys, "executable", str(unpacked / "se-manager.exe"))
+def test_onefile_parent_logic_is_gone() -> None:
+    """改便携版后不能再有 onefile 父进程路径解析，否则数据目录会跟错。"""
+    source = Path(paths.__file__).read_text(encoding="utf-8")
 
-    assert paths.executable_dir() == portable
-    assert paths.default_data_dir() == portable
-
-
-def test_onefile_parent_dir_ignores_missing_env(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.delenv(paths.ONEFILE_PARENT_ENV, raising=False)
-
-    assert paths.onefile_parent_dir() is None
-
-
-def test_onefile_parent_dir_ignores_invalid_pid(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv(paths.ONEFILE_PARENT_ENV, "not-a-pid")
-
-    assert paths.onefile_parent_dir() is None
+    assert "NUITKA_ONEFILE_PARENT" not in source
+    assert "onefile_parent_dir" not in source
+    assert "_process_image_path" not in source

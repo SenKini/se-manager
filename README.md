@@ -1,7 +1,7 @@
 # se-manager
 
-本地单机资源管理器：Python 后端（FastAPI + SQLite）+ Vue 3 前端，最终用 Nuitka 打成**单个 exe**，
-双击即打开原生桌面窗口（pywebview + 系统 WebView2），数据只落本机。
+本地单机资源管理器：Python 后端（FastAPI + SQLite）+ Vue 3 前端，最终用 Nuitka 打成**便携文件夹**，
+双击目录里的 exe 即打开原生桌面窗口（pywebview + 系统 WebView2），整个目录可拷贝，数据只落本机。
 
 进度与已验证的功能清单见 [`docs/plan/progress.md`](docs/plan/progress.md)。
 
@@ -11,7 +11,7 @@
 | --- | --- |
 | 后端 | Python 3.12 / 3.13、FastAPI、Pydantic v2、uvicorn、SQLite（标准库 sqlite3） |
 | 前端 | Vue 3、TypeScript、Vite、Pinia、Vue Router、Element Plus、Vitest |
-| 打包 | Nuitka `--onefile` + pywebview（WebView2 渲染窗口，无需浏览器） |
+| 打包 | Nuitka `--standalone` + pywebview（WebView2 渲染窗口，无需浏览器） |
 | 工程 | pnpm workspace、ruff、mypy、pytest、import-linter、ESLint、Prettier |
 
 ## 目录结构
@@ -66,7 +66,7 @@ pnpm dev                 # 开发态：后端 :8765 + 前端 :5173（浏览器�
 | `pnpm dev` | 开发双进程（后端 reload + Vite HMR） |
 | `pnpm build:web` | 构建前端到 `apps/web/dist` |
 | `pnpm run new:feature -- <name>` | 按模板生成同名前后端 feature 骨架（`--only api\|web`） |
-| `pnpm run package` | 构建前端 + Nuitka onefile，产物为 `build/nuitka/se-manager-2.3.0.exe`（文件名含版本号） |
+| `pnpm run package` | 构建前端 + Nuitka standalone，产物为 `build/nuitka/se-manager-2.4.0/` 便携目录与同名 zip |
 
 单跑某一项：
 
@@ -119,10 +119,12 @@ pnpm --dir apps/web run test          # 前端 Vitest
 pnpm run package
 ```
 
-产物是单个 `build/nuitka/se-manager-2.3.0.exe`（文件名含版本号）：双击后解包到临时目录、挑空闲端口起本地服务，并打开原生窗口；
-数据库与日志都写在 exe 同目录（便携形态），因此 exe 要放在可写目录。命令行加 `--serve` 可只起服务便于排查。
-注意：exe 所在目录与系统临时目录必须是**纯英文路径**（.NET Framework 加载 WebView 运行时的限制），
-放在含中文的目录下会弹窗报错、窗口起不来。
+产物是 `build/nuitka/se-manager-2.4.0/` 便携目录（含 exe、web、migrations 与 Python 运行时），
+以及便于分发的 `build/nuitka/se-manager-2.4.0-portable.zip`。双击目录里的 `se-manager-2.4.0.exe` 即可启动，
+不再自解压到临时目录；数据库写在 exe 同目录（便携形态），移动时把整个目录一起拷走。
+命令行加 `--serve` 可只起服务便于排查。
+
+便携版不经过 onefile 解包缓存，路径不再强制纯 ASCII；仍建议放在可写的本地目录，避免只读盘或网络盘。
 打包细节与已知限制见 [`packaging/nuitka/README.md`](packaging/nuitka/README.md)。
 
 ## 相关文档

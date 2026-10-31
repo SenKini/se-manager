@@ -2,8 +2,9 @@
 
 ## 状态
 
-已接受（2026-10-24）；打包形态与运行入口已由 [ADR 0004](0004-desktop-shell-and-onefile.md) 取代，
-路径解析与 SQLite 布局部分继续有效。
+已接受（2026-10-24）；2026-10-31 起回归 standalone 便携版，见
+[ADR 0006](0006-portable-standalone.md)；[ADR 0004](0004-desktop-shell-and-onefile.md) 的 onefile 部分已被取代，
+本文的路径解析与 SQLite 布局仍然有效。
 
 ## 背景
 

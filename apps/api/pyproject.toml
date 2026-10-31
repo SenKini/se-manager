@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "se-manager-api"
-version = "2.3.0"
+version = "2.4.0"
 description = "SE Manager 本地资源管理器后端"
 requires-python = ">=3.12,<3.14"
 dependencies = [
