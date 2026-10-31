@@ -1,8 +1,8 @@
-# Nuitka 打包（便携版）
+# Nuitka 打包（单文件 exe）
 
-把后端、前端产物与迁移脚本打成**一个可直接拷贝的目录**：`build/nuitka/se-manager-2.4.0/`。
-双击目录里的 `se-manager-2.4.0.exe` 打开原生窗口（pywebview + 系统 WebView2），
-不需要浏览器，也不需要用户安装 Python/Node。整个目录拷到别处即可迁移，数据写在 exe 同目录。
+把后端、前端产物、迁移脚本与 .NET 加载配置打成一个**单文件 exe**：
+`build/nuitka/se-manager-<版本号>.exe`。双击打开原生窗口（pywebview + 系统 WebView2），
+不需要浏览器，也不需要用户安装 Python/Node。数据库写在 exe 同目录，中文路径可直接运行。
 
 ## 前置条件
 
@@ -16,7 +16,7 @@
 ## 构建
 
 ```bash
-pnpm run package                                # 先 build:web，再生成 standalone 目录与 zip
+pnpm run package                                # 先 build:web，再生成单文件 exe
 python packaging/nuitka/build.py --skip-web     # 复用已有 apps/web/dist
 ```
 
@@ -33,34 +33,55 @@ exe 与任务栏图标取自 `packaging/icons/se-manager.ico`（纸卡 + 「库�
 
 ```text
 build/nuitka/
-├── se-manager-2.4.0/              # 便携目录：整个拷走即可
-│   ├── se-manager-2.4.0.exe
-│   ├── web/                        # 前端静态产物
-│   ├── migrations/                 # 迁移 SQL
-│   └── ...                         # Python 运行时、uvicorn、WebView2 桥接 DLL
-├── se-manager-2.4.0-portable.zip  # 同目录的压缩包，便于分发
-└── launcher.build/                 # 编译中间目录，可删
+├── se-manager-<版本号>.exe  # 单文件：整个拷走即可，数据库写在它旁边
+└── launcher.build/          # 编译中间目录，可删
 ```
 
-构建前会清理旧 onefile 产物、旧便携目录和上次中断留下的中间目录。若上一次运行的程序还没退出，
-exe 会被占用，脚本会提示先关闭窗口（或 `taskkill /IM se-manager-2.4.0.exe /T /F`）。
+构建前会清理 `se-manager-*` 旧 exe、旧便携目录 / zip 和 Nuitka 中间目录。若上一次运行的程序还没退出，
+exe 会被占用，脚本会提示先关闭窗口（或 `taskkill /IM se-manager-<版本号>.exe /T /F`）。
 
 脚本会把子进程的 `TMP`/`TEMP` 指到仓库内 `build/tmp/nuitka`：链接器默认往系统 `%TEMP%` 写
 `lnk{...}.tmp`，在受限环境里会失败成 `LNK1104` / `scons: *** [_nuitka_temp.dll] Error 1104`。
 
 ## 运行行为
 
-- 双击 exe：直接启动，不再自解压到 `%TEMP%`，没有 onefile 缓存；挑空闲端口起本地服务
-  → 打开 1280×820 窗口，关窗即停服务；
-- 数据：与 exe 同目录的 `se-manager.db`（便携形态，`SE_MANAGER_DATA_DIR` 可覆盖），exe 不可放在只读目录；
-  移动程序时把整个目录一起挪走即可；
-- 日志：只写数据库（`log` 表）；启动失败会弹窗提示；
-- 排查：`se-manager-2.4.0.exe --serve` 只起服务（默认 8765，`SE_MANAGER_PORT` 可改），用浏览器访问。
+- 双击 exe：先把 payload 解包到 `%TEMP%\se-manager\<四段版本号>`（cached：第一次解包，之后只做 CRC 校验），
+  再挑空闲端口起本地服务 → 打开 1280×820 窗口，关窗即停服务；
+- 数据：与 exe 同目录的 `se-manager.db`（`SE_MANAGER_DATA_DIR` 可覆盖），exe 不可放在只读目录；
+  移动程序时把 exe 与 `se-manager.db` 一起挪走即可；
+- 日志：只写数据库（`log` 表）；启动失败会弹窗提示，日志里会打印解包目录与 `<exe>.config` 路径；
+- 排查：`se-manager-<版本号>.exe --serve` 只起服务（默认 8765，`SE_MANAGER_PORT` 可改），用浏览器访问；
+  exe 以 `--windows-console-mode=attach` 编译，在 cmd/PowerShell 里启动时能看到启动与解包错误。
+
+## 中文路径
+
+打包时 `windows-app.config` 会作为数据文件随 payload 解压成 `<exe>.config`（与 onefile 子进程的 exe 同名同目录），
+内容开启 `loadFromRemoteSources`。.NET Framework 的 `Assembly.LoadFrom` 默认把含非 ASCII 字符的路径判定为
+“远程位置”并抛 `0x80131515`，pythonnet 的 `Python.Runtime.dll` 与 WebView2 的桥接程序集都会加载失败；
+有了这份配置，中文目录（以及中文用户名导致的 `%TEMP%` 中文解包目录）都能正常打开窗口。
+配置模板见 `windows-app.config`。
+
+## 完整性级别（“双击无反应”的另一类原因）
+
+如果构建目录本身带 Windows **低完整性标签**（Low，例如 DSH 沙箱工作区），Nuitka 产出的 exe 会继承这个标签。
+带 Low 标签的 exe 双击后以低完整性进程运行，**无法写入 `%TEMP%` 和普通用户目录**，onefile 解包直接失败：
+
+`Error, failed to open '<解包目录>\se-manager-<版本号>.exe' for writing.`
+
+双击时没有任何窗口和提示；从终端运行时（exe 以 attach 模式编译）能看到这行错误。
+
+`build.py` 构建完成后会自动执行：
+
+```powershell
+icacls "build\nuitka\se-manager-<版本号>.exe" /setintegritylevel Medium
+```
+
+如果构建进程本身在受限沙箱里（例如由 DSH Agent 执行），自动修复会失败并打印警告；请在不带沙箱的普通终端里
+对 exe 执行同一条命令后再分发。**已经拷到别处的 exe 也要对目标文件执行一次**，然后重新双击。
 
 ## 已知限制
 
 - 仅 Windows（pywebview 的 WinForms 后端 + WebView2）；
-- 便携目录包含 Python 运行时与依赖，体积比单文件大，但启动更快、无自解压/缓存问题；
-- 路径不再要求纯 ASCII：便携版不经过 onefile 解包缓存；仍建议放在可写的本地目录，
-  不要放只读盘或网络盘；
+- 单文件内含 Python 运行时与依赖，首次启动要解包（数秒）；解包缓存位于 `%TEMP%\se-manager\<版本号>`，
+  约占 100 MB，可随时删除；
 - 打包依赖里的 pywebview 只对 win32 生效，Linux/macOS 只跑门禁、不出包。

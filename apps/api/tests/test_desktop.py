@@ -11,7 +11,13 @@ from pathlib import Path
 import pytest
 
 from se_manager.core.config import Settings
-from se_manager.desktop import open_window, pick_port, start_server, wait_until_healthy
+from se_manager.desktop import (
+    dotnet_runtime_config,
+    open_window,
+    pick_port,
+    start_server,
+    wait_until_healthy,
+)
 
 
 def unused_url() -> str:
@@ -40,6 +46,16 @@ def test_start_server_serves_health(settings: Settings, tmp_path: Path) -> None:
             assert response.status == 200
     finally:
         handle.stop()
+
+
+def test_dotnet_runtime_config_sits_next_to_executable(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """onefile 子进程的 .config 必须与子进程 exe 同名同目录，CLR 才会读取。"""
+    exe = tmp_path / "se-manager-2.5.0.exe"
+    monkeypatch.setattr("se_manager.desktop.process_executable", lambda: exe)
+
+    assert dotnet_runtime_config() == tmp_path / "se-manager-2.5.0.exe.config"
 
 
 def test_open_window_enables_text_selection(monkeypatch: pytest.MonkeyPatch) -> None:

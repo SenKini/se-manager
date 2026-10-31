@@ -1,6 +1,6 @@
 """桌面入口：本地起 HTTP 服务，用系统 WebView 打开前端窗口。
 
-打包产物（Nuitka standalone 便携版）双击即走这里；开发态用
+打包产物（Nuitka onefile 单文件）双击即走这里；开发态用
 `python -m se_manager.desktop` 预览窗口（先 `pnpm build:web`）。
 """
 
@@ -17,13 +17,14 @@ import time
 import urllib.request
 from collections.abc import Sequence
 from dataclasses import dataclass
+from pathlib import Path
 
 import uvicorn
 
 from se_manager.app import create_app
 from se_manager.core.config import Settings
 from se_manager.core.logging import configure_logging
-from se_manager.core.paths import executable_dir, is_frozen
+from se_manager.core.paths import executable_dir, is_frozen, process_executable
 
 WINDOW_TITLE = "se-manager"
 WINDOW_WIDTH = 1280
@@ -33,8 +34,9 @@ WINDOW_MIN_HEIGHT = 600
 HEALTH_TIMEOUT_SECONDS = 20.0
 HEALTH_POLL_SECONDS = 0.1
 WINDOW_RUNTIME_HINT = (
-    "提示：窗口依赖 .NET/WebView2。请确认程序目录可写、WebView2 运行时已安装，"
-    "并避免把便携目录放在只读盘或网络盘；便携版支持中文路径。"
+    "提示：窗口依赖 .NET/WebView2。单文件版已内置 .NET 加载配置（随 exe 解压的 <exe>.config），"
+    "中文路径可直接运行；若仍出现该错误，请确认 exe 完整、WebView2 运行时已安装，"
+    "并把程序放在可写的本地目录（不要放只读盘或网络盘）。"
 )
 
 logger = logging.getLogger(__name__)
@@ -131,6 +133,12 @@ def explain_error(exc: BaseException) -> str:
     return text
 
 
+def dotnet_runtime_config() -> Path:
+    """onefile 子进程的 .NET 配置文件（打包时随 payload 解压到进程 exe 同级）。"""
+    executable = process_executable()
+    return executable.with_name(executable.name + ".config")
+
+
 def report_error(message: str) -> None:
     """打包后没有控制台，用系统弹窗兜底。"""
     logger.error(message)
@@ -149,13 +157,17 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     configure_logging(settings.log_level)
 
+    runtime_config = dotnet_runtime_config()
     logger.info(
-        "启动：executable=%s frozen=%s exe_dir=%s data_dir=%s",
+        "启动：executable=%s frozen=%s exe_dir=%s data_dir=%s dotnet_config=%s",
         sys.executable,
         is_frozen(),
         executable_dir(),
         settings.data_dir,
+        runtime_config,
     )
+    if is_frozen() and sys.platform == "win32" and not runtime_config.is_file():
+        logger.warning("缺少 .NET 加载配置 %s，中文路径下窗口可能打不开", runtime_config)
 
     try:
         handle = start_server(settings, settings.port if args.serve else None)
