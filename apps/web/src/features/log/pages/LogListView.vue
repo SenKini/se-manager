@@ -173,7 +173,7 @@ onMounted(load)
         show-icon
       />
       <div v-else class="tablewrap">
-        <el-table :data="items" height="100%" row-key="id">
+        <el-table v-auto-fit-columns :data="items" height="100%" row-key="id">
           <el-table-column label="时间" width="170">
             <template #default="{ row }"
               ><span class="dt">{{ row.time }}</span></template

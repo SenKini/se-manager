@@ -47,6 +47,7 @@ function onSelectionChange(rows: { name: string }[]) {
 
 <template>
   <el-table
+    v-auto-fit-columns
     ref="table"
     :data="options"
     max-height="260"

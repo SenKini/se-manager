@@ -33,7 +33,13 @@ function code(child: ArchiveChildInput): string {
 
 <template>
   <div class="child-wrap">
-    <el-table :data="item.children ?? []" size="small" row-key="name" class="child-table">
+    <el-table
+      v-auto-fit-columns
+      :data="item.children ?? []"
+      size="small"
+      row-key="name"
+      class="child-table"
+    >
       <el-table-column label="编号" width="150">
         <template #default="{ row }"
           ><span class="code">{{ code(row) }}</span></template

@@ -127,6 +127,7 @@ onMounted(load)
         </div>
         <div class="panel-body">
           <el-table
+            v-auto-fit-columns
             ref="tableRef"
             :data="downloads"
             height="100%"

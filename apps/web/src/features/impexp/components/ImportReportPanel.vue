@@ -30,7 +30,7 @@ defineProps<{ report: ImportReport }>()
     />
     <el-alert v-else title="预检通过，可以开始导入。" type="success" :closable="false" show-icon />
 
-    <el-table v-if="report.errors.length > 0" :data="report.errors" class="errs">
+    <el-table v-auto-fit-columns v-if="report.errors.length > 0" :data="report.errors" class="errs">
       <el-table-column label="行号" width="110">
         <template #default="{ row }">第 {{ row.row }} 行</template>
       </el-table-column>

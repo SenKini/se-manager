@@ -172,7 +172,13 @@ onMounted(() => {
         </div>
 
         <div class="panel-body">
-          <el-table :data="rows" height="100%" row-key="id" @selection-change="onPicked">
+          <el-table
+            v-auto-fit-columns
+            :data="rows"
+            height="100%"
+            row-key="id"
+            @selection-change="onPicked"
+          >
             <el-table-column type="selection" width="40" />
             <el-table-column label="key" width="118" class-name="mono-cell">
               <template #default="{ row }"

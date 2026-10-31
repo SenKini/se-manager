@@ -25,7 +25,7 @@ function close() {
       {{ rejected.length }}
       项不符合条件。批量推进为整批处理：只要批内存在不符合条件的记录，整批都不会被修改。
     </p>
-    <el-table :data="rejected" size="small" max-height="320">
+    <el-table v-auto-fit-columns :data="rejected" size="small" max-height="320">
       <el-table-column label="记录" min-width="240">
         <template #default="{ row }">{{ row.url || `#${row.id}` }}</template>
       </el-table-column>

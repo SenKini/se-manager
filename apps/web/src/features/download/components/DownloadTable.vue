@@ -27,6 +27,7 @@ const TAG_TYPES: Record<number, 'info' | 'warning' | 'success'> = {
 
 <template>
   <el-table
+    v-auto-fit-columns
     v-loading="loading"
     :data="items"
     height="100%"

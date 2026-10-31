@@ -36,6 +36,7 @@ function extraText(row: Resource, fieldId: number): string {
 
 <template>
   <el-table
+    v-auto-fit-columns
     :data="items"
     height="100%"
     row-key="id"

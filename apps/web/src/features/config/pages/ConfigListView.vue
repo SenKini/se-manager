@@ -201,7 +201,13 @@ onMounted(() => {
         show-icon
       />
       <div class="tablewrap">
-        <el-table :data="items" height="100%" row-key="id" @selection-change="onSelection">
+        <el-table
+          v-auto-fit-columns
+          :data="items"
+          height="100%"
+          row-key="id"
+          @selection-change="onSelection"
+        >
           <el-table-column type="selection" width="44" />
           <el-table-column label="路径" min-width="320">
             <template #default="{ row }">

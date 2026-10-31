@@ -165,7 +165,7 @@ function next() {
             <el-button :loading="scanning" @click="rescan">重新扫描</el-button>
           </div>
           <div class="panel-body">
-            <el-table :data="entries" height="100%" row-key="path">
+            <el-table v-auto-fit-columns :data="entries" height="100%" row-key="path">
               <el-table-column label="名称" min-width="240">
                 <template #default="{ row }"
                   ><span class="t1">{{ row.name }}</span></template

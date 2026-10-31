@@ -190,7 +190,7 @@ onMounted(async () => {
         show-icon
       />
       <div class="tablewrap">
-        <el-table v-loading="loading" :data="items" height="100%" row-key="path">
+        <el-table v-auto-fit-columns v-loading="loading" :data="items" height="100%" row-key="path">
           <el-table-column label="编号" width="160">
             <template #default="{ row }">
               <span v-if="row.code" class="code">{{ row.code }}</span>

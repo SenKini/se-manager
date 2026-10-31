@@ -75,7 +75,7 @@ watch(
     <el-alert v-if="error" :title="error" type="error" :closable="false" show-icon />
     <p class="dir">{{ dir || '备份目录：未读取' }}</p>
 
-    <el-table v-loading="loading" :data="items" max-height="360" row-key="path">
+    <el-table v-auto-fit-columns v-loading="loading" :data="items" max-height="360" row-key="path">
       <el-table-column label="文件名" min-width="240">
         <template #default="{ row }"
           ><span class="mono">{{ row.name }}</span></template
