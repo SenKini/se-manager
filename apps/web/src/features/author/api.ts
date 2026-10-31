@@ -1,4 +1,5 @@
 import { api } from '@/api/client'
+import { queryString } from '@/api/download'
 
 import type {
   Author,
@@ -13,19 +14,8 @@ import type {
   AuthorStats,
 } from './types'
 
-function query(params: AuthorListParams): string {
-  const search = new URLSearchParams()
-  if (params.page) search.set('page', String(params.page))
-  if (params.size) search.set('size', String(params.size))
-  if (params.keyword) search.set('keyword', params.keyword)
-  if (params.favorite_status_id) search.set('favorite_status_id', String(params.favorite_status_id))
-  if (params.type_id) search.set('type_id', String(params.type_id))
-  const text = search.toString()
-  return text ? `?${text}` : ''
-}
-
 export function listAuthors(params: AuthorListParams = {}): Promise<AuthorPage> {
-  return api.get<AuthorPage>(`/authors${query(params)}`)
+  return api.get<AuthorPage>('/authors' + queryString(params))
 }
 
 export function fetchAuthorStats(): Promise<AuthorStats> {

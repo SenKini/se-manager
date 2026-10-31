@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Any
+from typing import Any, Literal
 
 from fastapi import APIRouter, Query, Request, status
 from pydantic import BaseModel, ConfigDict, Field
@@ -13,6 +13,9 @@ from se_manager.features.author.application.errors import AuthorValidationError
 from se_manager.features.author.domain import models
 
 router = APIRouter(prefix="/authors", tags=["author"])
+
+SortField = Literal["name", "favorite_status", "deadline", "remark"]
+SortOrder = Literal["asc", "desc"]
 
 
 class CreateAuthorPayload(BaseModel):
@@ -58,6 +61,8 @@ def list_authors(
     keyword: str | None = None,
     favorite_status_id: int | None = None,
     type_id: int | None = None,
+    sort_by: SortField | None = None,
+    sort_order: SortOrder | None = None,
     page: int = Query(1, ge=1),
     size: int = Query(20, ge=1, le=200),
 ) -> dict[str, Any]:
@@ -67,6 +72,8 @@ def list_authors(
             keyword=keyword,
             favorite_status_id=favorite_status_id,
             type_id=type_id,
+            sort_by=sort_by,
+            sort_order=sort_order,
             page=page,
             size=size,
         )

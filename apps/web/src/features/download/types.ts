@@ -30,7 +30,9 @@ export interface DownloadInput {
   path?: string | null
 }
 
-export interface DownloadListParams {
+export type DownloadSortField = 'url' | 'author' | 'type' | 'date' | 'status' | 'path'
+
+export type DownloadListParams = {
   page?: number
   size?: number
   keyword?: string
@@ -38,6 +40,8 @@ export interface DownloadListParams {
   type_id?: number
   date_from?: string
   date_to?: string
+  sort_by?: DownloadSortField
+  sort_order?: 'asc' | 'desc'
 }
 
 export interface DownloadPage {

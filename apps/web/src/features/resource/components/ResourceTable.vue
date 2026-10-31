@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import type { SortChange } from '@/lib/tableSort'
+
 import { FILE_TYPE_FILE } from '../fileTypes'
 import type { Resource } from '../types'
 
@@ -14,6 +16,7 @@ const emit = defineEmits<{
   (event: 'edit', id: number): void
   (event: 'children', id: number): void
   (event: 'remove', row: Resource): void
+  (event: 'sort-change', payload: SortChange): void
 }>()
 </script>
 
@@ -23,29 +26,30 @@ const emit = defineEmits<{
     height="100%"
     row-key="id"
     @selection-change="emit('selection-change', $event)"
+    @sort-change="emit('sort-change', $event)"
   >
     <el-table-column type="selection" width="44" />
-    <el-table-column label="编号" width="140">
+    <el-table-column label="编号" prop="code" sortable="custom" width="140">
       <template #default="{ row }"
         ><span class="code">{{ row.code }}</span></template
       >
     </el-table-column>
-    <el-table-column label="标题 / 别名" min-width="200">
+    <el-table-column label="标题 / 别名" prop="title" sortable="custom" min-width="200">
       <template #default="{ row }">
         <div class="t1">{{ row.title }}</div>
         <div v-if="row.alias" class="t2">{{ row.alias }}</div>
       </template>
     </el-table-column>
-    <el-table-column label="类型" width="96">
+    <el-table-column label="类型" prop="type" sortable="custom" width="96">
       <template #default="{ row }">{{ row.type_label ?? '—' }}</template>
     </el-table-column>
-    <el-table-column label="作者" width="120">
+    <el-table-column label="作者" prop="author" sortable="custom" width="120">
       <template #default="{ row }">{{ row.author_name ?? '—' }}</template>
     </el-table-column>
-    <el-table-column label="修正" width="100">
+    <el-table-column label="修正" prop="correction" sortable="custom" width="100">
       <template #default="{ row }">{{ row.correction_label ?? '—' }}</template>
     </el-table-column>
-    <el-table-column label="日期" width="110">
+    <el-table-column label="日期" prop="date" sortable="custom" width="110">
       <template #default="{ row }"
         ><span class="dt">{{ row.date ?? '—' }}</span></template
       >

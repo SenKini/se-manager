@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Any
+from typing import Any, Literal
 
 from fastapi import APIRouter, Query, Request, status
 from pydantic import BaseModel, ConfigDict, Field
@@ -13,6 +13,9 @@ from se_manager.features.download.application.errors import DownloadValidationEr
 from se_manager.features.download.domain import models
 
 router = APIRouter(prefix="/downloads", tags=["downloads"])
+
+SortField = Literal["url", "author", "type", "date", "status", "path"]
+SortOrder = Literal["asc", "desc"]
 
 
 class DownloadCreate(BaseModel):
@@ -57,6 +60,8 @@ def list_downloads(
     type_id: int | None = None,
     date_from: str | None = None,
     date_to: str | None = None,
+    sort_by: SortField | None = None,
+    sort_order: SortOrder | None = None,
     page: int = Query(1, ge=1),
     size: int = Query(20, ge=1, le=200),
 ) -> dict[str, Any]:
@@ -68,6 +73,8 @@ def list_downloads(
             type_id=type_id,
             date_from=date_from,
             date_to=date_to,
+            sort_by=sort_by,
+            sort_order=sort_order,
             page=page,
             size=size,
         )

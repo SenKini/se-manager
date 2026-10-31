@@ -1,4 +1,5 @@
 import { api } from '@/api/client'
+import { queryString } from '@/api/download'
 
 import type {
   ArchiveDownloadResult,
@@ -11,21 +12,8 @@ import type {
   PromoteResult,
 } from './types'
 
-function query(params: DownloadListParams): string {
-  const search = new URLSearchParams()
-  if (params.page) search.set('page', String(params.page))
-  if (params.size) search.set('size', String(params.size))
-  if (params.keyword) search.set('keyword', params.keyword)
-  if (params.status_id) search.set('status_id', String(params.status_id))
-  if (params.type_id) search.set('type_id', String(params.type_id))
-  if (params.date_from) search.set('date_from', params.date_from)
-  if (params.date_to) search.set('date_to', params.date_to)
-  const text = search.toString()
-  return text ? `?${text}` : ''
-}
-
 export function listDownloads(params: DownloadListParams = {}): Promise<DownloadPage> {
-  return api.get<DownloadPage>(`/downloads${query(params)}`)
+  return api.get<DownloadPage>('/downloads' + queryString(params))
 }
 
 export function fetchDownloadStats(): Promise<DownloadStats> {

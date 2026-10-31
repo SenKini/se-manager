@@ -11,6 +11,7 @@ import { keepFilters } from '@/lib/listFilters'
 import PagerFooter from '@/components/PagerFooter.vue'
 import SelectAllBanner from '@/components/SelectAllBanner.vue'
 import { useSelectAll } from '@/lib/selectAll'
+import { useTableSort } from '@/lib/tableSort'
 
 import ExportButton from '@/components/ExportButton.vue'
 import { listOptions } from '@/features/dictionary/api'
@@ -24,10 +25,11 @@ import {
   promoteDownloads,
 } from '../api'
 import DownloadDetailDialog from '../components/DownloadDetailDialog.vue'
+import DownloadFilterBar from '../components/DownloadFilterBar.vue'
 import DownloadTable from '../components/DownloadTable.vue'
 import PromoteRejectDialog from '../components/PromoteRejectDialog.vue'
 import { STATUS_ARCHIVED } from '../types'
-import type { DownloadRecord, DownloadStats, RejectedItem } from '../types'
+import type { DownloadRecord, DownloadSortField, DownloadStats, RejectedItem } from '../types'
 import type { DictNode } from '@/features/dictionary/types'
 
 const PAGE_SIZE = 20
@@ -39,6 +41,7 @@ const keyword = ref('')
 const statusId = ref<number | null>(null)
 const typeId = ref<number | null>(null)
 const dateRange = ref<[string, string] | null>(null)
+const sort = useTableSort<DownloadSortField>()
 keepFilters('download', { keyword, statusId, typeId, dateRange })
 const stats = ref<DownloadStats | null>(null)
 const types = ref<DictNode[]>([])
@@ -67,6 +70,7 @@ function listParams(pageNo: number, size: number) {
     type_id: typeId.value ?? undefined,
     date_from: dateRange.value?.[0],
     date_to: dateRange.value?.[1],
+    ...sort.params.value,
   }
 }
 
@@ -221,7 +225,7 @@ watch(keyword, () => {
   clearTimeout(timer)
   timer = setTimeout(applyFilter, 250)
 })
-watch([statusId, typeId, dateRange], applyFilter)
+watch([statusId, typeId, dateRange, sort.params], applyFilter)
 watch(page, () => void load())
 onMounted(() => {
   void loadOptions()
@@ -255,30 +259,15 @@ onMounted(() => {
       <el-button type="primary" @click="router.push({ name: 'download-new' })">新增记录</el-button>
     </PageHeader>
 
-    <section class="filters">
-      <el-input v-model="keyword" class="search" placeholder="搜索链接或作者" clearable />
-      <el-select v-model="statusId" style="width: 150px" placeholder="全部状态" clearable>
-        <el-option
-          v-for="status in statuses"
-          :key="status.id"
-          :label="status.label"
-          :value="status.id"
-        />
-      </el-select>
-      <el-select v-model="typeId" style="width: 140px" placeholder="全部类型" clearable>
-        <el-option v-for="type in types" :key="type.id" :label="type.label" :value="type.id" />
-      </el-select>
-      <el-date-picker
-        v-model="dateRange"
-        type="daterange"
-        value-format="YYYY-MM-DD"
-        start-placeholder="起始日期"
-        end-placeholder="结束日期"
-        style="width: 240px"
-      />
-      <el-button link type="primary" @click="reset">重置</el-button>
-      <span class="fright hint">按日期倒序</span>
-    </section>
+    <DownloadFilterBar
+      v-model:keyword="keyword"
+      v-model:status-id="statusId"
+      v-model:type-id="typeId"
+      v-model:date-range="dateRange"
+      :types="types"
+      :statuses="statuses"
+      @reset="reset"
+    />
 
     <section class="content">
       <ListAlerts :error="error" :notice="notice" />
@@ -286,6 +275,7 @@ onMounted(() => {
         <DownloadTable
           :items="items"
           :loading="loading"
+          @sort-change="sort.onSortChange"
           @selection-change="selected = $event"
           @detail="openDetail"
           @edit="openEdit"

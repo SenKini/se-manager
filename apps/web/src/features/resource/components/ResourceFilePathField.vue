@@ -13,32 +13,22 @@ const emit = defineEmits<{
   error: [message: string]
 }>()
 
-const pickingFile = ref(false)
-const pickingDir = ref(false)
+const picking = ref(false)
 
-async function chooseFile() {
-  if (pickingFile.value) return
-  pickingFile.value = true
+/** 文件与目录共用同一个入口：下拉里选一种，避免输入框尾部并排两个按钮。 */
+async function choose(kind: 'file' | 'dir') {
+  if (picking.value) return
+  picking.value = true
   try {
-    const selected = await pickFile({ title: '选择资源文件' })
+    const selected =
+      kind === 'file'
+        ? await pickFile({ title: '选择资源文件' })
+        : await pickDirectory('选择资源目录')
     if (selected) emit('update:modelValue', selected)
   } catch (cause) {
     emit('error', cause instanceof Error ? cause.message : String(cause))
   } finally {
-    pickingFile.value = false
-  }
-}
-
-async function chooseDir() {
-  if (pickingDir.value) return
-  pickingDir.value = true
-  try {
-    const selected = await pickDirectory('选择资源目录')
-    if (selected) emit('update:modelValue', selected)
-  } catch (cause) {
-    emit('error', cause instanceof Error ? cause.message : String(cause))
-  } finally {
-    pickingDir.value = false
+    picking.value = false
   }
 }
 </script>
@@ -52,17 +42,20 @@ async function chooseDir() {
     <el-input
       :model-value="modelValue"
       data-test="file-path"
-      placeholder="点「选择文件 / 选择目录」或直接填写路径，可留空"
+      placeholder="点「选择路径」或直接填写，可留空"
       clearable
       @update:model-value="emit('update:modelValue', $event)"
     >
       <template #append>
-        <el-button data-test="pick-file" :loading="pickingFile" @click="chooseFile">
-          选择文件
-        </el-button>
-        <el-button data-test="pick-dir" :loading="pickingDir" @click="chooseDir">
-          选择目录
-        </el-button>
+        <el-dropdown trigger="click" @command="choose">
+          <el-button data-test="pick-path" :loading="picking">选择路径</el-button>
+          <template #dropdown>
+            <el-dropdown-menu>
+              <el-dropdown-item command="file" data-test="pick-file">选择文件</el-dropdown-item>
+              <el-dropdown-item command="dir" data-test="pick-dir">选择目录</el-dropdown-item>
+            </el-dropdown-menu>
+          </template>
+        </el-dropdown>
       </template>
     </el-input>
   </el-form-item>

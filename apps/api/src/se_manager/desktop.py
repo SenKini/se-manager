@@ -107,6 +107,8 @@ def open_window(url: str) -> None:
         width=WINDOW_WIDTH,
         height=WINDOW_HEIGHT,
         min_size=(WINDOW_MIN_WIDTH, WINDOW_MIN_HEIGHT),
+        # pywebview 默认禁止选择文本；列表里的编号、路径、标题要能用鼠标框选复制。
+        text_select=True,
     )
     webview.start()
 

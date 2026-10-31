@@ -94,6 +94,14 @@ def batch(
     return entry(f"批量填写资源：{total} 条", after=rows)
 
 
+def covers_assigned(mode_label: str, codes: Sequence[str], *, skipped: int) -> str:
+    """批量分配封面：记录方式、涉及的编号与跳过条数。"""
+    rows = [field("方式", mode_label), field("编号", _join(codes))]
+    if skipped:
+        rows.append(field("跳过", f"{skipped} 条"))
+    return entry(f"批量分配封面：{len(codes)} 条", after=rows)
+
+
 def extra_rows(extras: Iterable[Mapping[str, Any]] | None) -> list[str]:
     rows: list[str] = []
     for item in extras or ():

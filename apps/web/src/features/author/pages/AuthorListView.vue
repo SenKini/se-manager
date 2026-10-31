@@ -9,6 +9,7 @@ import { keepFilters } from '@/lib/listFilters'
 import PagerFooter from '@/components/PagerFooter.vue'
 import SelectAllBanner from '@/components/SelectAllBanner.vue'
 import { useSelectAll } from '@/lib/selectAll'
+import { useTableSort } from '@/lib/tableSort'
 
 import ExportButton from '@/components/ExportButton.vue'
 import { listOptions } from '@/features/dictionary/api'
@@ -18,7 +19,8 @@ import { deleteAuthors, fetchAuthorStats, listAuthors } from '../api'
 import AuthorBatchDialog from '../components/AuthorBatchDialog.vue'
 import AuthorDeleteDialog from '../components/AuthorDeleteDialog.vue'
 import AuthorDialog from '../components/AuthorDialog.vue'
-import type { Author, AuthorDeleteResult, AuthorStats } from '../types'
+import AuthorTable from '../components/AuthorTable.vue'
+import type { Author, AuthorDeleteResult, AuthorSortField, AuthorStats } from '../types'
 import type { DictNode } from '@/features/dictionary/types'
 
 const PAGE_SIZE = 20
@@ -29,6 +31,7 @@ const page = ref(1)
 const keyword = ref('')
 const favoriteStatusId = ref<number | null>(null)
 const typeId = ref<number | null>(null)
+const sort = useTableSort<AuthorSortField>()
 keepFilters('author', { keyword, favoriteStatusId, typeId })
 const stats = ref<AuthorStats | null>(null)
 const types = ref<DictNode[]>([])
@@ -57,6 +60,7 @@ function listParams(pageNo: number, size: number) {
     keyword: keyword.value.trim() || undefined,
     favorite_status_id: favoriteStatusId.value ?? undefined,
     type_id: typeId.value ?? undefined,
+    ...sort.params.value,
   }
 }
 
@@ -176,7 +180,7 @@ watch(keyword, () => {
   clearTimeout(timer)
   timer = setTimeout(applyFilter, 250)
 })
-watch([favoriteStatusId, typeId], applyFilter)
+watch([favoriteStatusId, typeId, sort.params], applyFilter)
 watch(page, () => void load())
 onMounted(() => {
   void loadOptions()
@@ -226,52 +230,19 @@ onMounted(() => {
         <el-option v-for="type in types" :key="type.id" :label="type.label" :value="type.id" />
       </el-select>
       <el-button link type="primary" @click="reset">重置</el-button>
-      <span class="fright hint">按名称排序</span>
+      <span class="fright hint">点击表头排序</span>
     </section>
 
     <section class="content">
       <ListAlerts :error="error" :notice="notice" />
       <div class="tablewrap">
-        <el-table :data="items" height="100%" row-key="id" @selection-change="selected = $event">
-          <el-table-column type="selection" width="44" />
-          <el-table-column label="作者名称" min-width="200">
-            <template #default="{ row }">
-              <span class="t1">{{ row.name }}</span>
-            </template>
-          </el-table-column>
-          <el-table-column label="作者类型" width="220">
-            <template #default="{ row }">
-              <span v-if="row.types.length === 0" class="dim">—</span>
-              <el-tag
-                v-for="type in row.types"
-                :key="type.id"
-                class="type-tag"
-                size="small"
-                effect="plain"
-              >
-                {{ type.label }}
-              </el-tag>
-            </template>
-          </el-table-column>
-          <el-table-column label="收藏状态" width="120">
-            <template #default="{ row }">{{ row.favorite_status_label ?? '—' }}</template>
-          </el-table-column>
-          <el-table-column label="截至日期" width="130">
-            <template #default="{ row }"
-              ><span class="dt">{{ row.deadline ?? '—' }}</span></template
-            >
-          </el-table-column>
-          <el-table-column label="备注" min-width="160">
-            <template #default="{ row }">{{ row.remark ?? '—' }}</template>
-          </el-table-column>
-          <el-table-column label="操作" width="130" fixed="right" align="right">
-            <template #default="{ row }">
-              <el-button link type="primary" @click="openEdit(row)">编辑</el-button>
-              <el-button link type="danger" @click="openDelete(row)">删除</el-button>
-            </template>
-          </el-table-column>
-          <template #empty>还没有作者，点右上角「新增作者」开始。</template>
-        </el-table>
+        <AuthorTable
+          :items="items"
+          @sort-change="sort.onSortChange"
+          @selection-change="selected = $event"
+          @edit="openEdit"
+          @remove="openDelete"
+        />
       </div>
 
       <div v-if="selected.length > 0 || allChosen" class="batchbar">
@@ -317,9 +288,3 @@ onMounted(() => {
     />
   </AppShell>
 </template>
-
-<style scoped>
-.type-tag {
-  margin-right: 4px;
-}
-</style>

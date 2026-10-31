@@ -8,6 +8,7 @@ import PageHeader from '@/components/PageHeader.vue'
 import PagerFooter from '@/components/PagerFooter.vue'
 import { keepFilters } from '@/lib/listFilters'
 import { useSelectAll } from '@/lib/selectAll'
+import { useTableSort } from '@/lib/tableSort'
 
 import ExportButton from '@/components/ExportButton.vue'
 import { listAuthorOptions } from '@/features/author/api'
@@ -23,7 +24,7 @@ import ResourceFilterBar from '../components/ResourceFilterBar.vue'
 import ResourceTable from '../components/ResourceTable.vue'
 import type { AuthorOption } from '@/features/author/types'
 import type { DictNode } from '@/features/dictionary/types'
-import type { Resource, ResourceListParams } from '../types'
+import type { Resource, ResourceListParams, ResourceSortField } from '../types'
 
 const PAGE_SIZE = 20
 
@@ -41,6 +42,7 @@ const correctionId = ref<number | null>(null)
 const dateRange = ref<[string, string] | null>(null)
 const keyword = ref('')
 const view = ref<'table' | 'cards'>('table')
+const sort = useTableSort<ResourceSortField>()
 keepFilters('resource', { keyword, typeId, authorId, correctionId, dateRange, view, page })
 const loading = ref(false)
 const error = ref('')
@@ -60,6 +62,7 @@ function listParams(pageNo: number, size: number): ResourceListParams {
     date_from: dateRange.value?.[0],
     date_to: dateRange.value?.[1],
     keyword: keyword.value.trim() || undefined,
+    ...sort.params.value,
   }
 }
 
@@ -138,7 +141,7 @@ watch(keyword, () => {
   clearTimeout(timer)
   timer = setTimeout(applyFilter, 250)
 })
-watch([typeId, authorId, correctionId, dateRange], applyFilter)
+watch([typeId, authorId, correctionId, dateRange, sort.params], applyFilter)
 watch(page, () => void load())
 onMounted(() => {
   void loadTypes()
@@ -149,6 +152,7 @@ const goNew = () => router.push({ name: 'resource-new' })
 const goEdit = (id: number) => router.push({ name: 'resource-edit', params: { id } })
 const openChildren = (id: number) =>
   router.push({ name: 'resource-children', params: { id: String(id) } })
+const rowEvents = { onOpen: openFile, onEdit: goEdit, onChildren: openChildren, onRemove: remove }
 
 function clearSelection() {
   selected.value = []
@@ -248,18 +252,16 @@ async function remove(row: Resource) {
         <ResourceTable
           :items="items"
           :child-type-ids="childTypeIds"
+          @sort-change="sort.onSortChange"
           @selection-change="selected = $event"
-          @open="openFile"
-          @edit="goEdit"
-          @children="openChildren"
-          @remove="remove"
+          v-bind="rowEvents"
         />
       </div>
-      <ResourceCardGrid v-else :items="items" @open="goEdit" />
+      <ResourceCardGrid v-else :items="items" :child-type-ids="childTypeIds" v-bind="rowEvents" />
 
       <ResourceBatchBar
         v-if="view === 'table' && (selected.length > 0 || allChosen)"
-        :selected="batchIds.length"
+        :ids="batchIds"
         :total="total"
         :all="allChosen"
         :loading="allLoading"
@@ -267,6 +269,7 @@ async function remove(row: Resource) {
         @clear="clearSelection"
         @fill="batchVisible = true"
         @delete="batchDeleteVisible = true"
+        @applied="onBatchDone"
       />
 
       <PagerFooter v-model:page="page" :page-size="PAGE_SIZE" :total="total" />

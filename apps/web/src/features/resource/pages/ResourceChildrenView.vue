@@ -133,6 +133,7 @@ function onBatchApplied() {
 }
 
 const openEdit = (id: number) => router.push({ name: 'resource-edit', params: { id: String(id) } })
+const cardEvents = { onOpen: openFile, onEdit: openEdit, onRemove: remove }
 
 async function openFile(child: Resource) {
   try {
@@ -255,7 +256,7 @@ onMounted(() => {
           @edit="openEdit"
           @remove="remove"
         />
-        <ResourceCardGrid v-else :items="items" :empty="emptyText" @open="openEdit" />
+        <ResourceCardGrid v-else :items="items" :empty="emptyText" v-bind="cardEvents" />
       </div>
 
       <div v-if="view === 'table' && selected.length > 0" class="batchbar">

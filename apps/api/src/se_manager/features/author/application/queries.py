@@ -16,6 +16,8 @@ def list_page(
     keyword: str | None = None,
     favorite_status_id: int | None = None,
     type_id: int | None = None,
+    sort_by: str | None = None,
+    sort_order: str | None = None,
     page: int = 1,
     size: int = 20,
 ) -> dict[str, Any]:
@@ -24,6 +26,8 @@ def list_page(
         keyword=keyword,
         favorite_status_id=favorite_status_id,
         type_id=type_id,
+        sort_by=sort_by,
+        sort_order=sort_order,
         page=page,
         size=size,
     )

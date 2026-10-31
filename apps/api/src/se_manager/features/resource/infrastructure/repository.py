@@ -25,6 +25,15 @@ WRITABLE_FIELDS: tuple[str, ...] = (
     "remark",
 )
 
+_SORT_COLUMNS: dict[str, str] = {
+    "code": "r.code",
+    "title": "r.title",
+    "type": "t.label",
+    "author": "a.name",
+    "correction": "c.label",
+    "date": "r.date",
+}
+
 _SELECT_SQL = """
     SELECT r.*,
            t.key   AS type_key,
@@ -47,12 +56,14 @@ def list_resources(
     correction_id: int | None = None,
     date_from: str | None = None,
     date_to: str | None = None,
+    sort_by: str | None = None,
+    sort_order: str | None = None,
     page: int = 1,
     size: int = 20,
 ) -> tuple[list[sqlite3.Row], int]:
     """分页列出资源。只返回一级资源（R-014）。
 
-    ORDER BY date DESC, id DESC：日期为空的行自然排在最后，再按录入顺序倒序。
+    默认 ORDER BY date DESC, id DESC；带 sort_by 时按列头字段排序，空值置后。
     """
     clause, params = filters.build(
         type_id=type_id,
@@ -65,10 +76,22 @@ def list_resources(
     total_row = conn.execute(f"SELECT COUNT(*) AS total FROM resource r WHERE {clause}", params)
     total = int(total_row.fetchone()["total"])
     rows = conn.execute(
-        f"{_SELECT_SQL} WHERE {clause} ORDER BY r.date DESC, r.id DESC LIMIT ? OFFSET ?",
+        f"{_SELECT_SQL} WHERE {clause} {_order_by(sort_by, sort_order)} LIMIT ? OFFSET ?",
         (*params, size, (page - 1) * size),
     ).fetchall()
     return list(rows), total
+
+
+def _order_by(sort_by: str | None, sort_order: str | None) -> str:
+    """列头排序：白名单表达式 + 空值置后 + id 兜底。"""
+    if sort_by is None:
+        return "ORDER BY r.date DESC, r.id DESC"
+    expression = _SORT_COLUMNS[sort_by]
+    direction = "DESC" if sort_order == "desc" else "ASC"
+    return (
+        f"ORDER BY ({expression} IS NULL) ASC, {expression} COLLATE NOCASE {direction}, "
+        f"r.id {direction}"
+    )
 
 
 def list_children(conn: sqlite3.Connection, parent_id: int) -> list[sqlite3.Row]:

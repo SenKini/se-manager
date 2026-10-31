@@ -2,16 +2,20 @@
 
 from __future__ import annotations
 
-from typing import Any
+from typing import Any, Literal
 
 from fastapi import APIRouter, Query, Request, status
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, ConfigDict, Field
 
 from se_manager.core.web import get_database
-from se_manager.features.resource.application import commands, deletion, opening, queries
+from se_manager.features.resource.application import commands, covers, deletion, opening, queries
 
 router = APIRouter(prefix="/resources", tags=["resource"])
+
+
+SortField = Literal["code", "title", "type", "author", "correction", "date"]
+SortOrder = Literal["asc", "desc"]
 
 
 class ExtraPayload(BaseModel):
@@ -60,6 +64,15 @@ class BatchFillPayload(BaseModel):
     date: str | None = None
 
 
+class CoverBatchPayload(BaseModel):
+    """批量分配封面：只接受两种查找方式。"""
+
+    model_config = ConfigDict(extra="forbid")
+
+    ids: list[int] = Field(min_length=1, max_length=200)
+    mode: Literal["same_name", "first_in_dir"]
+
+
 @router.get("")
 def list_resources(
     request: Request,
@@ -71,6 +84,8 @@ def list_resources(
     correction_id: int | None = Query(None),
     date_from: str | None = Query(None),
     date_to: str | None = Query(None),
+    sort_by: SortField | None = None,
+    sort_order: SortOrder | None = None,
 ) -> dict[str, Any]:
     with get_database(request).session() as conn:
         return queries.list_page(
@@ -81,6 +96,8 @@ def list_resources(
             correction_id=correction_id,
             date_from=date_from,
             date_to=date_to,
+            sort_by=sort_by,
+            sort_order=sort_order,
             page=page,
             size=size,
         )
@@ -121,6 +138,13 @@ def batch_update_resources(request: Request, payload: BatchFillPayload) -> dict[
     ids = data.pop("ids")
     with get_database(request).transaction() as conn:
         return commands.batch_update_resources(conn, ids, **data)
+
+
+@router.post("/covers")
+def assign_covers(request: Request, payload: CoverBatchPayload) -> dict[str, Any]:
+    """按文件路径批量查图并写入 cover_path；查不到的逐条返回原因。"""
+    with get_database(request).transaction() as conn:
+        return covers.assign_covers(conn, payload.ids, payload.mode)
 
 
 @router.post("/{resource_id}/open")

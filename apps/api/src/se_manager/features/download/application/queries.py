@@ -17,6 +17,8 @@ def list_records(
     type_id: int | None = None,
     date_from: str | None = None,
     date_to: str | None = None,
+    sort_by: str | None = None,
+    sort_order: str | None = None,
     page: int = 1,
     size: int = 20,
 ) -> dict[str, Any]:
@@ -27,6 +29,8 @@ def list_records(
         type_id=type_id,
         date_from=date_from or None,
         date_to=date_to or None,
+        sort_by=sort_by,
+        sort_order=sort_order,
         page=page,
         size=size,
     )

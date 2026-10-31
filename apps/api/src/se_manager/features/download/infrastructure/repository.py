@@ -31,6 +31,15 @@ LEFT JOIN resource_type AS t ON t.id = d.type_id
 
 _ORDER = "ORDER BY d.date IS NULL, d.date DESC, d.id DESC"
 
+_SORT_COLUMNS: dict[str, str] = {
+    "url": "d.url",
+    "author": "d.author",
+    "type": "t.label",
+    "date": "d.date",
+    "status": "d.download_status_id",
+    "path": "d.path",
+}
+
 
 def list_records(
     conn: sqlite3.Connection,
@@ -40,6 +49,8 @@ def list_records(
     type_id: int | None = None,
     date_from: str | None = None,
     date_to: str | None = None,
+    sort_by: str | None = None,
+    sort_order: str | None = None,
     page: int = 1,
     size: int = 20,
 ) -> tuple[list[dict[str, Any]], int]:
@@ -56,10 +67,22 @@ def list_records(
     total = int(total_row["total"]) if total_row is not None else 0
     offset = (page - 1) * size
     rows = conn.execute(
-        f"{_SELECT}{where} {_ORDER} LIMIT ? OFFSET ?",
+        f"{_SELECT}{where} {_order_by(sort_by, sort_order)} LIMIT ? OFFSET ?",
         [*params, size, offset],
     ).fetchall()
     return rows_to_dicts(rows), total
+
+
+def _order_by(sort_by: str | None, sort_order: str | None) -> str:
+    """列头排序：白名单表达式 + 空值置后 + id 兜底。"""
+    if sort_by is None:
+        return _ORDER
+    expression = _SORT_COLUMNS[sort_by]
+    direction = "DESC" if sort_order == "desc" else "ASC"
+    return (
+        f"ORDER BY ({expression} IS NULL) ASC, {expression} COLLATE NOCASE {direction}, "
+        f"d.id {direction}"
+    )
 
 
 def list_all_records(

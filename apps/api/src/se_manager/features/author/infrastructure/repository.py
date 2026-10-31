@@ -8,6 +8,13 @@ from typing import Any, cast
 
 _ORDER_FIELD = "a.name"
 
+_SORT_COLUMNS: dict[str, str] = {
+    "name": "a.name",
+    "favorite_status": "s.label",
+    "deadline": "a.deadline",
+    "remark": "a.remark",
+}
+
 _AUTHOR_SQL = """
     SELECT a.*,
            s.label AS favorite_status_label,
@@ -23,6 +30,8 @@ def list_authors(
     keyword: str | None = None,
     favorite_status_id: int | None = None,
     type_id: int | None = None,
+    sort_by: str | None = None,
+    sort_order: str | None = None,
     page: int = 1,
     size: int = 20,
 ) -> tuple[list[sqlite3.Row], int]:
@@ -30,11 +39,22 @@ def list_authors(
     total_row = conn.execute(f"SELECT COUNT(*) AS total FROM author a WHERE {clause}", params)
     total = int(total_row.fetchone()["total"])
     rows = conn.execute(
-        f"{_AUTHOR_SQL} WHERE {clause} ORDER BY {_ORDER_FIELD} COLLATE NOCASE ASC, a.id ASC "
-        "LIMIT ? OFFSET ?",
+        f"{_AUTHOR_SQL} WHERE {clause} {_order_by(sort_by, sort_order)} LIMIT ? OFFSET ?",
         (*params, size, (page - 1) * size),
     ).fetchall()
     return list(rows), total
+
+
+def _order_by(sort_by: str | None, sort_order: str | None) -> str:
+    """列头排序：白名单表达式 + 空值置后 + id 兜底。"""
+    if sort_by is None:
+        return f"ORDER BY {_ORDER_FIELD} COLLATE NOCASE ASC, a.id ASC"
+    expression = _SORT_COLUMNS[sort_by]
+    direction = "DESC" if sort_order == "desc" else "ASC"
+    return (
+        f"ORDER BY ({expression} IS NULL) ASC, {expression} COLLATE NOCASE {direction}, "
+        f"a.id {direction}"
+    )
 
 
 def list_all_authors(

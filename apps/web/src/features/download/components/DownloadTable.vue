@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import type { SortChange } from '@/lib/tableSort'
+
 import { STATUS_ARCHIVED, STATUS_DOWNLOADED, STATUS_PENDING } from '../types'
 import type { DownloadRecord } from '../types'
 
@@ -13,6 +15,7 @@ const emit = defineEmits<{
   archive: [row: DownloadRecord]
   remove: [row: DownloadRecord]
   'selection-change': [rows: DownloadRecord[]]
+  'sort-change': [payload: SortChange]
 }>()
 
 const TAG_TYPES: Record<number, 'info' | 'warning' | 'success'> = {
@@ -29,32 +32,33 @@ const TAG_TYPES: Record<number, 'info' | 'warning' | 'success'> = {
     height="100%"
     row-key="id"
     @selection-change="emit('selection-change', $event)"
+    @sort-change="emit('sort-change', $event)"
   >
     <el-table-column type="selection" width="44" />
-    <el-table-column label="链接" min-width="200">
+    <el-table-column label="链接" prop="url" sortable="custom" min-width="200">
       <template #default="{ row }"
         ><span class="t1">{{ row.url }}</span></template
       >
     </el-table-column>
-    <el-table-column label="作者" width="110">
+    <el-table-column label="作者" prop="author" sortable="custom" width="110">
       <template #default="{ row }">{{ row.author ?? '—' }}</template>
     </el-table-column>
-    <el-table-column label="类型" width="88">
+    <el-table-column label="类型" prop="type" sortable="custom" width="88">
       <template #default="{ row }">{{ row.type_label ?? '—' }}</template>
     </el-table-column>
-    <el-table-column label="日期" width="104">
+    <el-table-column label="日期" prop="date" sortable="custom" width="104">
       <template #default="{ row }"
         ><span class="dt">{{ row.date ?? '—' }}</span></template
       >
     </el-table-column>
-    <el-table-column label="状态" width="96">
+    <el-table-column label="状态" prop="status" sortable="custom" width="96">
       <template #default="{ row }">
         <el-tag :type="TAG_TYPES[row.download_status_id] ?? 'info'" size="small" effect="plain">
           {{ row.status_label ?? row.download_status_id }}
         </el-tag>
       </template>
     </el-table-column>
-    <el-table-column label="已下载路径" min-width="160">
+    <el-table-column label="已下载路径" prop="path" sortable="custom" min-width="160">
       <template #default="{ row }">
         <span v-if="row.path" class="t2">{{ row.path }}</span>
         <span v-else class="dim">—</span>

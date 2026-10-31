@@ -33,10 +33,14 @@ export interface AuthorBatchResult {
   skipped: AuthorSkippedItem[]
 }
 
-export interface AuthorListParams {
+export type AuthorSortField = 'name' | 'favorite_status' | 'deadline' | 'remark'
+
+export type AuthorListParams = {
   keyword?: string
   favorite_status_id?: number
   type_id?: number
+  sort_by?: AuthorSortField
+  sort_order?: 'asc' | 'desc'
   page?: number
   size?: number
 }

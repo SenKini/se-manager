@@ -7,6 +7,7 @@ import DateField from '@/components/DateField.vue'
 import * as authorApi from '@/features/author/api'
 import * as dictionaryApi from '@/features/dictionary/api'
 import AuthorDialog from '@/features/author/components/AuthorDialog.vue'
+import AuthorTable from '@/features/author/components/AuthorTable.vue'
 import AuthorListView from '@/features/author/pages/AuthorListView.vue'
 import type { Author } from '@/features/author/types'
 import { resourceTypeNode as node } from './support/fixtures'
@@ -83,6 +84,19 @@ describe('AuthorListView', () => {
     expect(text).toContain('漫画')
     expect(text).toContain('完全')
     expect(text).toContain('完全 1')
+  })
+
+  it('点列头排序后带上 sort_by / sort_order 重新请求', async () => {
+    const wrapper = await mountPage()
+    wrapper.findComponent(AuthorTable).vm.$emit('sort-change', {
+      prop: 'deadline',
+      order: 'descending',
+    })
+    await flushPromises()
+
+    expect(authorApiMock.listAuthors).toHaveBeenLastCalledWith(
+      expect.objectContaining({ sort_by: 'deadline', sort_order: 'desc', page: 1 }),
+    )
   })
 
   it('删除前展示级联预览，确认后调用删除接口', async () => {

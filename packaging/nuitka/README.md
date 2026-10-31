@@ -1,6 +1,6 @@
 # Nuitka 打包（单文件 exe）
 
-把后端、前端产物与迁移脚本打成一个 `se-manager-2.2.0.exe`（文件名含版本号）；双击打开原生窗口
+把后端、前端产物与迁移脚本打成一个 `se-manager-2.3.0.exe`（文件名含版本号）；双击打开原生窗口
 （pywebview + 系统 WebView2），不需要浏览器，也不需要用户安装 Python/Node。
 
 ## 前置条件
@@ -32,12 +32,12 @@ exe 与任务栏图标取自 `packaging/icons/se-manager.ico`（纸卡 + 「库�
 
 ```text
 build/nuitka/
-├── se-manager-2.2.0.exe  # 单文件发行包（Python 运行时 + web/ + migrations/ + WebView2 桥接 DLL，文件名含版本号）
+├── se-manager-2.3.0.exe  # 单文件发行包（Python 运行时 + web/ + migrations/ + WebView2 桥接 DLL，文件名含版本号）
 └── launcher.build/     # 编译中间目录，可删
 ```
 
 构建前会自动删除旧版 `se-manager.dist/` 与上次中断留下的中间目录。若上一次运行的程序还没退出，
-exe 会被占用，脚本会提示先关闭窗口（或 `taskkill /IM se-manager-2.2.0.exe /T /F`）。
+exe 会被占用，脚本会提示先关闭窗口（或 `taskkill /IM se-manager-2.3.0.exe /T /F`）。
 
 脚本会把子进程的 `TMP`/`TEMP` 指到仓库内 `build/tmp/nuitka`：链接器默认往系统 `%TEMP%` 写
 `lnk{...}.tmp`，在受限环境里会失败成 `LNK1104` / `scons: *** [_nuitka_temp.dll] Error 1104`。
@@ -52,7 +52,7 @@ exe 会被占用，脚本会提示先关闭窗口（或 `taskkill /IM se-manager
   直接用会把 db 写进 `%TEMP%`，所以 `core/paths.py` 从 `NUITKA_ONEFILE_PARENT` 取父进程路径；
   移动 exe 时把 `se-manager.db` 一起挪走即可；
 - 日志：exe 同目录 `logs\se-manager.log`；启动失败会弹窗提示；
-- 排查：`se-manager-2.2.0.exe --serve` 只起服务（默认 8765，`SE_MANAGER_PORT` 可改），用浏览器访问。
+- 排查：`se-manager-2.3.0.exe --serve` 只起服务（默认 8765，`SE_MANAGER_PORT` 可改），用浏览器访问。
 
 ## 已知限制
 

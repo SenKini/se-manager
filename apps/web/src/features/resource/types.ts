@@ -93,7 +93,22 @@ export interface BatchFillResult {
   skipped: { id: number; reason: string }[]
 }
 
-export interface ResourceListParams {
+export type ResourceSortField = 'code' | 'title' | 'type' | 'author' | 'correction' | 'date'
+
+export type CoverMode = 'same_name' | 'first_in_dir'
+
+export interface CoverSkippedItem {
+  id: number
+  code: string
+  reason: string
+}
+
+export interface CoverAssignResult {
+  updated: number[]
+  skipped: CoverSkippedItem[]
+}
+
+export type ResourceListParams = {
   page?: number
   size?: number
   type_id?: number
@@ -102,6 +117,8 @@ export interface ResourceListParams {
   correction_id?: number
   date_from?: string
   date_to?: string
+  sort_by?: ResourceSortField
+  sort_order?: 'asc' | 'desc'
 }
 
 export interface ChildItemDraft {

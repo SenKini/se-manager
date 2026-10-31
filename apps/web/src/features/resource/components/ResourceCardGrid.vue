@@ -2,14 +2,25 @@
 import { ref } from 'vue'
 
 import { coverUrl } from '../api'
+import { FILE_TYPE_FILE } from '../fileTypes'
 import type { Resource } from '../types'
 
-defineProps<{
-  items: Resource[]
-  /** 空态文案：一级与二级资源列表的空态提示不同，由页面决定。 */
-  empty?: string
+const props = withDefaults(
+  defineProps<{
+    items: Resource[]
+    /** 空态文案：一级与二级资源列表的空态提示不同，由页面决定。 */
+    empty?: string
+    /** 拥有二级类型的资源类型 id 集合；命中时才展示「二级」入口。 */
+    childTypeIds?: Set<number>
+  }>(),
+  { childTypeIds: () => new Set<number>() },
+)
+const emit = defineEmits<{
+  open: [row: Resource]
+  edit: [id: number]
+  children: [id: number]
+  remove: [row: Resource]
 }>()
-const emit = defineEmits<{ open: [id: number] }>()
 
 const DEFAULT_EMPTY = '没有匹配的资源，调整筛选或点「重置」'
 
@@ -37,7 +48,7 @@ const showCover = (item: Resource) => Boolean(item.cover_path) && !failed.value.
       :key="item.id"
       class="card"
       shadow="never"
-      @click="emit('open', item.id)"
+      @click="emit('edit', item.id)"
     >
       <div class="cover">
         <img
@@ -58,14 +69,31 @@ const showCover = (item: Resource) => Boolean(item.cover_path) && !failed.value.
         <span class="code">{{ item.code }}</span>
         <span class="dt">{{ item.date ?? '—' }}</span>
       </div>
+      <div class="cactions" @click.stop>
+        <el-button link type="primary" @click="emit('open', item)">打开</el-button>
+        <el-button link type="primary" @click="emit('edit', item.id)">编辑</el-button>
+        <el-button
+          v-if="
+            item.type_id !== null &&
+            props.childTypeIds.has(item.type_id) &&
+            item.file_type_id !== FILE_TYPE_FILE
+          "
+          link
+          type="primary"
+          @click="emit('children', item.id)"
+        >
+          二级
+        </el-button>
+        <el-button link type="danger" @click="emit('remove', item)">删除</el-button>
+      </div>
     </el-card>
   </div>
 </template>
 
 <style scoped>
 .cards {
-  /* 固定卡片高度：封面 + 两行标题 + 作者/页脚，避免卡片随行数被拉伸 */
-  --card-h: 336px;
+  /* 固定卡片高度：封面 + 两行标题 + 作者/页脚 + 操作行，避免卡片随行数被拉伸 */
+  --card-h: 372px;
   --cover-h: 184px;
   display: grid;
   flex: 1;
@@ -102,7 +130,7 @@ const showCover = (item: Resource) => Boolean(item.cover_path) && !failed.value.
   box-shadow: var(--shadow-sm);
 }
 
-/* 封面框高度写死并裁切：图片绝对定位，竖图/超长图也不会把卡片撑变形 */
+/* 封面框高度写死但完整展示图片：contain 只缩放不裁切，竖图会留白 */
 .cover {
   position: relative;
   display: grid;
@@ -120,12 +148,10 @@ const showCover = (item: Resource) => Boolean(item.cover_path) && !failed.value.
 }
 
 .cover img {
-  position: absolute;
-  inset: 0;
   display: block;
   width: 100%;
   height: 100%;
-  object-fit: cover;
+  object-fit: contain;
 }
 
 .cards-empty {
@@ -211,5 +237,20 @@ const showCover = (item: Resource) => Boolean(item.cover_path) && !failed.value.
   margin-top: auto;
   padding-top: 9px;
   border-top: 1px solid var(--line-soft);
+}
+
+.cactions {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 2px;
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px solid var(--line-soft);
+}
+
+.cactions :deep(.el-button) {
+  margin-left: 0;
+  padding: 0 4px;
 }
 </style>

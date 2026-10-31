@@ -45,3 +45,4 @@ Thumbs.db
 # Nuitka 打包中间产物
 nuitka-crash-report.xml
 tmp*/
+/.structure-guard/

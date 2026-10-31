@@ -3,13 +3,15 @@
 from __future__ import annotations
 
 import socket
+import sys
+import types
 import urllib.request
 from pathlib import Path
 
 import pytest
 
 from se_manager.core.config import Settings
-from se_manager.desktop import pick_port, start_server, wait_until_healthy
+from se_manager.desktop import open_window, pick_port, start_server, wait_until_healthy
 
 
 def unused_url() -> str:
@@ -38,3 +40,20 @@ def test_start_server_serves_health(settings: Settings, tmp_path: Path) -> None:
             assert response.status == 200
     finally:
         handle.stop()
+
+
+def test_open_window_enables_text_selection(monkeypatch: pytest.MonkeyPatch) -> None:
+    """pywebview 默认禁止选中文本；桌面窗口必须显式打开，列表内容才能框选复制。"""
+    fake = types.ModuleType("webview")
+    calls: dict[str, object] = {}
+
+    def create_window(*args: object, **kwargs: object) -> None:
+        calls.update(kwargs)
+
+    fake.create_window = create_window  # type: ignore[attr-defined]
+    fake.start = lambda: None  # type: ignore[attr-defined]
+    monkeypatch.setitem(sys.modules, "webview", fake)
+
+    open_window("http://127.0.0.1:1/")
+
+    assert calls["text_select"] is True

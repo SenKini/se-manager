@@ -93,6 +93,19 @@ beforeEach(() => {
 })
 
 describe('DownloadListView', () => {
+  it('点列头排序后带上 sort_by / sort_order 重新请求', async () => {
+    const wrapper = await mountPage()
+    wrapper.findComponent(DownloadTable).vm.$emit('sort-change', {
+      prop: 'status',
+      order: 'ascending',
+    })
+    await flushPromises()
+
+    expect(downloadMock.listDownloads).toHaveBeenLastCalledWith(
+      expect.objectContaining({ sort_by: 'status', sort_order: 'asc', page: 1 }),
+    )
+  })
+
   it('渲染统计、状态与已下载路径', async () => {
     const wrapper = await mountPage()
     expect(wrapper.text()).toContain('待下载 1')

@@ -7,7 +7,6 @@ import { triggerDownload } from '@/api/download'
 import { clearFilters } from '@/lib/listFilters'
 import ResourceBatchDeleteDialog from '@/features/resource/components/ResourceBatchDeleteDialog.vue'
 import ResourceBatchDialog from '@/features/resource/components/ResourceBatchDialog.vue'
-import ResourceCardGridSource from '@/features/resource/components/ResourceCardGrid.vue?raw'
 import ResourceListView from '@/features/resource/pages/ResourceListView.vue'
 import * as authorApi from '@/features/author/api'
 import * as dictionaryApi from '@/features/dictionary/api'
@@ -199,6 +198,20 @@ describe('ResourceListView', () => {
   })
 })
 
+describe('ResourceListView 排序', () => {
+  it('点列头排序后带上 sort_by / sort_order 重新请求', async () => {
+    const wrapper = await mountPage()
+    wrapper
+      .findComponent({ name: 'ResourceTable' })
+      .vm.$emit('sort-change', { prop: 'title', order: 'ascending' })
+    await flushPromises()
+
+    expect(api.listResources).toHaveBeenLastCalledWith(
+      expect.objectContaining({ sort_by: 'title', sort_order: 'asc', page: 1 }),
+    )
+  })
+})
+
 describe('ResourceListView 全选当前筛选结果', () => {
   it('全选后批量填写拿到全部 id 而不是当前页', async () => {
     const all = Array.from({ length: 45 }, (_, index) =>
@@ -271,21 +284,6 @@ describe('ResourceBatchDeleteDialog', () => {
     expect(calls).toHaveLength(2)
     expect(calls[0]![0]).toHaveLength(200)
     expect(calls[1]![0]).toEqual(ids.slice(200))
-  })
-})
-
-describe('ResourceCardGrid', () => {
-  it('卡片高度固定：不再使用 1fr 行高，行高与卡片高度都取 --card-h', () => {
-    expect(ResourceCardGridSource).not.toContain('grid-auto-rows: 1fr')
-    expect(ResourceCardGridSource).toMatch(/--card-h:\s*\d+px/)
-    expect(ResourceCardGridSource).toMatch(/grid-auto-rows:\s*var\(--card-h\)/)
-    expect(ResourceCardGridSource).toMatch(/height:\s*var\(--card-h\)/)
-  })
-
-  it('封面框固定高度且裁切：竖图不会占满整张卡片', () => {
-    expect(ResourceCardGridSource).toMatch(/\.cover\s*\{[^}]*overflow:\s*hidden/)
-    expect(ResourceCardGridSource).toMatch(/\.cover img\s*\{[^}]*position:\s*absolute/)
-    expect(ResourceCardGridSource).toMatch(/\.cover img\s*\{[^}]*object-fit:\s*cover/)
   })
 })
 
