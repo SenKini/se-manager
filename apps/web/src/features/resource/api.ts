@@ -8,7 +8,6 @@ import type {
   DeleteResult,
   Resource,
   ResourceBatchFields,
-  ResourceChildren,
   ResourceInput,
   ResourceListParams,
   ResourcePage,
@@ -22,8 +21,12 @@ export function getResource(id: number): Promise<Resource> {
   return api.get<Resource>(`/resources/${id}`)
 }
 
-export function listChildren(parentId: number): Promise<ResourceChildren> {
-  return api.get<ResourceChildren>(`/resources/${parentId}/children`)
+/** 二级条目：筛选、分页与排序口径同一级列表，范围收敛到该父级。 */
+export function listChildren(
+  parentId: number,
+  params: ResourceListParams = {},
+): Promise<ResourcePage> {
+  return api.get<ResourcePage>(`/resources/${parentId}/children` + queryString(params))
 }
 
 export function deleteResources(ids: number[]): Promise<DeleteResult> {

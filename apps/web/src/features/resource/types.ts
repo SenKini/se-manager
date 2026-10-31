@@ -39,11 +39,6 @@ export interface ResourceDeleteSummary {
   skipped: { id: number; reason: string }[]
 }
 
-export interface ResourceChildren {
-  items: Resource[]
-  total: number
-}
-
 export interface ResourcePage {
   items: Resource[]
   total: number

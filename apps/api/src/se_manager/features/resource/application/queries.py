@@ -23,6 +23,7 @@ COVER_SUFFIXES: dict[str, str] = {
 def list_page(
     conn: sqlite3.Connection,
     *,
+    parent_id: int | None = None,
     type_id: int | None = None,
     keyword: str | None = None,
     author_id: int | None = None,
@@ -34,8 +35,10 @@ def list_page(
     page: int = 1,
     size: int = 20,
 ) -> dict[str, Any]:
+    """分页查询：不带 parent_id 时是一级列表，带 parent_id 时是它的二级条目。"""
     rows, total = repository.list_resources(
         conn,
+        parent_id=parent_id,
         type_id=type_id,
         keyword=keyword,
         author_id=author_id,
@@ -47,8 +50,12 @@ def list_page(
         page=page,
         size=size,
     )
+    items = repository.rows_to_mappings(rows)
+    extras = repository.extras_by_resource(conn, [int(row["id"]) for row in rows])
+    for item in items:
+        item["extras"] = extras.get(int(item["id"]), [])
     return {
-        "items": repository.rows_to_mappings(rows),
+        "items": items,
         "total": total,
         "page": page,
         "size": size,
@@ -64,17 +71,10 @@ def get_detail(conn: sqlite3.Connection, resource_id: int) -> dict[str, Any]:
     return detail
 
 
-def list_children(conn: sqlite3.Connection, parent_id: int) -> dict[str, Any]:
-    """一级资源下的二级条目；父级不存在时 404（R-016）。"""
-    parent = repository.get_resource(conn, parent_id)
-    if parent is None:
+def ensure_parent_exists(conn: sqlite3.Connection, parent_id: int) -> None:
+    """二级列表的前置检查：父级不存在时 404（R-016）。"""
+    if repository.get_resource(conn, parent_id) is None:
         raise ResourceNotFoundError(f"资源不存在: {parent_id}")
-    rows = repository.list_children(conn, parent_id)
-    items = repository.rows_to_mappings(rows)
-    extras = repository.extras_by_resource(conn, [int(row["id"]) for row in rows])
-    for item in items:
-        item["extras"] = extras.get(int(item["id"]), [])
-    return {"items": items, "total": len(rows)}
 
 
 def cover_file(conn: sqlite3.Connection, resource_id: int) -> tuple[Path, str]:

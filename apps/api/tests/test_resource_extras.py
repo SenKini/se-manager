@@ -120,6 +120,27 @@ def test_update_replaces_extras_and_logs_diff(client: TestClient) -> None:
     assert any("扩展字段 页数（pages）: 无" in content for content in contents)
 
 
+def test_list_includes_extras(client: TestClient) -> None:
+    """一级列表要带 extras：前端按分类 tab 展示扩展字段列（R-018）。"""
+    field_id = _field(client, key="volume", label="卷数")
+    body = _create(client, field_id, "12")
+
+    listing = client.get("/api/resources").json()
+
+    assert listing["total"] == 1
+    assert listing["items"][0]["id"] == body["id"]
+    assert listing["items"][0]["extras"] == [
+        {
+            "resource_id": body["id"],
+            "field_id": field_id,
+            "value": "12",
+            "field_key": "volume",
+            "field_label": "卷数",
+            "field_type": "text",
+        }
+    ]
+
+
 def test_children_list_includes_extras(client: TestClient, tmp_path: Path) -> None:
     """二级列表要给回 extras，否则前端编辑弹窗以空值回写会清空扩展字段（回归）。"""
     parent_dir = tmp_path / "动画父目录"

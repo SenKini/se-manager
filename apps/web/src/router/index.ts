@@ -56,6 +56,11 @@ export const routes: RouteRecordRaw[] = [
     component: () => import('@/features/archive/pages/ArchiveEntryView.vue'),
   },
   {
+    path: '/archive/downloads',
+    name: 'archive-downloads',
+    component: () => import('@/features/archive/pages/ArchiveDownloadsView.vue'),
+  },
+  {
     path: '/archive/scan',
     name: 'archive-scan',
     component: () => import('@/features/archive/pages/ArchiveScanView.vue'),

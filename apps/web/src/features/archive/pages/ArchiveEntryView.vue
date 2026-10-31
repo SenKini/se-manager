@@ -1,64 +1,37 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
-import { ElMessage } from 'element-plus'
 
 import AppShell from '@/components/AppShell.vue'
-import { fetchPreflight, listArchiveDownloads } from '../api'
-import { fileStem, saveBatch } from '../state'
-import type { ArchivableDownload, ArchiveBatchItem, Preflight } from '../types'
+import ListAlerts from '@/components/ListAlerts.vue'
+import { fetchPreflight } from '../api'
+import type { Preflight } from '../types'
 
 const router = useRouter()
 const preflight = ref<Preflight | null>(null)
-const downloads = ref<ArchivableDownload[]>([])
-const selected = ref<ArchivableDownload[]>([])
 const loading = ref(false)
 const error = ref('')
 
 const blocked = computed(() => preflight.value?.blocked_reason ?? '')
-const downloadCount = computed(() => selected.value.length)
-
-function report(cause: unknown) {
-  error.value = cause instanceof Error ? cause.message : String(cause)
-}
+const downloadCount = computed(() => preflight.value?.archivable_downloads ?? 0)
+const subdirCount = computed(() => preflight.value?.archive_subdirs ?? 0)
+/** 两个来源都要求数据目录已配置，否则搬不进去，按钮直接禁用。 */
+const ready = computed(() => Boolean(preflight.value?.data_dir))
 
 async function load() {
   loading.value = true
   error.value = ''
   try {
     preflight.value = await fetchPreflight()
-    downloads.value = (await listArchiveDownloads()).items
-    selected.value = []
   } catch (cause) {
-    report(cause)
+    error.value = cause instanceof Error ? cause.message : String(cause)
   } finally {
     loading.value = false
   }
 }
 
-function startDownloadArchive() {
-  if (selected.value.length === 0) {
-    ElMessage.warning('请先勾选要归档的下载记录')
-    return
-  }
-  const items: ArchiveBatchItem[] = selected.value.map((row) => ({
-    key: 'download-' + row.id,
-    download_id: row.id,
-    title: fileStem(row.path) || row.url,
-    type_id: row.type_id,
-    date: row.date,
-    display_path: row.path ?? '',
-    size_bytes: 0,
-    modified_at: '',
-    child_options: row.children ?? [],
-  }))
-  saveBatch({ source: 'download', items })
-  void router.push({ name: 'archive-review' })
-}
-
-function startScan() {
-  void router.push({ name: 'archive-scan' })
-}
+const startDownloadArchive = () => router.push({ name: 'archive-downloads' })
+const startScan = () => router.push({ name: 'archive-scan' })
 
 onMounted(load)
 </script>
@@ -70,8 +43,8 @@ onMounted(load)
         <h1>归档</h1>
         <p class="sub">
           <span v-if="preflight">
-            待归档 {{ preflight.archivable_downloads }} 条 · 归档目录
-            {{ preflight.archive_dir?.path ?? '未设置' }} · 数据目录
+            待归档 {{ downloadCount }} 条 · 归档目录 {{ preflight.archive_dir?.path ?? '未设置' }} ·
+            数据目录
             {{ preflight.data_dir?.path ?? '未设置' }}
           </span>
           <span v-else>把已下载条目与扫描结果搬进资源库</span>
@@ -83,28 +56,13 @@ onMounted(load)
     </header>
 
     <section class="content">
-      <el-alert
-        v-if="error"
-        class="error"
-        :title="error"
-        type="error"
-        :closable="false"
-        show-icon
-      />
-      <el-alert
-        v-if="blocked"
-        class="error"
-        :title="blocked"
-        type="warning"
-        :closable="false"
-        show-icon
-      />
+      <ListAlerts :error="error" :notice="blocked" />
 
       <div class="sources">
         <section class="panel">
           <header class="panel-head">
             <h3>从下载记录归档</h3>
-            <span class="right count">可归档 {{ downloads.length }} 条</span>
+            <span class="right count">可归档 {{ downloadCount }} 条</span>
           </header>
           <div class="panel-body source-body">
             <p class="desc">
@@ -113,10 +71,10 @@ onMounted(load)
             <el-button
               type="primary"
               data-test="start-download"
-              :disabled="downloads.length === 0 || !preflight?.data_dir"
+              :disabled="downloadCount === 0 || !ready"
               @click="startDownloadArchive"
             >
-              开始归档（{{ downloadCount }} 条）
+              选择下载记录
             </el-button>
           </div>
         </section>
@@ -124,9 +82,7 @@ onMounted(load)
         <section class="panel">
           <header class="panel-head">
             <h3>从目录扫描归档</h3>
-            <span class="right count">
-              归档目录 {{ preflight?.archive_subdirs ?? 0 }} 个子目录
-            </span>
+            <span class="right count">归档目录 {{ subdirCount }} 个子目录</span>
           </header>
           <div class="panel-body source-body">
             <p class="desc">
@@ -134,65 +90,13 @@ onMounted(load)
             </p>
             <el-button
               data-test="start-scan"
-              :disabled="!preflight?.archive_dir || !preflight?.data_dir"
+              :disabled="!preflight?.archive_dir || !ready"
               @click="startScan"
             >
               选择扫描范围
             </el-button>
           </div>
         </section>
-      </div>
-
-      <div class="section-title">
-        可归档的下载记录
-        <span class="dim">共 {{ downloads.length }} 条 · 已选 {{ selected.length }} 条</span>
-        <el-button link data-test="entry-select-all" @click="selected = [...downloads]">
-          全选
-        </el-button>
-        <el-button
-          link
-          data-test="entry-clear"
-          :disabled="selected.length === 0"
-          @click="selected = []"
-        >
-          取消全选
-        </el-button>
-      </div>
-      <div class="tablewrap">
-        <el-table
-          :data="downloads"
-          height="100%"
-          row-key="id"
-          @selection-change="selected = $event"
-        >
-          <el-table-column type="selection" width="44" />
-          <el-table-column label="链接" min-width="240">
-            <template #default="{ row }"
-              ><span class="t1">{{ row.url }}</span></template
-            >
-          </el-table-column>
-          <el-table-column label="作者" width="130">
-            <template #default="{ row }">{{ row.author ?? '—' }}</template>
-          </el-table-column>
-          <el-table-column label="类型" width="96">
-            <template #default="{ row }">{{ row.type_label ?? '—' }}</template>
-          </el-table-column>
-          <el-table-column label="日期" width="112">
-            <template #default="{ row }"
-              ><span class="dt">{{ row.date ?? '—' }}</span></template
-            >
-          </el-table-column>
-          <el-table-column label="已下载路径" min-width="220">
-            <template #default="{ row }">
-              <span class="t2">{{ row.path ?? '—' }}</span>
-              <!-- 目录型记录可以拆二级，标一下免得和单文件记录混着看（R-036）。 -->
-              <el-tag v-if="row.is_dir" size="small" effect="plain" data-test="dir-tag"
-                >目录</el-tag
-              >
-            </template>
-          </el-table-column>
-          <template #empty>没有可归档的下载记录，先在下载记录里把状态推进为「待归档」。</template>
-        </el-table>
       </div>
     </section>
   </AppShell>
@@ -227,25 +131,5 @@ onMounted(load)
   font-size: 12.5px;
   line-height: 1.7;
   color: var(--ink-2);
-}
-
-.section-title {
-  display: flex;
-  align-items: baseline;
-  gap: 10px;
-  font-size: 13px;
-  color: var(--ink-2);
-}
-
-.dim {
-  font-size: 11.5px;
-  color: var(--mute-2);
-}
-
-.tablewrap {
-  flex: 1;
-  min-height: 320px;
-  border: 1px solid var(--line-soft);
-  background: var(--surface);
 }
 </style>

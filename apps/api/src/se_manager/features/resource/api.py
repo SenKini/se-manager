@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Query, Request, status
 from fastapi.responses import FileResponse
@@ -16,6 +16,21 @@ router = APIRouter(prefix="/resources", tags=["resource"])
 
 SortField = Literal["code", "title", "type", "author", "correction", "date"]
 SortOrder = Literal["asc", "desc"]
+
+
+class ListQuery(BaseModel):
+    """资源列表与二级资源列表共用：筛选、排序、分页口径完全一致，只是范围不同。"""
+
+    page: int = Field(1, ge=1)
+    size: int = Field(20, ge=1, le=200)
+    type_id: int | None = None
+    keyword: str | None = None
+    author_id: int | None = None
+    correction_id: int | None = None
+    date_from: str | None = None
+    date_to: str | None = None
+    sort_by: SortField | None = None
+    sort_order: SortOrder | None = None
 
 
 class ExtraPayload(BaseModel):
@@ -74,33 +89,9 @@ class CoverBatchPayload(BaseModel):
 
 
 @router.get("")
-def list_resources(
-    request: Request,
-    page: int = Query(1, ge=1),
-    size: int = Query(20, ge=1, le=200),
-    type_id: int | None = Query(None),
-    keyword: str | None = Query(None),
-    author_id: int | None = Query(None),
-    correction_id: int | None = Query(None),
-    date_from: str | None = Query(None),
-    date_to: str | None = Query(None),
-    sort_by: SortField | None = None,
-    sort_order: SortOrder | None = None,
-) -> dict[str, Any]:
+def list_resources(request: Request, query: Annotated[ListQuery, Query()]) -> dict[str, Any]:
     with get_database(request).session() as conn:
-        return queries.list_page(
-            conn,
-            type_id=type_id,
-            keyword=keyword,
-            author_id=author_id,
-            correction_id=correction_id,
-            date_from=date_from,
-            date_to=date_to,
-            sort_by=sort_by,
-            sort_order=sort_order,
-            page=page,
-            size=size,
-        )
+        return queries.list_page(conn, **query.model_dump())
 
 
 @router.get("/{resource_id}")
@@ -118,9 +109,13 @@ def get_cover(request: Request, resource_id: int) -> FileResponse:
 
 
 @router.get("/{resource_id}/children")
-def list_children(request: Request, resource_id: int) -> dict[str, Any]:
+def list_children(
+    request: Request, resource_id: int, query: Annotated[ListQuery, Query()]
+) -> dict[str, Any]:
+    """二级条目列表：参数与一级列表同一套，只是范围收敛到该父级。"""
     with get_database(request).session() as conn:
-        return queries.list_children(conn, resource_id)
+        queries.ensure_parent_exists(conn, resource_id)
+        return queries.list_page(conn, parent_id=resource_id, **query.model_dump())
 
 
 @router.post("", status_code=status.HTTP_201_CREATED)

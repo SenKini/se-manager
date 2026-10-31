@@ -53,14 +53,17 @@ export function buildTypeOptions(input: {
   if (parentNode.children.length > 0) return toOptions(parentNode.children, parentNode.label)
   return withCurrent([{ id: parentNode.id, label: parentNode.label }], currentId, currentLabel)
 }
-/** 一级类型 + 各自的二级类型（label 为「上级 / 下级」），用于筛选与展示。 */
-export function flatTypeOptions(roots: DictNode[]): TypeOption[] {
-  const root = findById(roots, RESOURCE_TYPE_ROOT_ID)
-  if (root === null) return []
-  return root.children.flatMap((node) => [
-    { id: node.id, label: node.label },
-    ...toOptions(node.children, node.label),
-  ])
+/** 一级资源类型节点（201–205），资源列表的分类 tab 用它。 */
+export function topTypeNodes(roots: DictNode[]): DictNode[] {
+  return findById(roots, RESOURCE_TYPE_ROOT_ID)?.children ?? []
+}
+
+/** 该类型下挂的二级类型节点；没有二级类型时退回类型自身（二级资源沿用上级类型）。 */
+export function childTypeNodes(roots: DictNode[], typeId: number | null): DictNode[] {
+  if (typeId === null) return []
+  const node = findById(roots, typeId)
+  if (node === null) return []
+  return node.children.length > 0 ? node.children : [node]
 }
 
 /** 二级条目未显式选类型时的默认类型：上级类型下的第一个二级类型。 */

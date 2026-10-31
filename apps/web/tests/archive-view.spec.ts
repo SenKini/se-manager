@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import * as archiveApi from '@/features/archive/api'
 import * as confirmModule from '@/features/archive/confirm'
+import ArchiveDownloadsView from '@/features/archive/pages/ArchiveDownloadsView.vue'
 import ArchiveEntryView from '@/features/archive/pages/ArchiveEntryView.vue'
 import ArchiveReviewView from '@/features/archive/pages/ArchiveReviewView.vue'
 import ArchiveReviewTable from '@/features/archive/components/ArchiveReviewTable.vue'
@@ -12,6 +13,7 @@ import {
   childBatch,
   directoryDownload,
   mountWith,
+  preflight,
   primeArchiveMocks,
   saveBatch,
   selectAllRows,
@@ -53,42 +55,87 @@ beforeEach(() => {
 })
 
 describe('ArchiveEntryView', () => {
-  it('展示预检信息并可携清单进入确认页', async () => {
+  it('展示预检信息，两个来源都跳到各自的清单页', async () => {
     const { wrapper, router } = await mountWith(ArchiveEntryView, '/archive')
     expect(wrapper.text()).toContain('D:/arc')
-    expect(wrapper.text()).toContain('https://example.com/comic')
-    await wrapper.find('[data-test="entry-select-all"]').trigger('click')
-    await flushPromises()
+    expect(wrapper.text()).toContain('可归档 1 条')
+
     await wrapper.find('[data-test="start-download"]').trigger('click')
     await flushPromises()
+    expect(router.currentRoute.value.name).toBe('archive-downloads')
+    // 入口页不再直接组清单，缓存由清单页写入。
+    expect(sessionStorage.getItem('se-manager:archive-batch')).toBeNull()
+
+    await router.push('/archive')
+    await flushPromises()
+    await wrapper.find('[data-test="start-scan"]').trigger('click')
+    await flushPromises()
+    expect(router.currentRoute.value.name).toBe('archive-scan')
+  })
+
+  it('数据目录没配置时两个入口都不可点', async () => {
+    api.fetchPreflight.mockResolvedValue({
+      ...preflight,
+      data_dir: null,
+      blocked_reason: '还没有设置数据目录',
+    })
+    const { wrapper } = await mountWith(ArchiveEntryView, '/archive')
+
+    expect(wrapper.text()).toContain('还没有设置数据目录')
+    expect(wrapper.find('[data-test="start-download"]').attributes('disabled')).toBeDefined()
+    expect(wrapper.find('[data-test="start-scan"]').attributes('disabled')).toBeDefined()
+  })
+})
+
+describe('ArchiveDownloadsView', () => {
+  it('勾选下载记录后进入确认清单', async () => {
+    const { wrapper, router } = await mountWith(ArchiveDownloadsView, '/archive/downloads')
+    expect(wrapper.text()).toContain('https://example.com/comic')
+
+    await wrapper.find('[data-test="select-all-downloads"]').trigger('click')
+    await flushPromises()
+    expect(wrapper.text()).toContain('已选 1 / 共 1 条')
+
+    await wrapper.find('[data-test="next-review"]').trigger('click')
+    await flushPromises()
+
     expect(router.currentRoute.value.name).toBe('archive-review')
     const saved = sessionStorage.getItem('se-manager:archive-batch')
     expect(saved).toContain('download-1')
   })
-})
 
-describe('ArchiveEntryView 空选', () => {
-  it('没勾选时点「开始归档」只提示，不进确认页也不写缓存', async () => {
-    const { wrapper, router } = await mountWith(ArchiveEntryView, '/archive')
-    expect(wrapper.text()).toContain('已选 0 条')
+  it('没勾选时点下一步只提示，不进确认页也不写缓存', async () => {
+    const { wrapper, router } = await mountWith(ArchiveDownloadsView, '/archive/downloads')
+    expect(wrapper.find('[data-test="next-review"]').attributes('disabled')).toBeDefined()
 
-    await wrapper.find('[data-test="start-download"]').trigger('click')
+    await wrapper.find('[data-test="next-review"]').trigger('click')
     await flushPromises()
 
-    expect(router.currentRoute.value.name).toBe('archive')
+    expect(router.currentRoute.value.name).toBe('archive-downloads')
     expect(sessionStorage.getItem('se-manager:archive-batch')).toBeNull()
-    expect(document.body.textContent).toContain('请先勾选要归档的下载记录')
   })
-})
 
-describe('ArchiveEntryView 目录型记录', () => {
+  it('取消全选后勾选清空', async () => {
+    const { wrapper } = await mountWith(ArchiveDownloadsView, '/archive/downloads')
+    await wrapper.find('[data-test="select-all-downloads"]').trigger('click')
+    await flushPromises()
+    expect(wrapper.find('[data-test="next-review"]').attributes('disabled')).toBeUndefined()
+
+    await wrapper.find('[data-test="clear-downloads"]').trigger('click')
+    await flushPromises()
+
+    expect(wrapper.text()).toContain('已选 0 / 共 1 条')
+    expect(wrapper.find('[data-test="next-review"]').attributes('disabled')).toBeDefined()
+  })
+
   it('路径是目录时标「目录」并把直接条目带进确认清单', async () => {
     api.listArchiveDownloads.mockResolvedValue({ items: [directoryDownload()], total: 1 })
-    const { wrapper, router } = await mountWith(ArchiveEntryView, '/archive')
+    const { wrapper, router } = await mountWith(ArchiveDownloadsView, '/archive/downloads')
 
     expect(wrapper.find('[data-test="dir-tag"]').text()).toContain('目录')
-    await wrapper.get('[data-test="entry-select-all"]').trigger('click')
-    await wrapper.get('[data-test="start-download"]').trigger('click')
+    await wrapper.get('[data-test="select-all-downloads"]').trigger('click')
+    await flushPromises()
+    await wrapper.get('[data-test="next-review"]').trigger('click')
     await flushPromises()
 
     expect(router.currentRoute.value.name).toBe('archive-review')

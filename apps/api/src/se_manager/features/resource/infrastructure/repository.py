@@ -50,6 +50,7 @@ _SELECT_SQL = """
 def list_resources(
     conn: sqlite3.Connection,
     *,
+    parent_id: int | None = None,
     type_id: int | None = None,
     keyword: str | None = None,
     author_id: int | None = None,
@@ -61,11 +62,12 @@ def list_resources(
     page: int = 1,
     size: int = 20,
 ) -> tuple[list[sqlite3.Row], int]:
-    """分页列出资源。只返回一级资源（R-014）。
+    """分页列出资源。默认只返回一级资源（R-014），指定 parent_id 时只返回其二级条目。
 
     默认 ORDER BY date DESC, id DESC；带 sort_by 时按列头字段排序，空值置后。
     """
     clause, params = filters.build(
+        parent_id=parent_id,
         type_id=type_id,
         keyword=keyword,
         author_id=author_id,
@@ -95,7 +97,7 @@ def _order_by(sort_by: str | None, sort_order: str | None) -> str:
 
 
 def list_children(conn: sqlite3.Connection, parent_id: int) -> list[sqlite3.Row]:
-    """一级资源下的二级条目（R-016 / R-020）。"""
+    """一级资源下的全部二级条目，供删除前的清点使用（R-016 / R-020）。"""
     rows = conn.execute(
         f"{_SELECT_SQL} WHERE r.parent_id = ? ORDER BY r.id",
         (parent_id,),

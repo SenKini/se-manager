@@ -35,6 +35,7 @@ export const batchItem: ArchiveBatchItem = {
 const routes: RouteRecordRaw[] = [
   { path: '/archive', name: 'archive', component: ArchiveEntryView },
   { path: '/archive/review', name: 'archive-review', component: { template: '<div />' } },
+  { path: '/archive/downloads', name: 'archive-downloads', component: { template: '<div />' } },
   { path: '/archive/scan', name: 'archive-scan', component: { template: '<div />' } },
   { path: '/resources', name: 'resources', component: { template: '<div />' } },
 ]

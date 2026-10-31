@@ -1,6 +1,5 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import ElementPlus from 'element-plus'
-import { createMemoryHistory, createRouter } from 'vue-router'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { triggerDownload } from '@/api/download'
@@ -12,6 +11,7 @@ import * as authorApi from '@/features/author/api'
 import * as dictionaryApi from '@/features/dictionary/api'
 import * as resourceApi from '@/features/resource/api'
 import type { Resource } from '@/features/resource/types'
+import { mountResourcePage } from './support/mountResourcePage'
 import { animeParent, resourceFixture } from './support/resourceFixtures'
 import { dictNode, resourceTypeNode, resourceTypeTree } from './support/fixtures'
 
@@ -50,26 +50,7 @@ function resource(overrides: Partial<Resource> = {}): Resource {
 }
 
 async function mountPage() {
-  const router = createRouter({
-    history: createMemoryHistory(),
-    routes: [
-      { path: '/resources', name: 'resources', component: { template: '<div />' } },
-      { path: '/resources/new', name: 'resource-new', component: { template: '<div />' } },
-      {
-        path: '/resources/:id(\\d+)/children',
-        name: 'resource-children',
-        component: { template: '<div />' },
-      },
-      { path: '/resources/:id/edit', name: 'resource-edit', component: { template: '<div />' } },
-    ],
-  })
-  await router.push('/resources')
-  await router.isReady()
-  const wrapper = mount(ResourceListView, {
-    attachTo: document.body,
-    global: { plugins: [router, ElementPlus] },
-  })
-  await flushPromises()
+  const { wrapper } = await mountResourcePage(ResourceListView)
   return wrapper
 }
 
@@ -91,11 +72,9 @@ async function toCards(wrapper: Page) {
 }
 
 function useCorrections() {
-  dictionary.listOptions.mockImplementation(async (rootId: number) =>
-    rootId === 2
-      ? [resourceTypeNode()]
-      : [dictNode({ id: 501, parent_id: 5, depth: 2, label: '修正' })],
-  )
+  dictionary.listOptions.mockResolvedValue([
+    dictNode({ id: 501, parent_id: 5, depth: 2, label: '修正' }),
+  ])
 }
 
 function deletion(ids: number[]) {
@@ -112,9 +91,7 @@ beforeEach(() => {
   vi.clearAllMocks()
   clearFilters()
   document.body.innerHTML = ''
-  dictionary.listOptions.mockImplementation(async (rootId: number) =>
-    rootId === 2 ? [resourceTypeNode()] : [],
-  )
+  dictionary.listOptions.mockResolvedValue([resourceTypeNode()])
   dictionary.fetchTree.mockResolvedValue({ count: 1, roots: [resourceTypeTree()] })
   authors.listAuthorOptions.mockResolvedValue([])
   api.listResources.mockResolvedValue({
@@ -124,6 +101,15 @@ beforeEach(() => {
     size: 20,
   })
 })
+
+/** 按占位文案取筛选栏里的下拉：比按索引稳，增删筛选项不会串位。 */
+function selectByPlaceholder(wrapper: Page, placeholder: string) {
+  const select = wrapper
+    .findAllComponents({ name: 'ElSelect' })
+    .find((item) => item.props('placeholder') === placeholder)
+  expect(select).toBeTruthy()
+  return select!
+}
 
 describe('ResourceListView 单文件一级资源', () => {
   it('文件型一级资源没有「二级」入口，目录型才有', async () => {
@@ -167,9 +153,7 @@ describe('ResourceListView', () => {
   it('导出带上作者与日期筛选条件', async () => {
     authors.listAuthorOptions.mockResolvedValue([{ id: 7, name: '甲作者' }])
     const wrapper = await mountPage()
-    const authorSelect = wrapper.findAllComponents({ name: 'ElSelect' })[1]
-    expect(authorSelect).toBeTruthy()
-    authorSelect!.vm.$emit('update:modelValue', 7)
+    selectByPlaceholder(wrapper, '全部作者').vm.$emit('update:modelValue', 7)
     wrapper
       .findComponent({ name: 'ElDatePicker' })
       .vm.$emit('update:modelValue', ['2024-01-01', '2024-01-31'])
@@ -187,9 +171,7 @@ describe('ResourceListView', () => {
   it('选择修正情况后按 correction_id 重新请求', async () => {
     useCorrections()
     const wrapper = await mountPage()
-    const correctionSelect = wrapper.findAllComponents({ name: 'ElSelect' })[2]
-    expect(correctionSelect).toBeTruthy()
-    correctionSelect!.vm.$emit('update:modelValue', 501)
+    selectByPlaceholder(wrapper, '全部修正').vm.$emit('update:modelValue', 501)
     await flushPromises()
 
     expect(api.listResources).toHaveBeenLastCalledWith(
