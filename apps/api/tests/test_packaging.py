@@ -71,6 +71,58 @@ def test_windows_integrity_label_is_normalized(
     assert calls == [["icacls", str(exe), "/setintegritylevel", "Medium"]]
 
 
+def test_process_integrity_rid_reads_current_process() -> None:
+    module = _load_build_module()
+    rid = module.process_integrity_rid()
+
+    if module.sys.platform == "win32":
+        assert rid is not None
+        assert rid >= 0x1000
+    else:
+        assert rid is None
+
+
+def test_low_integrity_build_process_is_rejected(monkeypatch: pytest.MonkeyPatch) -> None:
+    """打包进程本身是 Low 时无法升级产物标签，必须尽早失败并给出修复命令。"""
+    module = _load_build_module()
+    monkeypatch.setattr(module, "process_integrity_rid", lambda: 0x1000)
+
+    with pytest.raises(SystemExit) as excinfo:
+        module.ensure_medium_integrity()
+
+    message = str(excinfo.value)
+    assert "/setintegritylevel Medium" in message
+    assert "icacls" in message
+
+
+def test_medium_integrity_build_process_passes(monkeypatch: pytest.MonkeyPatch) -> None:
+    module = _load_build_module()
+    monkeypatch.setattr(module, "process_integrity_rid", lambda: 0x2000)
+
+    module.ensure_medium_integrity()
+
+
+def test_integrity_label_failure_fails_the_build(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """icacls 失败要中断构建，不能只打印警告后继续产出打不开的 exe。"""
+    module = _load_build_module()
+
+    class Result:
+        returncode = 1299
+        stderr = b"invalid label"
+
+    monkeypatch.setattr(module.sys, "platform", "win32")
+    monkeypatch.setattr(module.subprocess, "run", lambda *args, **kwargs: Result())
+    exe = tmp_path / "se-manager-2.5.1.exe"
+    exe.write_bytes(b"x")
+
+    with pytest.raises(SystemExit) as excinfo:
+        module.normalize_integrity_label(exe)
+
+    assert "/setintegritylevel Medium" in str(excinfo.value)
+
+
 def test_non_windows_build_skips_integrity_label(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:

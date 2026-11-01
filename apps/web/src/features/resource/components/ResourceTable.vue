@@ -79,6 +79,9 @@ function extraText(row: Resource, fieldId: number): string {
         ><span class="dt">{{ row.date ?? '—' }}</span></template
       >
     </el-table-column>
+    <el-table-column label="备注" prop="remark" min-width="150">
+      <template #default="{ row }">{{ row.remark ?? '—' }}</template>
+    </el-table-column>
     <el-table-column
       v-for="field in extraFields"
       :key="'extra-' + field.id"

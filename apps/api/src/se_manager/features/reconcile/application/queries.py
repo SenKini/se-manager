@@ -10,6 +10,7 @@
 
 from __future__ import annotations
 
+import re
 import sqlite3
 from collections.abc import Callable
 from pathlib import Path
@@ -47,6 +48,7 @@ def collect(
     roots = [row for row in resources if int(row["level"]) == 0]
     children = _children_by_parent(resources)
     resources_by_id = {int(row["id"]): row for row in resources}
+    prefixes = _scope_prefixes(conn, scope)
 
     scanned, cancelled, skipped, unregistered, present_ids = _scan(
         roots,
@@ -60,7 +62,9 @@ def collect(
 
     diffs: dict[str, list[models.DiffItem]] = {kind: [] for kind in models.KINDS}
     diffs[models.KIND_FILE_MISSING].extend(_missing_files(roots, present_ids))
-    diffs[models.KIND_UNREGISTERED].extend(unregistered)
+    diffs[models.KIND_UNREGISTERED].extend(
+        item for item in unregistered if _prefix_in_scope(item.path, prefixes)
+    )
     diffs[models.KIND_DUPLICATE_CODE].extend(_duplicate_codes(resources))
     diffs[models.KIND_SEQUENCE].extend(_sequence_anomalies(conn, resources))
     diffs[models.KIND_ORPHAN_EXTRA].extend(
@@ -165,6 +169,25 @@ def _children_by_parent(resources: list[dict[str, Any]]) -> dict[int, list[dict[
             continue
         grouped.setdefault(int(row["parent_id"]), []).append(row)
     return grouped
+
+
+def _scope_prefixes(conn: sqlite3.Connection, scope: models.Scope) -> set[str] | None:
+    """全部类型时返回 None（不过滤）；否则返回所选类型及其下级的编号前缀。"""
+    if scope.all_types:
+        return None
+    return repository.type_prefixes(conn, repository.expand_type_ids(conn, scope.type_ids))
+
+
+def _prefix_in_scope(path: str | None, prefixes: set[str] | None) -> bool:
+    """类型筛选下，像资源编号的未登记条目只保留前缀属于所选类型的。
+
+    没有编号形状的散落文件（如 extra.txt）无法归属类型，仍然报告；
+    FF_0865.ass 这类前缀不对应任何所选类型的条目会被筛掉。
+    """
+    if prefixes is None or path is None:
+        return True
+    match = re.match(r"^([A-Za-z]+)_\d", Path(path).name)
+    return match is None or match.group(1).upper() in prefixes
 
 
 def _unregistered(entry: scanner.ScannedEntry) -> models.DiffItem:

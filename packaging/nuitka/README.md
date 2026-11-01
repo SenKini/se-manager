@@ -70,14 +70,22 @@ exe 会被占用，脚本会提示先关闭窗口（或 `taskkill /IM se-manager
 
 双击时没有任何窗口和提示；从终端运行时（exe 以 attach 模式编译）能看到这行错误。
 
-`build.py` 构建完成后会自动执行：
+`build.py` 会先检查打包进程自身的完整性级别，再在构建完成后自动执行：
 
 ```powershell
 icacls "build\nuitka\se-manager-<版本号>.exe" /setintegritylevel Medium
 ```
 
-如果构建进程本身在受限沙箱里（例如由 DSH Agent 执行），自动修复会失败并打印警告；请在不带沙箱的普通终端里
-对 exe 执行同一条命令后再分发。**已经拷到别处的 exe 也要对目标文件执行一次**，然后重新双击。
+任何一步失败都会**直接中断构建**，不会悄悄产出打不开的 exe。如果报“打包进程运行在 Low”，说明
+`.venv/Scripts/python.exe` 本身继承了 Low 标签（虚拟环境建在 Low 目录里），在普通 PowerShell 执行一次：
+
+```powershell
+icacls ".venv\Scripts\python.exe" /setintegritylevel Medium
+icacls "build\nuitka" /setintegritylevel Medium
+```
+
+然后重新 `pnpm run package`。**已经拷到别处的 exe 也要对目标文件执行一次**再双击；
+注意“移动”会保留原标签，而“复制”到普通目录会重新继承（通常是 Medium）。
 
 ## 已知限制
 

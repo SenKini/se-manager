@@ -93,8 +93,8 @@ const showCover = (item: Resource) => Boolean(item.cover_path) && !failed.value.
 <style scoped>
 .cards {
   /* 固定卡片高度：封面 + 两行标题 + 作者/页脚 + 操作行，避免卡片随行数被拉伸 */
-  --card-h: 372px;
-  --cover-h: 184px;
+  --card-h: 398px;
+  --cover-h: 210px;
   display: grid;
   flex: 1;
   grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));

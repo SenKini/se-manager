@@ -30,8 +30,9 @@
   开发态固定在仓库 `build/data`；日志只写数据库，不落日志文件；
 - 单文件首次启动解包到 `%TEMP%\se-manager\<版本号>` 并缓存，程序目录必须可写；中文路径靠随包解压的
   `<exe>.config`（`loadFromRemoteSources`）放行 .NET 程序集，别删这份配置。细节见 `packaging/nuitka/README.md`；
-- 构建目录若带 Windows 低完整性标签（DSH 工作区），产物 exe 会继承 Low，双击时无法写 `%TEMP%` 而静默失败；
-  `build.py` 构建后会自动 `icacls <exe> /setintegritylevel Medium`，受限环境里失败会打印手动命令；
+- 构建目录若带 Windows 低完整性标签（DSH 工作区）或 `.venv/Scripts/python.exe` 继承 Low，产物 exe 会继承 Low，
+  双击时无法写 `%TEMP%` 而静默失败；`build.py` 会先检查打包进程完整性、构建后再 `icacls <exe> /setintegritylevel Medium`，
+  失败直接中断构建并给出修复命令（先给 python.exe 升标签，见 `packaging/nuitka/README.md`）；
 - `pnpm dev` 启动前检查 8765，被占用直接报错退出：复用旧进程会因 uvicorn --reload 不挂载新路由而看到 405 或假故障。
 
 ## 目录边界（import-linter 强制）

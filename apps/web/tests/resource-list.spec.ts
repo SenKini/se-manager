@@ -194,6 +194,26 @@ describe('ResourceListView 排序', () => {
   })
 })
 
+describe('ResourceListView 备注列', () => {
+  it('列表展示备注，未填写时显示占位符', async () => {
+    api.listResources.mockResolvedValue({
+      items: [
+        resource({ id: 1, remark: '共 3 卷，缺第 2 卷' }),
+        resource({ id: 2, code: 'COMIC_000002', remark: null }),
+      ],
+      total: 2,
+      page: 1,
+      size: 20,
+    })
+    const wrapper = await mountPage()
+
+    expect(wrapper.text()).toContain('备注')
+    expect(wrapper.text()).toContain('共 3 卷，缺第 2 卷')
+    const rows = wrapper.findAll('.el-table__body-wrapper tbody tr')
+    expect(rows[1]?.text()).toContain('—')
+  })
+})
+
 describe('ResourceListView 全选当前筛选结果', () => {
   it('全选后批量填写拿到全部 id 而不是当前页', async () => {
     const all = Array.from({ length: 45 }, (_, index) =>

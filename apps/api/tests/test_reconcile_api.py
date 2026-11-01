@@ -392,6 +392,32 @@ def test_reconcile_type_filter_includes_second_level_types(
     assert summary["counts"]["file_missing"] == 0
 
 
+def test_reconcile_type_filter_hides_unregistered_entries_of_other_prefix(
+    client: TestClient, tmp_path: Path
+) -> None:
+    """类型筛选下，像编号的未登记条目只在属于所选类型时报告（R-036）。"""
+    media = _main_dir(client, tmp_path)
+    _resource(client, "在库漫画", media / "placeholder")
+    (media / "FF_0865.ass").write_text("x", encoding="utf-8")
+    (media / "DOUJIN_099999.ass").write_text("x", encoding="utf-8")
+    (media / "stray.srt").write_text("x", encoding="utf-8")
+
+    def run(type_ids: list[int] | None) -> set[str]:
+        payload: dict[str, object] = {"dir_type_id": RESOURCE_DIR}
+        if type_ids is not None:
+            payload["type_ids"] = type_ids
+        response = client.post("/api/reconcile/jobs", json=payload)
+        job_id = str(response.json()["job_id"])
+        summary = _wait(client, job_id)
+        assert summary["status"] == "done"
+        return {Path(path).name for path in _unregistered_paths(client, job_id)}
+
+    # 未登记条目没有类型，只能按编号前缀判断：FF / DOUJIN 不属于漫画，被筛掉；
+    # stray.srt 看不出类型，仍然报告，方便发现目录里的散落文件。
+    assert run([COMIC]) == {"stray.srt"}
+    assert run(None) == {"FF_0865.ass", "DOUJIN_099999.ass", "stray.srt"}
+
+
 def _typed_child(
     client: TestClient, parent_id: object, title: str, type_id: int, path: Path
 ) -> dict[str, object]:

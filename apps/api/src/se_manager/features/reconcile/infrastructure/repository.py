@@ -42,6 +42,18 @@ def expand_type_ids(conn: sqlite3.Connection, type_ids: tuple[int, ...]) -> list
     return [int(row["id"]) for row in rows]
 
 
+def type_prefixes(conn: sqlite3.Connection, type_ids: list[int]) -> set[str]:
+    """选中类型（含下级）的编号前缀，用来判断未登记条目属于哪一类。"""
+    if not type_ids:
+        return set()
+    placeholders = ",".join("?" for _ in type_ids)
+    rows = conn.execute(
+        f"SELECT key FROM resource_type WHERE id IN ({placeholders})",
+        type_ids,
+    ).fetchall()
+    return {str(row["key"]).upper() for row in rows if row["key"]}
+
+
 def list_sequences(conn: sqlite3.Connection) -> list[dict[str, Any]]:
     rows = conn.execute("SELECT prefix, last_serial FROM resource_code_sequence ORDER BY prefix")
     return [dict(row) for row in rows.fetchall()]

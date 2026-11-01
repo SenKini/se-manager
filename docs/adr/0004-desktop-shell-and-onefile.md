@@ -23,5 +23,6 @@ Electron/Tauri 会引入第二套 UI 运行时，浏览器 + 桌面快捷方式�
 - 仅支持 Windows；CI 与测试不安装 pywebview，靠 `se_manager.desktop` 的懒加载隔离 GUI 依赖。
 - 开发态仍用 `pnpm dev` + 浏览器；桌面形态预览需先 `pnpm build:web`，再 `.venv/Scripts/python -m se_manager.desktop`。
 - 数据与 exe 同目录意味着 exe 不能放在只读位置；换目录等于换数据库，备份就是把 exe 目录连同 `se-manager.db` 一起拷走。
-- 构建产物会继承构建目录的完整性标签：在 Low 标签目录（DSH 沙箱工作区）里构建的 exe 需要
-  `icacls <exe> /setintegritylevel Medium`，否则解包写 `%TEMP%` 失败、双击无反应；`build.py` 已内置这一步。
+- 构建产物会继承构建目录与打包进程的完整性标签：在 Low 标签目录（DSH 沙箱工作区）里构建、或
+  `.venv/Scripts/python.exe` 自身为 Low 时，exe 需要 `icacls <exe> /setintegritylevel Medium`，否则解包写 `%TEMP%` 失败、
+  双击无反应；`build.py` 已内置进程预检与产物修复，失败会中断构建。

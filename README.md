@@ -93,7 +93,7 @@ pnpm run package
 产物是单个 `build/nuitka/se-manager-<版本号>.exe`；数据库写在 exe 同目录，移动时把 exe 与
 `se-manager.db` 一起拷走。`--serve` 可只起服务便于排查。
 如果双击没有任何反应，先对 exe 执行 `icacls "<exe>" /setintegritylevel Medium` 再试：带低完整性标签的目录
-构建出的 exe 无法写 `%TEMP%`，解包会静默失败。
+构建出的 exe 无法写 `%TEMP%`，解包会静默失败。打包脚本现在会在进程或产物标签不合格时直接中断并提示修复命令。
 构建前置条件、解包缓存、中文路径与已知限制见 [packaging/nuitka/README.md](packaging/nuitka/README.md)。
 
 ## 相关文档

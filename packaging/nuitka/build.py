@@ -149,25 +149,88 @@ def nuitka_command() -> list[str]:
     return command
 
 
+def process_integrity_rid() -> int | None:
+    """当前进程的完整性级别 RID（0x1000 Low / 0x2000 Medium）；读不到时返回 None。"""
+    if sys.platform != "win32":
+        return None
+    import ctypes
+    from ctypes import wintypes
+
+    advapi32 = ctypes.WinDLL("advapi32", use_last_error=True)
+    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    kernel32.GetCurrentProcess.restype = wintypes.HANDLE
+    advapi32.OpenProcessToken.argtypes = [
+        wintypes.HANDLE,
+        wintypes.DWORD,
+        ctypes.POINTER(wintypes.HANDLE),
+    ]
+    advapi32.OpenProcessToken.restype = wintypes.BOOL
+    advapi32.GetTokenInformation.argtypes = [
+        wintypes.HANDLE,
+        ctypes.c_int,
+        ctypes.c_void_p,
+        wintypes.DWORD,
+        ctypes.POINTER(wintypes.DWORD),
+    ]
+    advapi32.GetTokenInformation.restype = wintypes.BOOL
+    kernel32.CloseHandle.argtypes = [wintypes.HANDLE]
+    token = wintypes.HANDLE()
+    if not advapi32.OpenProcessToken(kernel32.GetCurrentProcess(), 0x0008, ctypes.byref(token)):
+        return None
+    try:
+        size = wintypes.DWORD()
+        # TokenIntegrityLevel = 25，缓冲区以 SID_AND_ATTRIBUTES 开头。
+        advapi32.GetTokenInformation(token, 25, None, 0, ctypes.byref(size))
+        buffer = ctypes.create_string_buffer(size.value)
+        if not advapi32.GetTokenInformation(token, 25, buffer, size.value, ctypes.byref(size)):
+            return None
+        sid = ctypes.cast(buffer, ctypes.POINTER(ctypes.c_void_p))[0]
+        count = ctypes.cast(sid + 1, ctypes.POINTER(ctypes.c_ubyte))[0]
+        if count == 0:
+            return None
+        sub_authorities = ctypes.cast(sid + 8, ctypes.POINTER(ctypes.c_uint32))
+        return int(sub_authorities[count - 1])
+    finally:
+        kernel32.CloseHandle(token)
+
+
+def ensure_medium_integrity() -> None:
+    """打包进程必须是 Medium，否则它无权把产物升回 Medium，会产出双击无反应的 exe。"""
+    rid = process_integrity_rid()
+    if rid is None or rid >= 0x2000:
+        return
+    raise SystemExit(
+        "打包进程运行在 Low 完整性级别，无法把产物标回 Medium，生成的 exe 双击会无反应。\n"
+        "请先在普通 PowerShell 执行（只需一次）：\n"
+        f'  icacls "{sys.executable}" /setintegritylevel Medium\n'
+        f'  icacls "{OUTPUT_DIR}" /setintegritylevel Medium\n'
+        "然后重新运行 pnpm run package。详见 packaging/nuitka/README.md。"
+    )
+
+
 def normalize_integrity_label(path: Path) -> None:
     """把产物从构建目录继承的 Low 完整性级别改回 Medium（Windows）。
 
     带 Low 标签的目录（例如 DSH 沙箱工作区）里构建出的 exe 会继承 Low；
     双击后进程以低完整性运行，无法写入 %TEMP% 与普通用户目录，
     onefile 解包直接失败（Error, failed to open ... for writing），表现为“双击无反应”。
+    失败必须让构建失败：否则分发出一个打不开的 exe 更难排查。
     """
     if sys.platform != "win32":
         return
     result = subprocess.run(
         ["icacls", str(path), "/setintegritylevel", "Medium"],
         capture_output=True,
-        text=True,
         check=False,
     )
     if result.returncode == 0:
         return
-    print("警告：无法自动把 exe 的完整性级别设为 Medium（构建进程可能运行在受限沙箱里）。")
-    print(f'请在不带沙箱的终端执行后重新分发: icacls "{path}" /setintegritylevel Medium')
+    detail = result.stderr.decode("mbcs", errors="replace").strip()
+    raise SystemExit(
+        "无法把 exe 的完整性级别设为 Medium，产物不能分发。\n"
+        f"{detail}\n"
+        f'请在普通 PowerShell 执行: icacls "{path}" /setintegritylevel Medium'
+    )
 
 
 def cleanup_legacy() -> None:
@@ -194,6 +257,7 @@ def main(argv: list[str]) -> int:
     parser.add_argument("--skip-web", action="store_true", help="复用已有 apps/web/dist")
     args = parser.parse_args(argv)
 
+    ensure_medium_integrity()
     ensure_nuitka()
     ensure_icon()
     ensure_app_config()
