@@ -71,8 +71,9 @@ def same_drive(source: Path, target: Path) -> bool:
 
 
 def naming_target(source: Path, target_dir: Path, code: str) -> Path:
-    """按编号命名，扩展名保留（R-006）。"""
-    return target_dir / f"{code}{source.suffix}"
+    """按编号命名，扩展名保留（R-006）；目录没有扩展名，不能按最后一个点截断。"""
+    suffix = "" if source.is_dir() else source.suffix
+    return target_dir / f"{code}{suffix}"
 
 
 def default_title(source: Path) -> str:

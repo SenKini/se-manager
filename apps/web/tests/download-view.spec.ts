@@ -116,6 +116,33 @@ describe('DownloadListView', () => {
       expect.objectContaining({ page: 1, size: 20 }),
     )
   })
+
+  it('直接展示解压码、提取码与备注，不再有「查看」', async () => {
+    downloadMock.listDownloads.mockResolvedValue({
+      items: [
+        record({
+          unzip_code: 'unzip-1234',
+          extraction_code: 'abcd',
+          remark: '密码见群公告',
+        }),
+      ],
+      total: 1,
+      page: 1,
+      size: 20,
+    })
+    const wrapper = await mountPage()
+
+    const headers = wrapper.findAll('th').map((th) => th.text())
+    expect(headers).toContain('解压码')
+    expect(headers).toContain('提取码')
+    expect(headers).toContain('备注')
+
+    const text = wrapper.text()
+    expect(text).toContain('unzip-1234')
+    expect(text).toContain('abcd')
+    expect(text).toContain('密码见群公告')
+    expect(wrapper.findAll('button').map((btn) => btn.text())).not.toContain('查看')
+  })
 })
 
 describe('PromoteRejectDialog', () => {

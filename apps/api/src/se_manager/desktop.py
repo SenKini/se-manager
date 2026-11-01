@@ -103,6 +103,8 @@ def open_window(url: str) -> None:
     """打开桌面窗口，阻塞到窗口关闭。"""
     import webview  # 仅桌面形态需要；CI 与测试环境不安装
 
+    # pywebview 默认取消页面发起的下载：导出 xlsx 时点了没反应就是这里拦掉的。
+    webview.settings["ALLOW_DOWNLOADS"] = True
     webview.create_window(
         WINDOW_TITLE,
         url,

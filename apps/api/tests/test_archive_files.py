@@ -24,7 +24,7 @@ def test_move_into_renames_with_code_and_keeps_suffix(tmp_path: Path) -> None:
 
 
 def test_move_into_moves_whole_directory(tmp_path: Path) -> None:
-    source = tmp_path / "src" / "剧集目录"
+    source = tmp_path / "src" / "剧集目录.2.5.1"
     source.mkdir(parents=True)
     (source / "01.mp4").write_text("a", encoding="utf-8")
     target = tmp_path / "data"
@@ -32,6 +32,7 @@ def test_move_into_moves_whole_directory(tmp_path: Path) -> None:
 
     moved = files.move_into(source, target, "ANIME_000008")
 
+    assert moved == target / "ANIME_000008"
     assert moved.is_dir()
     assert (moved / "01.mp4").is_file()
 

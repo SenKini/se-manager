@@ -58,14 +58,18 @@ def test_dotnet_runtime_config_sits_next_to_executable(
     assert dotnet_runtime_config() == tmp_path / "se-manager-2.5.0.exe.config"
 
 
-def test_open_window_enables_text_selection(monkeypatch: pytest.MonkeyPatch) -> None:
-    """pywebview 默认禁止选中文本；桌面窗口必须显式打开，列表内容才能框选复制。"""
+def test_open_window_enables_text_selection_and_downloads(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """pywebview 默认禁止选中文本、取消下载；不打开就框选不了，导出也点了没反应。"""
     fake = types.ModuleType("webview")
     calls: dict[str, object] = {}
+    settings: dict[str, object] = {"ALLOW_DOWNLOADS": False}
 
     def create_window(*args: object, **kwargs: object) -> None:
         calls.update(kwargs)
 
+    fake.settings = settings  # type: ignore[attr-defined]
     fake.create_window = create_window  # type: ignore[attr-defined]
     fake.start = lambda: None  # type: ignore[attr-defined]
     monkeypatch.setitem(sys.modules, "webview", fake)
@@ -73,3 +77,4 @@ def test_open_window_enables_text_selection(monkeypatch: pytest.MonkeyPatch) -> 
     open_window("http://127.0.0.1:1/")
 
     assert calls["text_select"] is True
+    assert settings["ALLOW_DOWNLOADS"] is True

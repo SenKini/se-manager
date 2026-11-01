@@ -10,7 +10,6 @@ defineProps<{
 }>()
 
 const emit = defineEmits<{
-  detail: [row: DownloadRecord]
   edit: [row: DownloadRecord]
   archive: [row: DownloadRecord]
   remove: [row: DownloadRecord]
@@ -52,11 +51,29 @@ const TAG_TYPES: Record<number, 'info' | 'warning' | 'success'> = {
         ><span class="dt">{{ row.date ?? '—' }}</span></template
       >
     </el-table-column>
+    <el-table-column label="解压码" prop="unzip_code" width="88">
+      <template #default="{ row }">
+        <span v-if="row.unzip_code" class="t2">{{ row.unzip_code }}</span>
+        <span v-else class="dim">—</span>
+      </template>
+    </el-table-column>
+    <el-table-column label="提取码" prop="extraction_code" width="88">
+      <template #default="{ row }">
+        <span v-if="row.extraction_code" class="t2">{{ row.extraction_code }}</span>
+        <span v-else class="dim">—</span>
+      </template>
+    </el-table-column>
     <el-table-column label="状态" prop="status" sortable="custom" width="96">
       <template #default="{ row }">
         <el-tag :type="TAG_TYPES[row.download_status_id] ?? 'info'" size="small" effect="plain">
           {{ row.status_label ?? row.download_status_id }}
         </el-tag>
+      </template>
+    </el-table-column>
+    <el-table-column label="备注" prop="remark" min-width="140">
+      <template #default="{ row }">
+        <span v-if="row.remark" class="t2">{{ row.remark }}</span>
+        <span v-else class="dim">—</span>
       </template>
     </el-table-column>
     <el-table-column label="已下载路径" prop="path" sortable="custom" min-width="160">
@@ -65,9 +82,8 @@ const TAG_TYPES: Record<number, 'info' | 'warning' | 'success'> = {
         <span v-else class="dim">—</span>
       </template>
     </el-table-column>
-    <el-table-column label="操作" width="196" fixed="right" align="right">
+    <el-table-column label="操作" width="160" fixed="right" align="right">
       <template #default="{ row }">
-        <el-button link type="primary" @click="emit('detail', row)">查看</el-button>
         <el-button
           v-if="row.download_status_id === STATUS_ARCHIVED"
           link

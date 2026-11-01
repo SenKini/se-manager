@@ -99,4 +99,5 @@ def _target_dir(conn: sqlite3.Connection, parent: Mapping[str, Any] | None, root
 def _destination(origin: Path, target_dir: Path, code: str, *, inside_parent: bool) -> Path:
     if inside_parent:
         return target_dir / origin.name
-    return target_dir / f"{code}{origin.suffix}"
+    suffix = "" if origin.is_dir() else origin.suffix
+    return target_dir / f"{code}{suffix}"

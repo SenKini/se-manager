@@ -66,6 +66,26 @@ def test_create_detects_directory_and_file(client: TestClient, tmp_path: Path) -
     assert file_body["file_type_id"] == 301
 
 
+def test_create_moves_directory_with_dots_without_truncating(
+    client: TestClient, tmp_path: Path
+) -> None:
+    data_dir = tmp_path / "data"
+    response = client.post(
+        "/api/configs", json={"path": str(data_dir), "type_id": 402, "is_main": True}
+    )
+    assert response.status_code == 201, response.text
+    folder = tmp_path / "第1集.2.5.1"
+    folder.mkdir()
+    (folder / "01.mp4").write_text("a", encoding="utf-8")
+
+    body = _create(client, type_id=COMIC, file_path=str(folder))
+
+    moved = data_dir / "COMIC_000001"
+    assert body["file_path"] == str(moved)
+    assert moved.is_dir()
+    assert not (data_dir / "COMIC_000001.1").exists()
+
+
 def test_list_filters_by_type_and_keyword(client: TestClient) -> None:
     _create(client, type_id=COMIC, title="漫画甲")
     _create(client, type_id=204, title="影片乙")

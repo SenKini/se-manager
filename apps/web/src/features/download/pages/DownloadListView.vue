@@ -24,7 +24,6 @@ import {
   listDownloads,
   promoteDownloads,
 } from '../api'
-import DownloadDetailDialog from '../components/DownloadDetailDialog.vue'
 import DownloadFilterBar from '../components/DownloadFilterBar.vue'
 import DownloadTable from '../components/DownloadTable.vue'
 import PromoteRejectDialog from '../components/PromoteRejectDialog.vue'
@@ -50,8 +49,6 @@ const loading = ref(false)
 const error = ref('')
 const notice = ref('')
 const selected = ref<DownloadRecord[]>([])
-const detail = ref<DownloadRecord | null>(null)
-const detailVisible = ref(false)
 const rejectVisible = ref(false)
 const rejected = ref<RejectedItem[]>([])
 
@@ -131,11 +128,6 @@ function reset() {
   dateRange.value = null
   page.value = 1
   void load()
-}
-
-function openDetail(row: DownloadRecord) {
-  detail.value = row
-  detailVisible.value = true
 }
 
 function openEdit(row: DownloadRecord) {
@@ -277,7 +269,6 @@ onMounted(() => {
           :loading="loading"
           @sort-change="sort.onSortChange"
           @selection-change="selected = $event"
-          @detail="openDetail"
           @edit="openEdit"
           @archive="archiveOne"
           @remove="removeOne"
@@ -303,8 +294,6 @@ onMounted(() => {
 
       <PagerFooter v-model:page="page" :page-size="PAGE_SIZE" :total="total" />
     </section>
-
-    <DownloadDetailDialog v-model:visible="detailVisible" :record="detail" />
 
     <PromoteRejectDialog v-model:visible="rejectVisible" :rejected="rejected" />
   </AppShell>
