@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import sqlite3
 from collections.abc import Iterable, Mapping, Sequence
-from pathlib import Path
 from typing import Any
 
 from se_manager.features.download.domain import models
@@ -19,7 +18,6 @@ SELECT d.id,
        d.extraction_code,
        d.download_status_id,
        d.remark,
-       d.path,
        s.label AS status_label,
        s.key AS status_key,
        t.label AS type_label,
@@ -37,7 +35,6 @@ _SORT_COLUMNS: dict[str, str] = {
     "type": "t.label",
     "date": "d.date",
     "status": "d.download_status_id",
-    "path": "d.path",
 }
 
 
@@ -106,15 +103,6 @@ def list_all_records(
     return rows_to_dicts(rows)
 
 
-def archivable_ids(conn: sqlite3.Connection) -> list[int]:
-    """可归档池：状态为 102 且已下载路径在磁盘上存在（R-012 / M5 取用）。"""
-    rows = conn.execute(
-        "SELECT id, path FROM download_record WHERE download_status_id = ?",
-        (models.STATUS_DOWNLOADED,),
-    ).fetchall()
-    return [int(row["id"]) for row in rows if _path_exists(row["path"])]
-
-
 def get_record(conn: sqlite3.Connection, record_id: int) -> dict[str, Any] | None:
     row = conn.execute(f"{_SELECT} WHERE d.id = ?", (record_id,)).fetchone()
     return dict(row) if row is not None else None
@@ -127,9 +115,8 @@ def stats(conn: sqlite3.Connection) -> dict[str, int]:
     counts = {int(row["download_status_id"]): int(row["count"]) for row in rows}
     return {
         "total": sum(counts.values()),
-        "pending": counts.get(models.STATUS_PENDING, 0),
+        "undownloaded": counts.get(models.STATUS_UNDOWNLOADED, 0),
         "downloaded": counts.get(models.STATUS_DOWNLOADED, 0),
-        "archived": counts.get(models.STATUS_ARCHIVED, 0),
     }
 
 
@@ -138,8 +125,8 @@ def insert_record(conn: sqlite3.Connection, data: Mapping[str, Any]) -> int:
         """
         INSERT INTO download_record (
             url, author, type_id, date, unzip_code, extraction_code,
-            download_status_id, remark, path
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+            download_status_id, remark
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
         """,
         (
             data["url"],
@@ -150,7 +137,6 @@ def insert_record(conn: sqlite3.Connection, data: Mapping[str, Any]) -> int:
             data.get("extraction_code"),
             data["download_status_id"],
             data.get("remark"),
-            data.get("path"),
         ),
     )
     return int(cursor.lastrowid or 0)
@@ -233,9 +219,3 @@ def _filters(
         params.append(date_to)
     where = " WHERE " + " AND ".join(clauses) if clauses else ""
     return where, params
-
-
-def _path_exists(value: object) -> bool:
-    if value is None or value == "":
-        return False
-    return Path(str(value)).exists()

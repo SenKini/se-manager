@@ -20,7 +20,6 @@ def created(conn: sqlite3.Connection, record: dict[str, Any]) -> None:
                 field("类型", ref(record["type_label"], record["type_key"])),
                 field("日期", record["date"]),
                 field("状态", ref(record["status_label"], record["status_key"])),
-                field("已下载路径", record["path"]),
                 field("解压码", record["unzip_code"]),
                 field("提取码", record["extraction_code"]),
                 field("备注", record["remark"]),

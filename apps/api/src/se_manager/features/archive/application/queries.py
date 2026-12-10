@@ -1,9 +1,8 @@
-"""归档读用例：预检、来源清单、扫描范围与编号预览（R-001 – R-006）。"""
+"""归档读用例：扫描范围与编号预览（R-001 – R-006）。"""
 
 from __future__ import annotations
 
 import sqlite3
-from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 
@@ -12,62 +11,10 @@ from se_manager.features.archive.domain import models
 from se_manager.features.archive.infrastructure import files
 from se_manager.features.config.application import queries as config_queries
 from se_manager.features.config.application.errors import MainDirMissingError
-from se_manager.features.config.domain.models import DIR_TYPE_ARCHIVE, DIR_TYPE_RESOURCE
-from se_manager.features.download.application import queries as download_queries
+from se_manager.features.config.domain.models import DIR_TYPE_ARCHIVE
 from se_manager.features.resource.application import queries as resource_queries
 from se_manager.features.resource.application.codes import peek_code, prefix_for_type
 from se_manager.features.resource.application.type_choices import child_type_id
-
-
-def preflight(conn: sqlite3.Connection) -> dict[str, Any]:
-    """入口页需要的两侧主目录与可归档数量；缺任一侧或目录不可用只给原因，不抛错。"""
-    archive = _main_dir(conn, DIR_TYPE_ARCHIVE)
-    data = _main_dir(conn, DIR_TYPE_RESOURCE)
-    archivable = download_queries.list_archivable(conn)
-    blocked: str | None = None
-    subdirs = 0
-    if archive is None:
-        blocked = "还没有设置归档目录主目录，请先到目录配置里指定"
-    elif not Path(str(archive["path"])).is_dir():
-        blocked = f"归档主目录不存在或不是目录：{archive['path']}，请到目录配置里检查"
-    elif data is None:
-        blocked = "还没有设置数据目录主目录，无法归档"
-    elif not Path(str(data["path"])).is_dir():
-        blocked = f"数据目录主目录不存在或不是目录：{data['path']}，请到目录配置里检查"
-    else:
-        try:
-            subdirs = len(files.scan_directory(Path(str(archive["path"]))))
-        except (files.MoveError, OSError):
-            blocked = f"归档主目录无法读取：{archive['path']}，请检查磁盘或权限"
-    return {
-        "archive_dir": archive,
-        "data_dir": data,
-        "archivable_downloads": archivable["total"],
-        "archive_subdirs": subdirs,
-        "blocked_reason": blocked,
-    }
-
-
-def list_downloads(conn: sqlite3.Connection) -> dict[str, Any]:
-    listed = download_queries.list_archivable(conn)
-    return {**listed, "items": [_with_children(item) for item in listed["items"]]}
-
-
-def _with_children(row: Mapping[str, Any]) -> dict[str, Any]:
-    """「已下载路径」是目录时把直接条目带出来，供勾选为二级（R-015 / R-036）。
-
-    只扫一层，且读取失败（权限/占用/刚被删）只让这条没有二级可选，不影响整份清单。
-    """
-    item = dict(row)
-    path = Path(str(item.get("path") or ""))
-    item["is_dir"] = path.is_dir()
-    item["children"] = []
-    if item["is_dir"]:
-        try:
-            item["children"] = [entry.to_dict() for entry in files.list_entries(path)]
-        except (files.MoveError, OSError):
-            item["children"] = []
-    return item
 
 
 def list_subdirs(conn: sqlite3.Connection, raw_path: object = None) -> dict[str, Any]:

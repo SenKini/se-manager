@@ -12,12 +12,10 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from se_manager.core.values import optional_text
 from se_manager.features.archive.application import labels, queries
 from se_manager.features.archive.application.errors import ArchiveInvalidError
 from se_manager.features.archive.domain import models
 from se_manager.features.archive.infrastructure import files, repository
-from se_manager.features.download.domain.models import STATUS_ARCHIVED, STATUS_DOWNLOADED
 from se_manager.features.resource.application import validation
 from se_manager.features.resource.application.deletion import preview as deletion_preview
 from se_manager.features.resource.application.errors import ValidationError
@@ -28,13 +26,11 @@ _ERRORS = (ArchiveInvalidError, models.ArchiveValidationError, ValidationError, 
 
 @dataclass(frozen=True, slots=True)
 class Resolved:
-    """一条归档条目解析后可写入的形态：源路径、类型、日期与来源记录。"""
+    """一条归档条目解析后可写入的形态：源路径、类型与日期。"""
 
     source: Path
     type_id: int | None
     date: str | None
-    download_id: int | None = None
-    url: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -91,7 +87,6 @@ class ReplacePreview:
 def check_items(
     conn: sqlite3.Connection,
     *,
-    source: str,
     items: Sequence[models.ArchiveItemInput],
     data_dir: Path,
     archive_dir: Path,
@@ -100,7 +95,7 @@ def check_items(
     resolved: list[Resolved | None] = []
     reasons: list[str | None] = []
     for item in items:
-        outcome, reason = _resolve_one(conn, source, item, data_dir, archive_dir)
+        outcome, reason = _resolve_one(conn, item, archive_dir)
         resolved.append(outcome)
         reasons.append(reason)
     _apply_move_check(conn, items, resolved, reasons, data_dir)
@@ -114,13 +109,11 @@ def check_items(
 
 def _resolve_one(
     conn: sqlite3.Connection,
-    source: str,
     item: models.ArchiveItemInput,
-    data_dir: Path,
     archive_dir: Path,
 ) -> tuple[Resolved | None, str | None]:
     try:
-        return resolve(conn, source, item, data_dir, archive_dir), None
+        return resolve(conn, item, archive_dir), None
     except _ERRORS as error:
         return None, str(error)
 
@@ -186,16 +179,13 @@ def check_replace(
 def combine(
     conn: sqlite3.Connection,
     *,
-    source: str,
     mode: str,
     items: Sequence[models.ArchiveItemInput],
     data_dir: Path,
     archive_dir: Path,
 ) -> dict[str, Any]:
     """执行前的完整预检：逐条结论 + 覆盖模式的影响面，一次返回给前端（R-019）。"""
-    report = check_items(
-        conn, source=source, items=items, data_dir=data_dir, archive_dir=archive_dir
-    )
+    report = check_items(conn, items=items, data_dir=data_dir, archive_dir=archive_dir)
     replace = check_replace(conn, items) if mode == models.MODE_REPLACE else None
     return {
         "ok": report.ok,
@@ -206,17 +196,11 @@ def combine(
 
 def resolve(
     conn: sqlite3.Connection,
-    source: str,
     item: models.ArchiveItemInput,
-    data_dir: Path,
     archive_dir: Path,
 ) -> Resolved:
     """把条目解析成可写入形态；任一项不满足就抛错，错误信息直接面向用户。"""
-    resolved = (
-        _resolve_download(conn, item)
-        if source == models.SOURCE_DOWNLOAD
-        else _resolve_scan(item, archive_dir)
-    )
+    resolved = _resolve_scan(item, archive_dir)
     models.require_title(item.title, resolved.source)
     validation.ensure_root_type(conn, resolved.type_id)
     validation.ensure_references(conn, item.author_id, item.correction_id)
@@ -224,38 +208,12 @@ def resolve(
     return resolved
 
 
-def _resolve_download(conn: sqlite3.Connection, item: models.ArchiveItemInput) -> Resolved:
-    if item.download_id is None:
-        raise ArchiveInvalidError("下载来源必须提供 download_id")
-    record = repository.get_download_record(conn, item.download_id)
-    if record is None:
-        raise ArchiveInvalidError(f"下载记录不存在: {item.download_id}")
-    status = int(record["download_status_id"])
-    if status == STATUS_ARCHIVED:
-        raise ArchiveInvalidError("该下载记录已经是「已归档」状态")
-    if status != STATUS_DOWNLOADED:
-        raise ArchiveInvalidError("只有「待归档」状态的下载记录才能归档")
-    raw_path = str(record.get("path") or "").strip()
-    if not raw_path:
-        raise ArchiveInvalidError("下载记录没有填写已下载路径")
-    source = models.normalize_path(raw_path)
-    if not source.exists():
-        raise models.ArchiveValidationError(f"源路径不存在: {source}")
-    return Resolved(
-        source=source,
-        type_id=item.type_id or labels.optional_int(record.get("type_id")),
-        date=item.date or optional_text(record.get("date"), strip=True),
-        download_id=int(record["id"]),
-        url=str(record["url"]),
-    )
-
-
 def _resolve_scan(item: models.ArchiveItemInput, archive_dir: Path) -> Resolved:
     if not item.path:
-        raise ArchiveInvalidError("扫描来源必须提供源路径")
+        raise ArchiveInvalidError("归档条目必须提供源路径")
     source = models.normalize_path(item.path)
     if not models.is_within(source, archive_dir):
-        raise ArchiveInvalidError(f"扫描来源必须位于归档主目录内: {source}")
+        raise ArchiveInvalidError(f"归档来源必须位于归档主目录内: {source}")
     if not source.exists():
         raise models.ArchiveValidationError(f"源路径不存在: {source}")
     return Resolved(source=source, type_id=item.type_id, date=item.date)

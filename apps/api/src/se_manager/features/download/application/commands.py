@@ -1,4 +1,4 @@
-"""下载记录写用例：新增/编辑/删除与批量推进为待归档（R-023 / R-024 / R-026 / R-027）。"""
+"""下载记录写用例：新增/编辑/删除（R-023 / R-024 / R-027）。"""
 
 from __future__ import annotations
 
@@ -32,14 +32,8 @@ def create_download(
     extraction_code: object = None,
     download_status_id: object = None,
     remark: object = None,
-    path: object = None,
 ) -> dict[str, Any]:
     status = models.normalize_status(download_status_id)
-    if status == models.STATUS_ARCHIVED:
-        raise DownloadValidationError("新增记录不能直接是「已归档」状态")
-    normalized_path = models.normalize_path(path)
-    if status == models.STATUS_DOWNLOADED:
-        normalized_path = models.validate_downloaded_path(normalized_path)
     record_id = repository.insert_record(
         conn,
         _create_data(
@@ -52,7 +46,6 @@ def create_download(
             extraction_code=extraction_code,
             remark=remark,
             status=status,
-            path=normalized_path,
         ),
     )
     record = queries.get_detail(conn, record_id)
@@ -71,7 +64,6 @@ def _create_data(
     extraction_code: object,
     remark: object,
     status: int,
-    path: str | None,
 ) -> dict[str, Any]:
     return {
         "url": models.normalize_url(url),
@@ -86,7 +78,6 @@ def _create_data(
         ),
         "download_status_id": status,
         "remark": models.normalize_text(remark, limit=models.MAX_REMARK_LENGTH, label="备注"),
-        "path": path,
     }
 
 
@@ -102,11 +93,8 @@ def update_download(
     extraction_code: object = UNSET,
     download_status_id: object = UNSET,
     remark: object = UNSET,
-    path: object = UNSET,
 ) -> dict[str, Any]:
     before = queries.get_detail(conn, record_id)
-    if int(before["download_status_id"]) == models.STATUS_ARCHIVED:
-        raise DownloadValidationError("已归档的下载记录只读，不能修改")
     data = _payload_data(
         conn,
         url=url,
@@ -116,16 +104,12 @@ def update_download(
         unzip_code=unzip_code,
         extraction_code=extraction_code,
         remark=remark,
-        path=path,
     )
     current_status = int(before["download_status_id"])
     target_status = current_status
     if download_status_id is not UNSET:
-        target_status = models.normalize_status(download_status_id, default=current_status)
-        models.ensure_transition(current_status, target_status)
+        target_status = models.normalize_status(download_status_id, default=None)
         data["download_status_id"] = target_status
-    if target_status == models.STATUS_DOWNLOADED:
-        data["path"] = models.validate_downloaded_path(data.get("path", before["path"]))
     if data:
         repository.update_record(conn, record_id, data)
     after = queries.get_detail(conn, record_id)
@@ -144,7 +128,6 @@ def _payload_data(
     unzip_code: object,
     extraction_code: object,
     remark: object,
-    path: object,
 ) -> dict[str, Any]:
     data: dict[str, Any] = {}
     if url is not UNSET:
@@ -165,8 +148,6 @@ def _payload_data(
         )
     if remark is not UNSET:
         data["remark"] = models.normalize_text(remark, limit=models.MAX_REMARK_LENGTH, label="备注")
-    if path is not UNSET:
-        data["path"] = models.normalize_path(path)
     return data
 
 

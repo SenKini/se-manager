@@ -1,5 +1,5 @@
 /**
- * 确认清单里的「二级」相关行为：逐条编辑、逐条选作者、下载来源目录拆二级。
+ * 确认清单里的「二级」相关行为：逐条编辑、逐条选作者、目录型条目拆二级。
  * 单独成文件，避免 `archive-view.spec.ts` 堆到 300 行以上。
  */
 
@@ -14,7 +14,6 @@ import * as fieldApi from '@/features/field/api'
 import {
   batchItem,
   childBatch,
-  directoryDownload,
   mountWith,
   primeArchiveMocks,
   saveBatch,
@@ -22,10 +21,6 @@ import {
 } from './support/archive-fixtures'
 
 vi.mock('@/features/archive/api', () => ({
-  fetchPreflight: vi.fn(),
-  listArchiveDownloads: vi.fn(),
-  listArchiveSubdirs: vi.fn(),
-  scanScope: vi.fn(),
   previewCodes: vi.fn(),
   precheckArchive: vi.fn(),
   executeArchive: vi.fn(),
@@ -82,7 +77,6 @@ describe('ArchiveReviewView child entry', () => {
     await flushPromises()
 
     expect(api.executeArchive).toHaveBeenCalledWith(
-      'download',
       [
         expect.objectContaining({
           children: [
@@ -98,13 +92,16 @@ describe('ArchiveReviewView child entry', () => {
   })
 })
 
-describe('ArchiveReviewView 下载来源二级', () => {
+describe('ArchiveReviewView 目录型条目二级', () => {
   it('目录型记录的子条目可勾选并随归档提交（R-015 / R-036）', async () => {
     // 二级条目只在拥有二级类型的条目上出现（203 动画 → 606 剧集），201 漫画没有下级类型
     const item = {
       ...batchItem,
       type_id: 203,
-      child_options: directoryDownload().children,
+      child_options: [
+        { name: '01.mp4', title: '01', path: 'D:/arc/Comic/01.mp4', is_dir: false, size_bytes: 10 },
+        { name: '02.mp4', title: '02', path: 'D:/arc/Comic/02.mp4', is_dir: false, size_bytes: 20 },
+      ],
     }
     saveBatch(item)
     const { wrapper } = await mountWith(ArchiveReviewView, '/archive/review')
@@ -126,7 +123,6 @@ describe('ArchiveReviewView 下载来源二级', () => {
     await flushPromises()
 
     expect(api.executeArchive).toHaveBeenCalledWith(
-      'download',
       [
         expect.objectContaining({
           children: [
@@ -162,7 +158,6 @@ describe('ArchiveReviewView 二级作者', () => {
     await flushPromises()
 
     expect(api.executeArchive).toHaveBeenCalledWith(
-      'download',
       [expect.objectContaining({ children: [expect.objectContaining({ author_id: 1 })] })],
       'incremental',
     )

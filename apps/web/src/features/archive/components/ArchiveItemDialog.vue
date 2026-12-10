@@ -56,7 +56,9 @@ function fillChildren(current: ArchiveBatchItem) {
   const existing = current.children ?? []
   picked.value = existing.map((child) => child.name)
   const data: Record<string, ArchiveChildInput> = {}
-  for (const option of current.child_options) data[option.name] = { name: option.name }
+  for (const option of current.child_options) {
+    data[option.name] = { name: option.name, title: option.title }
+  }
   for (const child of existing) data[child.name] = { ...data[child.name], ...child }
   childData.value = data
 }

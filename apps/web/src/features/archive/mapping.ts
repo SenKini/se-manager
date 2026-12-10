@@ -6,7 +6,6 @@ function orNull<T>(value: T | null | undefined): T | null {
 
 export function toInput(item: ArchiveBatchItem): ArchiveItemInput {
   return {
-    download_id: orNull(item.download_id),
     path: orNull(item.path),
     title: orNull(item.title),
     alias: orNull(item.alias),

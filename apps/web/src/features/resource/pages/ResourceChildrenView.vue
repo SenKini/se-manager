@@ -279,7 +279,7 @@ onMounted(() => {
       <ResourceCardGrid v-else-if="!error" :items="items" :empty="emptyText" v-bind="cardEvents" />
 
       <ResourceBatchBar
-        v-if="view === 'table' && (selected.length > 0 || allChosen)"
+        v-if="!error && view === 'table'"
         :ids="batchIds"
         :total="total"
         :all="allChosen"

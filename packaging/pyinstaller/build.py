@@ -1,7 +1,7 @@
-"""构建 Nuitka onefile 单文件桌面程序。
+"""构建 PyInstaller onefile 单文件桌面程序。
 
-用法：python packaging/nuitka/build.py [--skip-web]
-产物：build/nuitka/se-manager-<版本号>.exe（单个 exe，内含前端产物、迁移脚本、
+用法：python packaging/pyinstaller/build.py [--skip-web]
+产物：build/pyinstaller/se-manager-<版本号>.exe（单个 exe，内含前端产物、迁移脚本、
 .NET 加载配置与 Python 运行时）
 """
 
@@ -17,26 +17,46 @@ import sys
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-OUTPUT_DIR = REPO_ROOT / "build" / "nuitka"
+OUTPUT_DIR = REPO_ROOT / "build" / "pyinstaller"
+WORK_DIR = OUTPUT_DIR / "work"
 WEB_DIST = REPO_ROOT / "apps" / "web" / "dist"
 MIGRATIONS = REPO_ROOT / "apps" / "api" / "migrations"
 LAUNCHER = Path(__file__).with_name("launcher.py")
 ICON = REPO_ROOT / "packaging" / "icons" / "se-manager.ico"
 VERSION_FILE = REPO_ROOT / "apps" / "api" / "src" / "se_manager" / "version.py"
 APP_CONFIG = Path(__file__).with_name("windows-app.config")
-BUILD_TMP = REPO_ROOT / "build" / "tmp" / "nuitka"
+# 打包时随 payload 解压到 _MEIPASS 根目录，运行时由 desktop 交给 CLR 当 AppDomain 配置。
+APP_CONFIG_DEST = "."
 
-# pywebview 由 Nuitka 内置插件（始终启用）负责，包含 WebView2 加载器等数据文件；
-# pythonnet 与 clr_loader 是动态加载的 .NET 桥，需显式纳入。
-DOTNET_PACKAGES = ("pythonnet", "clr_loader")
+# 动态导入的依赖：uvicorn 的 loop/protocol 按字符串挑选，pythonnet/clr_loader 是 .NET 桥。
+COLLECT_SUBMODULES = ("uvicorn",)
+COLLECT_ALL = ("pythonnet", "clr_loader")
 
-# onefile 默认每次启动都解包到 %TEMP% 的随机目录，启动要几秒。
-# cached 模式把解包结果固定到 {TEMP}/se-manager/{VERSION}，第二次启动只做 CRC 校验、
-# 不再解压写盘；目录里的 {VERSION} 由 --file-version/--product-version 提供。
-ONEFILE_CACHE_SPEC = "{TEMP}/se-manager/{VERSION}"
+# 构建前清掉旧 exe / spec / 版本资源。用 `se-manager-*` 而不是 `se-manager*`：
+# 后者会连 exe 同目录的 se-manager.db 一起删掉，而那是用户数据。
+STALE_GLOBS = ("se-manager-*", "version_info.txt")
 
-# 构建前清掉旧 exe、旧便携目录 / zip 与 Nuitka 中间目录。
-STALE_GLOBS = ("se-manager-*", "se-manager.dist", "launcher.*")
+VERSION_INFO_TEMPLATE = """VSVersionInfo(
+  ffi=FixedFileInfo(
+    filevers={quad}, prodvers={quad}, mask=0x3F, flags=0x0,
+    OS=0x40004, fileType=0x1, subtype=0x0, date=(0, 0)
+  ),
+  kids=[
+    StringFileInfo([
+      StringTable('080404B0', [
+        StringStruct('CompanyName', 'se-manager'),
+        StringStruct('FileDescription', 'se-manager 本地资源管理器'),
+        StringStruct('FileVersion', '{triple}'),
+        StringStruct('InternalName', 'se-manager'),
+        StringStruct('OriginalFilename', '{exe}'),
+        StringStruct('ProductName', 'se-manager'),
+        StringStruct('ProductVersion', '{triple}')
+      ])
+    ]),
+    VarFileInfo([VarStruct('Translation', [2052, 1200])])
+  ]
+)
+"""
 
 
 def read_version() -> str:
@@ -48,49 +68,36 @@ def read_version() -> str:
     return match.group(1)
 
 
-def app_version() -> str:
-    """补成 Nuitka 要求的四段格式。"""
-    parts = ([*read_version().split("."), "0", "0", "0", "0"])[:4]
-    return ".".join(parts)
-
-
 def app_version_triple() -> str:
-    """取前三段（如 2.5.0），用于 exe 文件名。"""
+    """取前三段（如 2.6.0），用于 exe 文件名与版本资源。"""
     return ".".join(read_version().split(".")[:3])
 
 
 DIST_NAME = "se-manager-" + app_version_triple()
 EXE_NAME = DIST_NAME + (".exe" if sys.platform == "win32" else "")
 EXE_PATH = OUTPUT_DIR / EXE_NAME
-# onefile 会把数据文件解压到子进程 exe 同级；CLR 只读 <exe>.config。
-APP_CONFIG_DEST = EXE_NAME + ".config"
+RESOURCE_FILE = OUTPUT_DIR / "version_info.txt"
 
 
 def run(command: list[str]) -> None:
     print("+", " ".join(command))
     env = os.environ.copy()
-    # 默认把 Nuitka 缓存放在仓库 build/ 下：用户目录在受限环境里可能不可写，
-    # 也避免把编译缓存散落到安装目录之外难以清理。
-    env.setdefault("NUITKA_CACHE_DIR", str(REPO_ROOT / "build" / "nuitka-cache"))
-    # 链接器会把 .tmp 中间文件写进 %TEMP%；受限环境（沙箱、无写权限、被清理）里
-    # link.exe 会直接报 LNK1104 无法打开 lnk{...}.tmp，导致 Scons 后端以 Error 1104 退出。
-    # 统一把 TMP/TEMP 指到仓库内的 build/tmp/nuitka，构建过程不依赖用户临时目录。
-    BUILD_TMP.mkdir(parents=True, exist_ok=True)
-    env["TMP"] = str(BUILD_TMP)
-    env["TEMP"] = str(BUILD_TMP)
+    # PyInstaller 默认把 bootloader / 解析缓存写进用户目录；受限环境里可能不可写，
+    # 也避免构建产物散落到仓库之外。
+    env.setdefault("PYINSTALLER_CONFIG_DIR", str(REPO_ROOT / "build" / "pyinstaller-cache"))
     subprocess.run(command, cwd=REPO_ROOT, check=True, env=env)
 
 
-def ensure_nuitka() -> None:
-    if importlib.util.find_spec("nuitka") is None:
+def ensure_pyinstaller() -> None:
+    if importlib.util.find_spec("PyInstaller") is None:
         raise SystemExit(
-            "未安装 Nuitka，请先运行: "
+            "未安装 PyInstaller，请先运行: "
             'pip install -e "apps/api[packaging]"（Windows 用 .venv/Scripts/python.exe -m pip）'
         )
 
 
 def ensure_icon() -> None:
-    """exe 图标缺失时 Nuitka 会静默退回默认图标，提前报错更好排查。"""
+    """exe 图标缺失时 PyInstaller 会静默用默认图标，提前报错更好排查。"""
     if sys.platform == "win32" and not ICON.is_file():
         raise SystemExit(
             f"缺少图标文件: {ICON}\n请运行 python packaging/icons/make_icons.py 重新生成"
@@ -103,7 +110,7 @@ def ensure_app_config() -> None:
         raise SystemExit(f"缺少 .NET 配置模板: {APP_CONFIG}")
     if "loadFromRemoteSources" not in APP_CONFIG.read_text(encoding="utf-8"):
         raise SystemExit(
-            f"{APP_CONFIG} 必须包含 loadFromRemoteSources（见 packaging/nuitka/README.md）"
+            f"{APP_CONFIG} 必须包含 loadFromRemoteSources（见 packaging/pyinstaller/README.md）"
         )
 
 
@@ -116,35 +123,41 @@ def build_web(skip: bool) -> None:
     run([pnpm, "--dir", "apps/web", "build"])
 
 
-def nuitka_command() -> list[str]:
-    """onefile 命令：产物是单个 exe，.NET 配置作为数据文件解压到 exe 同级。"""
+def write_resource_file() -> Path:
+    """生成 Windows 版本资源（资源管理器里能看到文件版本与产品名）。"""
+    parts = [*(int(part) for part in app_version_triple().split(".")), 0]
+    quad = "(" + ", ".join(str(part) for part in parts[:4]) + ")"
+    RESOURCE_FILE.write_text(
+        VERSION_INFO_TEMPLATE.format(quad=quad, triple=app_version_triple(), exe=EXE_NAME),
+        encoding="utf-8",
+    )
+    return RESOURCE_FILE
+
+
+def pyinstaller_command() -> list[str]:
+    """onefile 命令：产物是单个 exe，数据文件在启动时解压到 sys._MEIPASS。"""
+    sep = os.pathsep
     command = [
         sys.executable,
         "-m",
-        "nuitka",
+        "PyInstaller",
         "--onefile",
-        "--assume-yes-for-downloads",
-        "--remove-output",
-        f"--output-dir={OUTPUT_DIR}",
-        f"--output-filename={EXE_NAME}",
-        # 目标文件名必须与 onefile 子进程的 exe 同名同目录，CLR 才会读取它；
-        # 中文路径下 Assembly.LoadFrom 被判定为远程位置，需要 loadFromRemoteSources 放行。
-        f"--include-data-file={APP_CONFIG}={APP_CONFIG_DEST}",
-        f"--include-data-dir={WEB_DIST}=web",
-        f"--include-data-dir={MIGRATIONS}=migrations",
-        "--include-package=se_manager",
-        "--include-package=uvicorn",
-        "--onefile-cache-mode=cached",
-        f"--onefile-tempdir-spec={ONEFILE_CACHE_SPEC}",
-        f"--product-version={app_version()}",
-        f"--file-version={app_version()}",
+        "--noconfirm",
+        f"--name={DIST_NAME}",
+        f"--distpath={OUTPUT_DIR}",
+        f"--workpath={WORK_DIR}",
+        f"--specpath={OUTPUT_DIR}",
+        # 前端产物、迁移脚本与 .NET 配置都在 payload 里，运行时按相对路径取。
+        f"--add-data={WEB_DIST}{sep}web",
+        f"--add-data={MIGRATIONS}{sep}migrations",
+        f"--add-data={APP_CONFIG}{sep}{APP_CONFIG_DEST}",
     ]
-    command += [f"--include-package={name}" for name in DOTNET_PACKAGES]
+    command += [f"--collect-submodules={name}" for name in COLLECT_SUBMODULES]
+    command += [f"--collect-all={name}" for name in COLLECT_ALL]
     if sys.platform == "win32":
-        # attach：双击时无控制台；从 cmd/PowerShell 启动时附着到现有控制台，
-        # 解包失败或参数错误能在终端里直接看到，而不是“双击没反应”。
-        command.append("--windows-console-mode=attach")
-        command.append(f"--windows-icon-from-ico={ICON}")
+        # 用窗口子系统编译：双击不会弹出 cmd 黑框。启动失败由 desktop 弹窗提示；
+        # 从终端跑 --serve 时由 desktop.attach_parent_console() 挂到父控制台继续输出。
+        command += ["--windowed", f"--version-file={RESOURCE_FILE}", f"--icon={ICON}"]
     command.append(str(LAUNCHER))
     return command
 
@@ -204,7 +217,7 @@ def ensure_medium_integrity() -> None:
         "请先在普通 PowerShell 执行（只需一次）：\n"
         f'  icacls "{sys.executable}" /setintegritylevel Medium\n'
         f'  icacls "{OUTPUT_DIR}" /setintegritylevel Medium\n'
-        "然后重新运行 pnpm run package。详见 packaging/nuitka/README.md。"
+        "然后重新运行 pnpm run package。详见 packaging/pyinstaller/README.md。"
     )
 
 
@@ -233,8 +246,8 @@ def normalize_integrity_label(path: Path) -> None:
     )
 
 
-def cleanup_legacy() -> None:
-    """清掉旧产物与上次中断留下的中间目录；被占用时给出可操作提示。"""
+def cleanup_stale() -> None:
+    """清掉旧 exe / spec / 版本资源，保留 exe 同目录的用户数据库。"""
     if not OUTPUT_DIR.is_dir():
         return
     for pattern in STALE_GLOBS:
@@ -258,12 +271,14 @@ def main(argv: list[str]) -> int:
     args = parser.parse_args(argv)
 
     ensure_medium_integrity()
-    ensure_nuitka()
+    ensure_pyinstaller()
     ensure_icon()
     ensure_app_config()
     build_web(args.skip_web)
-    cleanup_legacy()
-    run(nuitka_command())
+    cleanup_stale()
+    OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
+    write_resource_file()
+    run(pyinstaller_command())
 
     if not EXE_PATH.is_file():
         raise SystemExit(f"未找到可执行文件: {EXE_PATH}")

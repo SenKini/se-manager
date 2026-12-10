@@ -52,13 +52,8 @@ export const routes: RouteRecordRaw[] = [
   },
   {
     path: '/archive',
-    name: 'archive',
-    component: () => import('@/features/archive/pages/ArchiveEntryView.vue'),
-  },
-  {
-    path: '/archive/downloads',
-    name: 'archive-downloads',
-    component: () => import('@/features/archive/pages/ArchiveDownloadsView.vue'),
+    // 归档没有独立入口页：进来直接是目录扫描（第一步）。
+    redirect: '/archive/scan',
   },
   {
     path: '/archive/scan',

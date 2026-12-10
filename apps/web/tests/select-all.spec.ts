@@ -38,6 +38,13 @@ describe('SelectAllBanner 三态', () => {
 
     expect(wrapper.emitted('clear')).toHaveLength(1)
   })
+
+  it('列表为空时只提示 0 条，全选不可点', () => {
+    const wrapper = banner(0, 0, false)
+
+    expect(wrapper.text()).toContain('已选 0 条，共 0 条')
+    expect(wrapper.get('[data-test="select-all"]').attributes('disabled')).toBeDefined()
+  })
 })
 
 function pagedFetch(total: number, overrides: Record<number, { id: number }[]> = {}) {

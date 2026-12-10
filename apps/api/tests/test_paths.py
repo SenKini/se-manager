@@ -21,49 +21,47 @@ def test_data_dir_in_dev_lives_in_workspace(monkeypatch: pytest.MonkeyPatch) -> 
     assert "AppData" not in str(data_dir)
 
 
-def test_onefile_data_dir_sits_next_to_outer_exe(
+def test_bundle_root_is_dev_repo_root(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(paths, "is_frozen", lambda: False)
+
+    assert paths.default_web_dist() == paths.bundle_root() / "apps" / "web" / "dist"
+    assert paths.default_migrations_dir() == paths.bundle_root() / "apps" / "api" / "migrations"
+
+
+def test_onefile_payload_is_meipass_but_data_follows_outer_exe(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    """onefile 子进程的 sys.executable 在 %TEMP% 解包目录，数据目录必须跟外层 exe。"""
+    """onefile 把 payload 解压到 _MEIPASS；数据目录必须跟外层 exe，不能被清掉。"""
     outer = (tmp_path / "软件" / "se-manager").resolve()
-    extracted = tmp_path / "Temp" / "se-manager" / "2.5.0.0"
+    extracted = (tmp_path / "Temp" / "_MEI123456").resolve()
+    extracted.mkdir(parents=True)
     monkeypatch.setattr(paths, "is_frozen", lambda: True)
-    monkeypatch.setattr(sys, "executable", str(extracted / "se-manager-2.5.0.exe"))
-    monkeypatch.setattr(
-        paths,
-        "_compiled_attr",
-        lambda name: str(outer) if name == "containing_dir" else None,
-    )
+    monkeypatch.setattr(sys, "executable", str(outer / "se-manager-2.5.0.exe"))
+    monkeypatch.setattr(sys, "_MEIPASS", str(extracted), raising=False)
 
+    assert paths.bundle_root() == extracted
+    assert paths.default_web_dist() == extracted / "web"
+    assert paths.default_migrations_dir() == extracted / "migrations"
     assert paths.executable_dir() == outer
     assert paths.default_data_dir() == outer
     assert paths.default_data_dir() != extracted
 
 
-def test_process_executable_uses_compiled_process_image(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
-    """onefile 下 sys.executable 是解包目录里的 python.exe，.NET 配置要跟进程镜像走。"""
-    process_exe = (tmp_path / "Temp" / "se-manager" / "2.5.0.0" / "se-manager-2.5.0.exe").resolve()
-    monkeypatch.setattr(sys, "executable", str(tmp_path / "Temp" / "python.exe"))
-    monkeypatch.setattr(
-        paths,
-        "_compiled_attr",
-        lambda name: str(process_exe) if name == "process_exe" else None,
-    )
-
-    assert paths.process_executable() == process_exe
-
-
-def test_executable_dir_falls_back_to_original_argv0(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
-    launch = tmp_path / "便携" / "se-manager-2.5.0.exe"
+def test_dotnet_config_comes_from_payload(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    """中文路径靠随包的 windows-app.config，位置就是 _MEIPASS 根目录。"""
+    extracted = (tmp_path / "Temp" / "_MEI123456").resolve()
+    extracted.mkdir(parents=True)
     monkeypatch.setattr(paths, "is_frozen", lambda: True)
-    monkeypatch.setattr(
-        paths,
-        "_compiled_attr",
-        lambda name: str(launch) if name == "original_argv0" else None,
-    )
+    monkeypatch.setattr(sys, "_MEIPASS", str(extracted), raising=False)
 
-    assert paths.executable_dir() == launch.parent.resolve()
+    assert paths.dotnet_config_path() is None
+
+    config = extracted / paths.DOTNET_CONFIG_NAME
+    config.write_text("<configuration />", encoding="utf-8")
+    assert paths.dotnet_config_path() == config
+
+
+def test_dotnet_config_absent_in_dev(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(paths, "is_frozen", lambda: False)
+
+    assert paths.dotnet_config_path() is None

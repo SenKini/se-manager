@@ -1,8 +1,7 @@
-/** 下载状态固定 id（0002_seed.sql，字典大类 1）。 */
+/** 下载状态固定 id（0002_seed.sql，字典大类 1）：只有未下载与已下载。 */
 export const DOWNLOAD_STATUS_ROOT_ID = 1
-export const STATUS_PENDING = 101
+export const STATUS_UNDOWNLOADED = 101
 export const STATUS_DOWNLOADED = 102
-export const STATUS_ARCHIVED = 103
 
 export interface DownloadRecord {
   id: number
@@ -14,7 +13,6 @@ export interface DownloadRecord {
   extraction_code: string | null
   download_status_id: number
   remark: string | null
-  path: string | null
   status_label: string | null
   type_label: string | null
 }
@@ -27,10 +25,9 @@ export interface DownloadInput {
   unzip_code?: string | null
   extraction_code?: string | null
   remark?: string | null
-  path?: string | null
 }
 
-export type DownloadSortField = 'url' | 'author' | 'type' | 'date' | 'status' | 'path'
+export type DownloadSortField = 'url' | 'author' | 'type' | 'date' | 'status'
 
 export type DownloadListParams = {
   page?: number
@@ -53,9 +50,8 @@ export interface DownloadPage {
 
 export interface DownloadStats {
   total: number
-  pending: number
+  undownloaded: number
   downloaded: number
-  archived: number
 }
 
 export interface RejectedItem {
@@ -64,17 +60,12 @@ export interface RejectedItem {
   reason: string
 }
 
-export interface PromoteResult {
-  promoted: number
+export interface DownloadStatusResult {
+  updated: number
   rejected: RejectedItem[]
 }
 
 export interface DownloadDeleteResult {
   deleted: number[]
   skipped: { id: number; reason: string }[]
-}
-
-export interface ArchiveDownloadResult {
-  archived: number
-  rejected: RejectedItem[]
 }

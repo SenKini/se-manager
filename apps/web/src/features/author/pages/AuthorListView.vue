@@ -245,7 +245,7 @@ onMounted(() => {
         />
       </div>
 
-      <div v-if="selected.length > 0 || allChosen" class="batchbar">
+      <div class="batchbar">
         <SelectAllBanner
           :selected="batchIds.length"
           :total="total"
@@ -254,17 +254,27 @@ onMounted(() => {
           @select-all="selectAll"
           @clear="clearSelection"
         />
-        <el-button v-if="!allChosen" link @click="clearSelection">取消选择</el-button>
+        <el-button v-if="!allChosen" link :disabled="batchIds.length === 0" @click="clearSelection">
+          取消选择
+        </el-button>
         <el-button
           size="small"
           type="primary"
           plain
           data-test="open-author-batch"
+          :disabled="batchIds.length === 0"
           @click="batchFillVisible = true"
         >
           批量填写
         </el-button>
-        <el-button size="small" type="danger" @click="batchDelete">批量删除</el-button>
+        <el-button
+          size="small"
+          type="danger"
+          :disabled="batchIds.length === 0"
+          @click="batchDelete"
+        >
+          批量删除
+        </el-button>
         <span class="dim">删除作者会连带删除名下资源</span>
       </div>
 

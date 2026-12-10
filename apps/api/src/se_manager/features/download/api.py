@@ -1,4 +1,4 @@
-"""下载记录 HTTP 接口：CRUD、统计、批量推进与可归档池（R-023 – R-026）。"""
+"""下载记录 HTTP 接口：CRUD、统计与批量标记状态（R-023 – R-026）。"""
 
 from __future__ import annotations
 
@@ -14,7 +14,7 @@ from se_manager.features.download.domain import models
 
 router = APIRouter(prefix="/downloads", tags=["downloads"])
 
-SortField = Literal["url", "author", "type", "date", "status", "path"]
+SortField = Literal["url", "author", "type", "date", "status"]
 SortOrder = Literal["asc", "desc"]
 
 
@@ -28,11 +28,10 @@ class DownloadCreate(BaseModel):
     unzip_code: str | None = None
     extraction_code: str | None = None
     remark: str | None = None
-    path: str | None = None
 
 
 class DownloadUpdate(BaseModel):
-    """状态不在这里改：101→102 走 /downloads/promote，102→103 由归档写入。"""
+    """状态不在这里改：走 /downloads/status 批量标记，避免与编辑表单互相覆盖。"""
 
     model_config = ConfigDict(extra="forbid")
 
@@ -43,13 +42,16 @@ class DownloadUpdate(BaseModel):
     unzip_code: str | None = None
     extraction_code: str | None = None
     remark: str | None = None
-    path: str | None = None
 
 
 class IdsPayload(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     ids: list[int] = Field(min_length=1, max_length=200)
+
+
+class StatusPayload(IdsPayload):
+    status_id: int
 
 
 @router.get("")
@@ -86,12 +88,6 @@ def download_stats(request: Request) -> dict[str, int]:
         return queries.get_stats(conn)
 
 
-@router.get("/archivable")
-def list_archivable(request: Request) -> dict[str, Any]:
-    with get_database(request).session() as conn:
-        return queries.list_archivable(conn)
-
-
 @router.get("/{record_id}")
 def get_download(request: Request, record_id: int) -> dict[str, Any]:
     with get_database(request).session() as conn:
@@ -124,14 +120,11 @@ def delete_downloads(request: Request, payload: IdsPayload) -> dict[str, Any]:
         return commands.delete_downloads(conn, payload.ids)
 
 
-@router.post("/promote")
-def promote_downloads(request: Request, payload: IdsPayload) -> dict[str, Any]:
-    with get_database(request).transaction() as conn:
-        return transitions.promote_downloads(conn, payload.ids)
-
-
-@router.post("/archive")
-def archive_downloads(request: Request, payload: IdsPayload) -> dict[str, Any]:
-    """手动把「待归档」的记录流转为「已归档」（不搬文件）。"""
-    with get_database(request).transaction() as conn:
-        return transitions.archive_downloads(conn, payload.ids)
+@router.post("/status")
+def set_download_status(request: Request, payload: StatusPayload) -> dict[str, Any]:
+    """批量标记为「未下载」或「已下载」（不带路径、不进归档）。"""
+    try:
+        with get_database(request).transaction() as conn:
+            return transitions.set_status(conn, payload.ids, payload.status_id)
+    except models.DownloadValidationError as error:
+        raise DownloadValidationError(str(error)) from error

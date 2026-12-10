@@ -9,7 +9,7 @@ import { DIR_TYPE_ARCHIVE, DIR_TYPE_RESOURCE } from './types'
 export function scopeNote(dirTypeId: number): string {
   if (dirTypeId === DIR_TYPE_ARCHIVE) {
     return (
-      '归档目录只用于扫描待归档条目：这里的「未登记文件」多为尚未归档的条目，属预期；' +
+      '归档目录只用于扫描待归档的条目：这里的「未登记文件」多为尚未归档的条目，属预期；' +
       '「文件缺失」按资源登记的路径判定，与本次扫描哪个目录无关。'
     )
   }

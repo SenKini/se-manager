@@ -29,7 +29,6 @@ def diff_parts(
         "unzip_code": "解压码",
         "extraction_code": "提取码",
         "remark": "备注",
-        "path": "已下载路径",
     }
     old_rows: list[str] = []
     new_rows: list[str] = []

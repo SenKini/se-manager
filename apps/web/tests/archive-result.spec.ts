@@ -18,10 +18,6 @@ import {
 } from './support/archive-fixtures'
 
 vi.mock('@/features/archive/api', () => ({
-  fetchPreflight: vi.fn(),
-  listArchiveDownloads: vi.fn(),
-  listArchiveSubdirs: vi.fn(),
-  scanScope: vi.fn(),
   previewCodes: vi.fn(),
   precheckArchive: vi.fn(),
   executeArchive: vi.fn(),
@@ -82,7 +78,7 @@ describe('ArchiveReviewView result handling', () => {
 
     const saved = JSON.parse(sessionStorage.getItem('se-manager:archive-batch') ?? 'null')
     expect(saved.items).toHaveLength(1)
-    expect(saved.items[0].key).toBe('download-2')
+    expect(saved.items[0].key).toBe('scan-2')
     expect(wrapper.text()).toContain('Fail')
     expect(wrapper.text()).not.toContain('Comic')
   })
@@ -104,7 +100,6 @@ describe('useArchiveResult 原语', () => {
   it('pruneItems 的 failedKeys 只含失败项', () => {
     const items = [batchItem, failedBatchItem()]
     const result = {
-      source: 'download' as const,
       succeeded: 1,
       failed: 1,
       items: [],
@@ -113,15 +108,15 @@ describe('useArchiveResult 原语', () => {
 
     const outcome = pruneItems(items, items, result)
 
-    expect(outcome.items.map((row) => row.key)).toEqual(['download-2'])
-    expect(outcome.failedKeys).toEqual(['download-2'])
+    expect(outcome.items.map((row) => row.key)).toEqual(['scan-2'])
+    expect(outcome.failedKeys).toEqual(['scan-2'])
     expect(outcome.shouldClear).toBe(false)
   })
 
   it('removeKeys 只删给定 key，其它字段原样保留', () => {
     const items = [batchItem, failedBatchItem()]
 
-    const kept = removeKeys(items, ['download-2'])
+    const kept = removeKeys(items, ['scan-2'])
 
     expect(kept).toEqual([batchItem])
     expect(items).toHaveLength(2)
@@ -144,7 +139,7 @@ describe('ArchiveReviewView 失败项移除', () => {
   })
 
   it('移除失败行后它不再进缓存，其余失败项仍在且不自动勾选', async () => {
-    const second = failedBatchItem({ key: 'download-3', download_id: 3, title: 'Fail2' })
+    const second = failedBatchItem({ key: 'scan-3', title: 'Fail2' })
     saveBatchItems([batchItem, failedBatchItem(), second])
     primeFailures([1, 2])
     const { wrapper } = await mountWith(ArchiveReviewView, '/archive/review')
@@ -158,7 +153,7 @@ describe('ArchiveReviewView 失败项移除', () => {
     await flushPromises()
 
     const saved = JSON.parse(sessionStorage.getItem('se-manager:archive-batch') ?? 'null')
-    expect(saved.items.map((row: { key: string }) => row.key)).toEqual(['download-3'])
+    expect(saved.items.map((row: { key: string }) => row.key)).toEqual(['scan-3'])
     expect(wrapper.findAll('[data-test="remove-item"]')).toHaveLength(1)
     expect(wrapper.find('[data-test="execute-archive"]').attributes('disabled')).toBeDefined()
   })
@@ -177,7 +172,7 @@ describe('ArchiveReviewView 结果跳转清理', () => {
 
     const saved = JSON.parse(sessionStorage.getItem('se-manager:archive-batch') ?? 'null')
     expect(saved.items).toHaveLength(1)
-    expect(saved.items[0].key).toBe('download-2')
+    expect(saved.items[0].key).toBe('scan-2')
   })
 
   it('全部成功后点「查看资源列表」，缓存被清空', async () => {

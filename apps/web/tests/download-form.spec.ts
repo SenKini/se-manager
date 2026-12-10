@@ -16,8 +16,6 @@ vi.mock('@/features/download/api', () => ({
 
 vi.mock('@/features/dictionary/api', () => ({ listOptions: vi.fn() }))
 
-vi.mock('@/api/files', () => ({ pickDirectory: vi.fn() }))
-
 const downloadMock = vi.mocked(downloadApi)
 const dictionaryMock = vi.mocked(dictionaryApi)
 
@@ -32,8 +30,7 @@ function record(overrides: Partial<DownloadRecord> = {}): DownloadRecord {
     extraction_code: null,
     download_status_id: 101,
     remark: null,
-    path: null,
-    status_label: '待下载',
+    status_label: '未下载',
     type_label: null,
     ...overrides,
   }
@@ -41,12 +38,13 @@ function record(overrides: Partial<DownloadRecord> = {}): DownloadRecord {
 
 const routes: RouteRecordRaw[] = [
   { path: '/downloads', name: 'downloads', component: { template: '<div />' } },
+  { path: '/downloads/new', name: 'download-new', component: DownloadFormView },
   { path: '/downloads/:id(\\d+)/edit', name: 'download-edit', component: DownloadFormView },
 ]
 
-async function mountForm(id: number) {
+async function mountForm(path: string) {
   const router = createRouter({ history: createMemoryHistory(), routes })
-  await router.push(`/downloads/${id}/edit`)
+  await router.push(path)
   await router.isReady()
   const wrapper = mount(DownloadFormView, { global: { plugins: [router, ElementPlus] } })
   await flushPromises()
@@ -58,25 +56,40 @@ beforeEach(() => {
   dictionaryMock.listOptions.mockResolvedValue([])
 })
 
-describe('DownloadFormView 已归档只读', () => {
-  it('深链进 103 记录时给出只读提示且保存被禁用', async () => {
-    downloadMock.getDownload.mockResolvedValue({
-      ...record({ download_status_id: 103, status_label: '已归档', path: '/data/x' }),
-    })
-    const wrapper = await mountForm(1)
+describe('DownloadFormView', () => {
+  it('表单没有「已下载路径」，新增只提交链接等字段', async () => {
+    const wrapper = await mountForm('/downloads/new')
 
-    expect(wrapper.find('[data-test="archived-tip"]').exists()).toBe(true)
-    expect(wrapper.find('[data-test="save"]').attributes('disabled')).toBeDefined()
-    expect(downloadMock.updateDownload).not.toHaveBeenCalled()
+    expect(wrapper.find('[data-test="path"]').exists()).toBe(false)
+    expect(wrapper.text()).not.toContain('已下载路径')
+
+    await wrapper.find('[data-test="url"]').setValue('https://example.com/a')
+    await wrapper.find('form').trigger('submit')
+    await flushPromises()
+
+    expect(downloadMock.createDownload).toHaveBeenCalledWith({
+      url: 'https://example.com/a',
+      author: null,
+      type_id: null,
+      date: null,
+      unzip_code: null,
+      extraction_code: null,
+      remark: null,
+    })
   })
 
-  it('102 记录可以继续保存', async () => {
+  it('编辑已下载记录仍可保存，状态只是展示', async () => {
     downloadMock.getDownload.mockResolvedValue({
-      ...record({ download_status_id: 102, status_label: '待归档', path: '/data/x' }),
+      ...record({ download_status_id: 102, status_label: '已下载' }),
     })
-    const wrapper = await mountForm(1)
+    const wrapper = await mountForm('/downloads/1/edit')
 
-    expect(wrapper.find('[data-test="archived-tip"]').exists()).toBe(false)
+    expect(wrapper.find('[data-test="status"]').text()).toBe('已下载')
     expect(wrapper.find('[data-test="save"]').attributes('disabled')).toBeUndefined()
+
+    await wrapper.find('form').trigger('submit')
+    await flushPromises()
+
+    expect(downloadMock.updateDownload).toHaveBeenCalledWith(1, expect.any(Object))
   })
 })

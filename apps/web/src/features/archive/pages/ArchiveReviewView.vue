@@ -22,7 +22,6 @@ import type { ArchiveBatchItem, ArchiveFillFields, ArchiveMode, ArchiveResult } 
 const router = useRouter()
 const batch = loadBatch()
 const items = ref<ArchiveBatchItem[]>(batch?.items ?? [])
-const source = batch?.source ?? 'download'
 const selected = ref<ArchiveBatchItem[]>([])
 const { codes, childCodes, refresh: refreshCodes } = usePreviewCodes()
 const archiveCheck = useArchivePrecheck()
@@ -145,13 +144,13 @@ async function submit() {
   failedKeys.value = []
   const payload = rows.map((item) => toInput(item))
   try {
-    const preview = await archiveCheck.run(source, mode.value, payload)
+    const preview = await archiveCheck.run(mode.value, payload)
     if (!preview.ok) {
       error.value = archiveCheck.issues.value.join('；')
       return
     }
     if (!(await confirmArchive(mode.value, rows, preview.replace))) return
-    result.value = await executeArchive(source, payload, mode.value)
+    result.value = await executeArchive(payload, mode.value)
     resultVisible.value = true
     submitted.value = rows
     if (result.value.failed === 0) clearBatch()
@@ -178,7 +177,7 @@ function finishResult() {
 /** 写缓存：清单空了就整批清掉，否则存剩下的条目。 */
 function persist() {
   if (items.value.length === 0) clearBatch()
-  else saveBatch({ source, items: items.value })
+  else saveBatch({ items: items.value })
 }
 
 function removeItem(key: string) {
@@ -189,7 +188,7 @@ function removeItem(key: string) {
   reloadCodes()
 }
 
-const backToEntry = () => router.push({ name: 'archive' })
+const backToScan = () => router.push({ name: 'archive-scan' })
 
 function goResources() {
   finishResult()
@@ -208,17 +207,14 @@ onMounted(() => {
     <header class="top">
       <div class="titles">
         <h1>归档 · 确认清单</h1>
-        <p class="sub">
-          {{ source === 'download' ? '来自下载记录' : '来自目录扫描' }} · 一级 {{ items.length }} 条
-          · 二级 {{ childTotal }} 条
-        </p>
+        <p class="sub">来自目录扫描 · 一级 {{ items.length }} 条 · 二级 {{ childTotal }} 条</p>
       </div>
       <div class="acts">
         <el-radio-group v-model="mode" class="seg" size="small">
           <el-radio-button value="incremental">增量归档</el-radio-button>
           <el-radio-button value="replace">覆盖作者资源</el-radio-button>
         </el-radio-group>
-        <el-button data-test="back-entry" @click="backToEntry">返回入口</el-button>
+        <el-button data-test="back-scan" @click="backToScan">返回扫描</el-button>
         <el-button
           type="primary"
           data-test="execute-archive"
@@ -249,7 +245,7 @@ onMounted(() => {
         title="覆盖归档会先删除该条目作者名下的全部资源（含二级与扩展值），再写入本次归档；每条都必须指定作者。"
       />
       <div v-if="items.length === 0" class="tablewrap">
-        <el-empty description="清单为空，请从归档入口重新选择条目。" />
+        <el-empty description="清单为空，请回到目录扫描重新选择范围。" />
       </div>
       <ArchiveReviewTable
         v-else
@@ -266,7 +262,7 @@ onMounted(() => {
         @remove="removeItem"
       />
 
-      <div v-if="items.length > 0" class="batchbar">
+      <div class="batchbar">
         <span>已选 {{ selected.length }} / 共 {{ items.length }} 条</span>
         <el-button link data-test="select-all-rows" @click="selectAllRows">全选</el-button>
         <el-button link data-test="clear-rows" :disabled="selected.length === 0" @click="clearRows">

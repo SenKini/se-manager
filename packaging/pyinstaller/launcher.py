@@ -1,4 +1,4 @@
-"""Nuitka 打包入口。"""
+"""PyInstaller 打包入口。"""
 
 from se_manager.desktop import main
 

@@ -1,24 +1,20 @@
-"""下载记录领域模型：状态单向 101→102、链接与已下载路径约束（R-023 / R-024）。"""
+"""下载记录领域模型：状态只有「未下载 / 已下载」，不记录路径、不参与归档（R-023）。"""
 
 from __future__ import annotations
 
 import re
 from datetime import datetime
-from pathlib import Path
 
-STATUS_PENDING = 101
+STATUS_UNDOWNLOADED = 101
 STATUS_DOWNLOADED = 102
-STATUS_ARCHIVED = 103
-STATUS_IDS = frozenset({STATUS_PENDING, STATUS_DOWNLOADED, STATUS_ARCHIVED})
+STATUS_IDS = frozenset({STATUS_UNDOWNLOADED, STATUS_DOWNLOADED})
 STATUS_LABELS = {
-    STATUS_PENDING: "待下载",
-    STATUS_DOWNLOADED: "待归档",
-    STATUS_ARCHIVED: "已归档",
+    STATUS_UNDOWNLOADED: "未下载",
+    STATUS_DOWNLOADED: "已下载",
 }
 STATUS_KEYS = {
-    STATUS_PENDING: "pending_download",
-    STATUS_DOWNLOADED: "pending_archive",
-    STATUS_ARCHIVED: "archived",
+    STATUS_UNDOWNLOADED: "undownloaded",
+    STATUS_DOWNLOADED: "downloaded",
 }
 
 MAX_URL_LENGTH = 2000
@@ -31,7 +27,7 @@ _DATE_PATTERN = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 
 
 class DownloadValidationError(ValueError):
-    """下载记录字段或状态流转不合法，由用例层转成 400。"""
+    """下载记录字段或状态不合法，由用例层转成 400。"""
 
 
 def normalize_url(value: object) -> str:
@@ -71,46 +67,13 @@ def normalize_date(value: object) -> str | None:
     return text
 
 
-def normalize_status(value: object, *, default: int = STATUS_PENDING) -> int:
+def normalize_status(value: object, *, default: int | None = STATUS_UNDOWNLOADED) -> int:
+    """状态只有未下载（101）与已下载（102）；给 default=None 时缺值直接报错。"""
     if value is None or value == "":
+        if default is None:
+            raise DownloadValidationError("下载状态不能为空")
         return default
     status = int(str(value))
     if status not in STATUS_IDS:
-        raise DownloadValidationError("下载状态必须是 101（待下载）、102（待归档）或 103（已归档）")
+        raise DownloadValidationError("下载状态必须是 101（未下载）或 102（已下载）")
     return status
-
-
-def normalize_path(value: object) -> str | None:
-    """只规范化文本；是否绝对/存在由 validate_downloaded_path 在转 102 时校验。"""
-    if value is None:
-        return None
-    text = str(value).strip()
-    return text or None
-
-
-def validate_downloaded_path(value: object) -> str:
-    """转「待归档」时路径必填、必须是绝对路径且磁盘上存在（R-024）。"""
-    text = normalize_path(value)
-    if text is None:
-        raise DownloadValidationError("转为「待归档」时必须填写已下载路径")
-    path = Path(text)
-    if not path.is_absolute():
-        raise DownloadValidationError(f"已下载路径必须是绝对路径: {text}")
-    if not path.exists():
-        raise DownloadValidationError(f"已下载路径在磁盘上不存在: {text}")
-    return str(path)
-
-
-def ensure_transition(current: int, target: int) -> None:
-    """只允许 101→102；灰态与回退一律拒绝（归档 102→103 由归档模块负责）。"""
-    if target == current:
-        return
-    if current == STATUS_ARCHIVED:
-        raise DownloadValidationError("已归档的记录不能再改变状态")
-    if target < current:
-        raise DownloadValidationError("下载状态只能单向推进，不能回退")
-    if current == STATUS_PENDING and target == STATUS_DOWNLOADED:
-        return
-    if current == STATUS_DOWNLOADED and target == STATUS_ARCHIVED:
-        raise DownloadValidationError("归档请走归档流程，不能直接改状态")
-    raise DownloadValidationError("下载状态只能从「待下载」推进为「待归档」")

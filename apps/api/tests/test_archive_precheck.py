@@ -57,9 +57,7 @@ def _check(
     database: Database, items: list[models.ArchiveItemInput], data_dir: Path, archive_dir: Path
 ) -> precheck.Report:
     with database.session() as conn:
-        return precheck.check_items(
-            conn, source=models.SOURCE_SCAN, items=items, data_dir=data_dir, archive_dir=archive_dir
-        )
+        return precheck.check_items(conn, items=items, data_dir=data_dir, archive_dir=archive_dir)
 
 
 def test_check_items_reports_missing_source_only(
@@ -201,7 +199,6 @@ def test_precheck_endpoint_reports_issues_and_replace_impact(
     response = client.post(
         "/api/archive/precheck",
         json={
-            "source": "scan",
             "mode": "replace",
             "items": [
                 {"path": str(good), "title": "新资源", "type_id": ANIME, "author_id": author["id"]},

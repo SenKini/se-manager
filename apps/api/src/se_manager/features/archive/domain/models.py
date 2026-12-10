@@ -1,4 +1,4 @@
-"""归档领域模型：来源、扫描条目、清单输入与路径规则（R-001 – R-013）。"""
+"""归档领域模型：扫描条目、清单输入与路径规则（R-001 – R-013）。"""
 
 from __future__ import annotations
 
@@ -7,10 +7,6 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
-
-SOURCE_DOWNLOAD = "download"
-SOURCE_SCAN = "scan"
-SOURCES = frozenset({SOURCE_DOWNLOAD, SOURCE_SCAN})
 
 MODE_INCREMENTAL = "incremental"
 MODE_REPLACE = "replace"
@@ -27,13 +23,6 @@ MAX_CHILDREN = 500
 
 class ArchiveValidationError(ValueError):
     """归档输入不合法，由用例层转成 400。"""
-
-
-def normalize_source(value: object) -> str:
-    text = "" if value is None else str(value).strip().lower()
-    if text not in SOURCES:
-        raise ArchiveValidationError(f"未知归档来源: {value}")
-    return text
 
 
 def normalize_mode(value: object) -> str:
@@ -77,7 +66,14 @@ def naming_target(source: Path, target_dir: Path, code: str) -> Path:
 
 
 def default_title(source: Path) -> str:
-    return source.name if source.is_dir() else source.stem or source.name
+    return title_from_name(source.name, source.is_dir())
+
+
+def title_from_name(name: str, is_dir: bool) -> str:
+    """标题默认值：文件去掉扩展名，目录原样保留（目录名里的点不是后缀）。"""
+    if is_dir:
+        return name
+    return Path(name).stem or name
 
 
 @dataclass(frozen=True, slots=True)
@@ -92,12 +88,18 @@ class ScanEntry:
     def to_dict(self) -> dict[str, Any]:
         return {
             "name": self.name,
+            "title": self.title,
             "path": self.path,
             "is_dir": self.is_dir,
             "size_bytes": self.size_bytes,
             "modified_at": self.modified_at,
             "children": [child.to_dict() for child in self.children],
         }
+
+    @property
+    def title(self) -> str:
+        """一级/二级条目的默认标题，前端直接用它填清单，不再自己截后缀。"""
+        return title_from_name(self.name, self.is_dir)
 
 
 @dataclass(frozen=True, slots=True)
@@ -152,7 +154,6 @@ class ArchiveChildInput:
 
 @dataclass(frozen=True, slots=True)
 class ArchiveItemInput:
-    download_id: int | None = None
     path: str | None = None
     title: str | None = None
     type_id: int | None = None
@@ -171,7 +172,6 @@ class ArchiveItemInput:
         if len(raw_children) > MAX_CHILDREN:
             raise ArchiveValidationError(f"单条归档最多 {MAX_CHILDREN} 个二级条目")
         return cls(
-            download_id=_optional_int(data.get("download_id")),
             path=_clean_text(data.get("path")),
             title=_clean_text(data.get("title")),
             type_id=_optional_int(data.get("type_id")),

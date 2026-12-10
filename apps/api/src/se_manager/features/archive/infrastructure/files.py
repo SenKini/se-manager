@@ -15,6 +15,7 @@ from se_manager.features.archive.domain.models import (
     naming_target,
     same_drive,
 )
+from se_manager.features.archive.infrastructure.ordering import sort_paths
 
 TIME_FORMAT = "%Y-%m-%d %H:%M:%S"
 
@@ -30,38 +31,14 @@ def scan_directory(scope: Path) -> list[ScanEntry]:
     if not scope.is_dir():
         raise MoveError(f"扫描范围不是目录: {scope}")
     entries: list[ScanEntry] = []
-    for child in sorted(scope.iterdir(), key=_sort_key):
+    for child in sort_paths(scope.iterdir()):
         children: tuple[ScanEntry, ...] = ()
         if child.is_dir():
             children = tuple(
                 _make_entry(grandchild, with_children=False)
-                for grandchild in sorted(child.iterdir(), key=_sort_key)
+                for grandchild in sort_paths(child.iterdir())
             )
         entries.append(_replace_children(_make_entry(child, with_children=False), children))
-    return entries
-
-
-def list_entries(scope: Path) -> list[ScanEntry]:
-    """列一个目录下的**直接条目**（只一层），给下载来源拆二级用（R-015）。
-
-    与 `scan_directory` 的区别：不递归、不算整棵子树大小——下载目录里可能有上万个文件，
-    走 `_tree_size` 会把「列一下有什么」变成一次全量深扫。
-    """
-    if not scope.is_dir():
-        raise MoveError(f"目录不存在: {scope}")
-    entries: list[ScanEntry] = []
-    for child in sorted(scope.iterdir(), key=_sort_key):
-        stat = child.stat()
-        entries.append(
-            ScanEntry(
-                name=child.name,
-                path=str(child),
-                is_dir=child.is_dir(),
-                size_bytes=0 if child.is_dir() else stat.st_size,
-                modified_at=datetime.fromtimestamp(stat.st_mtime).strftime(TIME_FORMAT),
-                children=(),
-            )
-        )
     return entries
 
 
@@ -70,7 +47,7 @@ def list_dir_nodes(scope: Path) -> list[DirNode]:
     if not scope.is_dir():
         raise MoveError(f"目录不存在: {scope}")
     nodes: list[DirNode] = []
-    for child in sorted(scope.iterdir(), key=_sort_key):
+    for child in sort_paths(scope.iterdir()):
         try:
             # junction/symlink 指向目录树外时跳过，避免列出点不开、还会泄露外部条目数的节点。
             if not child.is_dir() or not is_within(child, scope):
@@ -181,10 +158,6 @@ def _make_entry(path: Path, *, with_children: bool) -> ScanEntry:
         modified_at=datetime.fromtimestamp(stat.st_mtime).strftime(TIME_FORMAT),
         children=children,
     )
-
-
-def _sort_key(path: Path) -> tuple[bool, str]:
-    return (not path.is_dir(), path.name.lower())
 
 
 def _replace_children(entry: ScanEntry, children: tuple[ScanEntry, ...]) -> ScanEntry:

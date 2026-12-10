@@ -182,7 +182,6 @@ def _download_table(
             item["extraction_code"],
             item["status_label"],
             item["remark"],
-            item["path"],
         ]
         for item in items
     ]

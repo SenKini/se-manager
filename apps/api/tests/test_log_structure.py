@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 from collections.abc import Iterator
-from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
@@ -12,7 +11,8 @@ from se_manager import create_app
 from se_manager.core.config import Settings
 
 COMIC = 201
-PENDING = 101
+UNDOWNLOADED = 101
+DOWNLOADED = 102
 
 
 @pytest.fixture
@@ -56,22 +56,21 @@ def test_update_log_splits_before_and_after(client: TestClient) -> None:
     assert "标题: 改名" in after
 
 
-def test_promote_log_records_both_statuses(client: TestClient, tmp_path: Path) -> None:
-    target = tmp_path / "download.zip"
-    target.write_text("zip", encoding="utf-8")
+def test_status_log_records_both_states(client: TestClient) -> None:
     created = client.post("/api/downloads", json={"url": "https://example.com/a"})
     assert created.status_code == 201, created.text
     record = created.json()
-    assert record["download_status_id"] == PENDING
-    patched = client.patch(f"/api/downloads/{record['id']}", json={"path": str(target)})
-    assert patched.status_code == 200, patched.text
-    promoted = client.post("/api/downloads/promote", json={"ids": [record["id"]]})
-    assert promoted.status_code == 200, promoted.text
-    content = _content(client, "标记待归档")
+    assert record["download_status_id"] == UNDOWNLOADED
+    marked = client.post(
+        "/api/downloads/status", json={"ids": [record["id"]], "status_id": DOWNLOADED}
+    )
+    assert marked.status_code == 200, marked.text
+    content = _content(client, "标记已下载")
     before, _, after = content.partition("执行后：")
-    assert content.splitlines()[0] == "标记待归档：1 条"
-    assert "状态: 待下载（pending_download）" in before
-    assert "状态: 待归档（pending_archive）" in after
+    assert content.splitlines()[0] == "标记已下载：1 条"
+    assert "状态: 未下载（undownloaded）" in before
+    assert "状态: 已下载（downloaded）" in after
+    assert "链接: https://example.com/a" in before
 
 
 def test_delete_author_log_only_has_before_section(client: TestClient) -> None:

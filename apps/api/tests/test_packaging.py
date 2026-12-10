@@ -1,14 +1,15 @@
-"""打包脚本形态测试：onefile 单文件 + 中文路径的 .NET 加载配置。"""
+"""打包脚本形态测试：PyInstaller onefile 单文件 + 中文路径的 .NET 加载配置。"""
 
 from __future__ import annotations
 
 import importlib.util
+import os
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
 import pytest
 
-BUILD_SCRIPT = Path(__file__).resolve().parents[3] / "packaging" / "nuitka" / "build.py"
+BUILD_SCRIPT = Path(__file__).resolve().parents[3] / "packaging" / "pyinstaller" / "build.py"
 
 
 def _load_build_module() -> object:
@@ -19,32 +20,58 @@ def _load_build_module() -> object:
     return module
 
 
-def test_nuitka_command_builds_one_single_file() -> None:
+def test_pyinstaller_command_builds_one_single_file() -> None:
     module = _load_build_module()
-    command = module.nuitka_command()
+    command = module.pyinstaller_command()
 
     assert "--onefile" in command
-    assert not any(argument.startswith("--mode=") for argument in command)
-    assert "--onefile-cache-mode=cached" in command
-    assert f"--onefile-tempdir-spec={module.ONEFILE_CACHE_SPEC}" in command
-    assert f"--output-filename={module.EXE_NAME}" in command
+    assert not any(argument.startswith("--onedir") for argument in command)
+    assert f"--name={module.DIST_NAME}" in command
+    assert f"--distpath={module.OUTPUT_DIR}" in command
+    assert command[-1] == str(module.LAUNCHER)
     if module.sys.platform == "win32":
-        # 从终端启动时附着控制台，启动/解包错误可见。
-        assert "--windows-console-mode=attach" in command
+        # 窗口子系统：双击不弹 cmd 黑框；--serve 由 desktop 挂到父控制台看输出。
+        assert "--windowed" in command
+        assert not any(argument.startswith("--console") for argument in command)
 
 
-def test_dotnet_config_ships_next_to_inner_exe() -> None:
-    """中文路径下 .NET 需要 loadFromRemoteSources，配置必须随包解压成 <exe>.config。"""
+def test_data_payload_carries_web_migrations_and_dotnet_config() -> None:
+    """前端产物、迁移脚本与 .NET 配置都进 onefile payload，运行时从 _MEIPASS 取。"""
     module = _load_build_module()
+    command = module.pyinstaller_command()
+    sep = os.pathsep
 
-    assert module.APP_CONFIG_DEST == module.EXE_NAME + ".config"
-    assert (
-        f"--include-data-file={module.APP_CONFIG}={module.APP_CONFIG_DEST}"
-        in module.nuitka_command()
-    )
+    assert f"--add-data={module.WEB_DIST}{sep}web" in command
+    assert f"--add-data={module.MIGRATIONS}{sep}migrations" in command
+    assert f"--add-data={module.APP_CONFIG}{sep}{module.APP_CONFIG_DEST}" in command
     node = ET.parse(module.APP_CONFIG).getroot().find("./runtime/loadFromRemoteSources")
     assert node is not None
     assert node.get("enabled", "").lower() == "true"
+
+
+def test_collects_dynamically_imported_dependencies() -> None:
+    """uvicorn 按字符串挑 loop/protocol，pythonnet 是 pywebview 的 .NET 桥。"""
+    module = _load_build_module()
+    command = module.pyinstaller_command()
+
+    assert "--collect-submodules=uvicorn" in command
+    assert "--collect-all=pythonnet" in command
+    assert "--collect-all=clr_loader" in command
+
+
+def test_version_resource_is_written_for_windows_exe(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    module = _load_build_module()
+    target = tmp_path / "version_info.txt"
+    monkeypatch.setattr(module, "RESOURCE_FILE", target)
+
+    written = module.write_resource_file()
+
+    assert written == target
+    text = target.read_text(encoding="utf-8")
+    assert module.EXE_NAME in text
+    assert "ProductName" in text
 
 
 def test_windows_integrity_label_is_normalized(
@@ -63,7 +90,7 @@ def test_windows_integrity_label_is_normalized(
 
     monkeypatch.setattr(module.sys, "platform", "win32")
     monkeypatch.setattr(module.subprocess, "run", fake_run)
-    exe = tmp_path / "se-manager-2.5.0.exe"
+    exe = tmp_path / "se-manager-2.6.0.exe"
     exe.write_bytes(b"x")
 
     module.normalize_integrity_label(exe)
@@ -114,7 +141,7 @@ def test_integrity_label_failure_fails_the_build(
 
     monkeypatch.setattr(module.sys, "platform", "win32")
     monkeypatch.setattr(module.subprocess, "run", lambda *args, **kwargs: Result())
-    exe = tmp_path / "se-manager-2.5.1.exe"
+    exe = tmp_path / "se-manager-2.6.0.exe"
     exe.write_bytes(b"x")
 
     with pytest.raises(SystemExit) as excinfo:
@@ -140,3 +167,18 @@ def test_output_paths_mean_a_single_exe() -> None:
     # 便携目录 / zip 形态的产物变量不应再存在（数据文件只进 onefile payload）。
     assert not hasattr(module, "DIST_DIR")
     assert not hasattr(module, "ZIP_PATH")
+
+
+def test_cleanup_keeps_the_user_database(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    """重新打包只清旧产物，exe 同目录的 se-manager.db 是用户数据，不能删。"""
+    module = _load_build_module()
+    output = tmp_path / "out"
+    output.mkdir()
+    (output / "se-manager.db").write_text("data", encoding="utf-8")
+    (output / "se-manager-2.5.0.exe").write_bytes(b"old")
+    monkeypatch.setattr(module, "OUTPUT_DIR", output)
+
+    module.cleanup_stale()
+
+    assert (output / "se-manager.db").is_file()
+    assert not (output / "se-manager-2.5.0.exe").exists()

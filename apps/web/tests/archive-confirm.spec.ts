@@ -6,8 +6,7 @@ import type { ArchiveBatchItem } from '@/features/archive/types'
 
 const rows: ArchiveBatchItem[] = [
   {
-    key: 'download-1',
-    download_id: 1,
+    key: 'scan-1',
     display_path: 'D:/arc/Comic.zip',
     title: 'Comic',
     type_id: 201,

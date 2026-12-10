@@ -16,14 +16,14 @@ function close() {
 <template>
   <el-dialog
     :model-value="visible"
-    title="无法批量标记为待归档"
+    title="无法标记状态"
     width="640px"
     @update:model-value="emit('update:visible', $event)"
   >
     <p class="lead">
       共
       {{ rejected.length }}
-      项不符合条件。批量推进为整批处理：只要批内存在不符合条件的记录，整批都不会被修改。
+      项目前无法标记。批量标记为整批处理：只要批内存在无法处理的记录，整批都不会被修改。
     </p>
     <el-table v-auto-fit-columns :data="rejected" size="small" max-height="320">
       <el-table-column label="记录" min-width="240">
@@ -33,7 +33,7 @@ function close() {
         <template #default="{ row }">{{ row.reason }}</template>
       </el-table-column>
     </el-table>
-    <!-- 整批不生效，没有「重试」可直接重来：用户关窗后重新勾选再推一次即可（R-034）。 -->
+    <!-- 整批不生效，没有「重试」可直接重来：用户关窗后重新勾选再标一次即可（R-034）。 -->
     <template #footer>
       <el-button type="primary" data-test="reject-ok" @click="close">知道了</el-button>
     </template>

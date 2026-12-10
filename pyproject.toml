@@ -49,6 +49,11 @@ module = ["webview", "webview.*"]
 ignore_missing_imports = true
 
 [[tool.mypy.overrides]]
+# pythonnet 只在 Windows 桌面形态安装，且不带类型标注。
+module = ["pythonnet"]
+ignore_missing_imports = true
+
+[[tool.mypy.overrides]]
 # openpyxl 不做类型标注；xlsx 读写在 infrastructure 层集中封装，外部只拿 bytes。
 module = ["openpyxl", "openpyxl.*"]
 ignore_missing_imports = true

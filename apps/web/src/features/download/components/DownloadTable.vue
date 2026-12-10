@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { SortChange } from '@/lib/tableSort'
 
-import { STATUS_ARCHIVED, STATUS_DOWNLOADED, STATUS_PENDING } from '../types'
+import { STATUS_DOWNLOADED, STATUS_UNDOWNLOADED } from '../types'
 import type { DownloadRecord } from '../types'
 
 defineProps<{
@@ -11,16 +11,19 @@ defineProps<{
 
 const emit = defineEmits<{
   edit: [row: DownloadRecord]
-  archive: [row: DownloadRecord]
+  mark: [row: DownloadRecord]
   remove: [row: DownloadRecord]
   'selection-change': [rows: DownloadRecord[]]
   'sort-change': [payload: SortChange]
 }>()
 
-const TAG_TYPES: Record<number, 'info' | 'warning' | 'success'> = {
-  [STATUS_PENDING]: 'info',
-  [STATUS_DOWNLOADED]: 'warning',
-  [STATUS_ARCHIVED]: 'success',
+const TAG_TYPES: Record<number, 'info' | 'success'> = {
+  [STATUS_UNDOWNLOADED]: 'info',
+  [STATUS_DOWNLOADED]: 'success',
+}
+
+function isDownloaded(row: DownloadRecord) {
+  return row.download_status_id === STATUS_DOWNLOADED
 }
 </script>
 
@@ -76,30 +79,11 @@ const TAG_TYPES: Record<number, 'info' | 'warning' | 'success'> = {
         <span v-else class="dim">—</span>
       </template>
     </el-table-column>
-    <el-table-column label="已下载路径" prop="path" sortable="custom" min-width="160">
+    <el-table-column label="操作" width="180" fixed="right" align="right">
       <template #default="{ row }">
-        <span v-if="row.path" class="t2">{{ row.path }}</span>
-        <span v-else class="dim">—</span>
-      </template>
-    </el-table-column>
-    <el-table-column label="操作" width="160" fixed="right" align="right">
-      <template #default="{ row }">
-        <el-button
-          v-if="row.download_status_id === STATUS_ARCHIVED"
-          link
-          disabled
-          data-test="row-readonly"
-        >
-          只读
-        </el-button>
-        <el-button v-else link type="primary" @click="emit('edit', row)">编辑</el-button>
-        <el-button
-          v-if="row.download_status_id === STATUS_DOWNLOADED"
-          link
-          type="primary"
-          @click="emit('archive', row)"
-        >
-          标记已归档
+        <el-button link type="primary" @click="emit('edit', row)">编辑</el-button>
+        <el-button link type="primary" data-test="row-mark" @click="emit('mark', row)">
+          {{ isDownloaded(row) ? '标记未下载' : '标记已下载' }}
         </el-button>
         <el-button link type="danger" @click="emit('remove', row)">删除</el-button>
       </template>

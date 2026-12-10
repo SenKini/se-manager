@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 
 import SelectAllBanner from '@/components/SelectAllBanner.vue'
 
@@ -10,7 +10,7 @@ import ResourceBatchDialog from './ResourceBatchDialog.vue'
 import ResourceCoverBatchDialog from './ResourceCoverBatchDialog.vue'
 
 /** 资源列表的批量操作区：勾选条 + 批量填写 / 批量分配封面 / 批量删除，对话框由它自己托管。 */
-withDefaults(
+const props = withDefaults(
   defineProps<{
     ids: number[]
     total: number
@@ -40,6 +40,8 @@ const emit = defineEmits<{
 const fillVisible = ref(false)
 const coverVisible = ref(false)
 const deleteVisible = ref(false)
+/** 批量栏常驻，没勾选时按钮保持可见但不可点，避免对着 0 条打开弹窗。 */
+const hasSelection = computed(() => props.ids.length > 0)
 </script>
 
 <template>
@@ -52,11 +54,14 @@ const deleteVisible = ref(false)
       @select-all="emit('select-all')"
       @clear="emit('clear')"
     />
-    <el-button v-if="!all" link @click="emit('clear')">取消选择</el-button>
+    <el-button v-if="!all" link :disabled="!hasSelection" @click="emit('clear')">
+      取消选择
+    </el-button>
     <el-button
       size="small"
       type="primary"
       plain
+      :disabled="!hasSelection"
       data-test="open-resource-batch"
       @click="fillVisible = true"
     >
@@ -66,6 +71,7 @@ const deleteVisible = ref(false)
       size="small"
       type="primary"
       plain
+      :disabled="!hasSelection"
       data-test="open-cover-batch"
       @click="coverVisible = true"
     >
@@ -75,6 +81,7 @@ const deleteVisible = ref(false)
       size="small"
       type="danger"
       plain
+      :disabled="!hasSelection"
       data-test="batch-delete"
       @click="deleteVisible = true"
     >

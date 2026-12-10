@@ -37,54 +37,6 @@ def _configure(client: TestClient, tmp_path: Path) -> tuple[Path, Path]:
     return archive_dir, data_dir
 
 
-def _download(client: TestClient, path: Path, **extra: object) -> dict[str, object]:
-    body = {"url": "https://example.com/item", "path": str(path), "type_id": COMIC, **extra}
-    response = client.post("/api/downloads", json=body)
-    assert response.status_code == 201, response.text
-    result: dict[str, object] = response.json()
-    promoted = client.post("/api/downloads/promote", json={"ids": [result["id"]]})
-    assert promoted.json()["promoted"] == 1, promoted.text
-    detail = client.get(f"/api/downloads/{result['id']}").json()
-    assert detail["download_status_id"] == 102
-    return result
-
-
-def test_preflight_reports_missing_main_dirs(client: TestClient) -> None:
-    body = client.get("/api/archive/preflight").json()
-
-    assert body["archive_dir"] is None
-    assert body["data_dir"] is None
-    assert "主目录" in body["blocked_reason"]
-    assert body["archivable_downloads"] == 0
-
-
-def test_preflight_counts_downloads_and_subdirs(client: TestClient, tmp_path: Path) -> None:
-    archive_dir, _data_dir = _configure(client, tmp_path)
-    (archive_dir / "2025冬番").mkdir()
-    (archive_dir / "单部收藏").mkdir()
-    downloaded = tmp_path / "a.zip"
-    downloaded.write_text("zip", encoding="utf-8")
-    _download(client, downloaded)
-
-    body = client.get("/api/archive/preflight").json()
-
-    assert body["archivable_downloads"] == 1
-    assert body["archive_subdirs"] == 2
-    assert body["blocked_reason"] is None
-
-
-def test_preflight_survives_missing_archive_directory(client: TestClient, tmp_path: Path) -> None:
-    archive_dir, _data_dir = _configure(client, tmp_path)
-    archive_dir.rmdir()
-
-    response = client.get("/api/archive/preflight")
-
-    assert response.status_code == 200
-    body = response.json()
-    assert body["archive_subdirs"] == 0
-    assert "归档主目录不存在" in body["blocked_reason"]
-
-
 def test_scan_rejects_scope_outside_archive_main_dir(client: TestClient, tmp_path: Path) -> None:
     archive_dir, _data_dir = _configure(client, tmp_path)
     (archive_dir / "2025冬番").mkdir()
@@ -111,100 +63,21 @@ def test_scan_lists_scope_items_with_children(client: TestClient, tmp_path: Path
     assert [child["name"] for child in folder["children"]] == ["01.mp4"]
 
 
-def test_download_children_are_listed_for_directory_source(
-    client: TestClient, tmp_path: Path
-) -> None:
-    """已下载路径是目录时，接口把直接条目带出来，且只扫一层（R-015 / R-036）。"""
-    _archive_dir, _data_dir = _configure(client, tmp_path)
-    folder = tmp_path / "downloads" / "某动画"
-    folder.mkdir(parents=True)
-    (folder / "01.mp4").write_text("a", encoding="utf-8")
-    (folder / "子目录").mkdir()
-    (folder / "子目录" / "更深层.mp4").write_text("x", encoding="utf-8")
-    _download(client, folder)
-
-    body = client.get("/api/archive/downloads").json()
-
-    item = next(row for row in body["items"] if str(row["path"]) == str(folder))
-    assert item["is_dir"] is True
-    assert [child["name"] for child in item["children"]] == ["子目录", "01.mp4"]
-    assert next(child for child in item["children"] if child["is_dir"])["children"] == []
-
-
-def test_download_children_absent_for_file_source(client: TestClient, tmp_path: Path) -> None:
-    _archive_dir, _data_dir = _configure(client, tmp_path)
-    single = tmp_path / "downloads" / "单文件.cbz"
-    single.parent.mkdir()
-    single.write_text("z", encoding="utf-8")
-    _download(client, single)
-
-    body = client.get("/api/archive/downloads").json()
-
-    item = next(row for row in body["items"] if str(row["path"]) == str(single))
-    assert item["is_dir"] is False
-    assert item["children"] == []
-
-
-def test_download_children_execute_creates_level1(client: TestClient, tmp_path: Path) -> None:
-    """下载来源是目录时，勾选的子条目真会变成 level=1 资源，且仍留在父目录内（R-015 / R-036）。"""
-    _archive_dir, data_dir = _configure(client, tmp_path)
-    folder = tmp_path / "downloads" / "某动画"
-    folder.mkdir(parents=True)
-    for name in ("01.mp4", "02.mp4", "03.mp4"):
-        (folder / name).write_text("a", encoding="utf-8")
-    record = _download(client, folder, type_id=ANIME)
-
-    response = client.post(
-        "/api/archive/execute",
-        json={
-            "source": "download",
-            "items": [
-                {
-                    "download_id": record["id"],
-                    "title": "某动画",
-                    "type_id": ANIME,
-                    "children": [{"name": "01.mp4", "alias": "第一集"}, {"name": "02.mp4"}],
-                }
-            ],
-        },
-    )
-
-    assert response.status_code == 200, response.text
-    body = response.json()
-    assert body["succeeded"] == 1
-    assert body["failed"] == 0
-    resource_id = body["items"][0]["resource_id"]
-    children = client.get(f"/api/resources/{resource_id}/children").json()
-    assert children["total"] == 2
-    assert {child["level"] for child in children["items"]} == {1}
-    # 勾选的两个按自身编号改名，未被勾选的 03.mp4 原样保留
-    moved_dir = data_dir / "ANIME_000001"
-    assert {path.name for path in moved_dir.iterdir()} == {
-        "episode_000001.mp4",
-        "episode_000002.mp4",
-        "03.mp4",
-    }
-    by_alias = {child["alias"]: child for child in children["items"]}
-    assert by_alias["第一集"]["file_path"] == str(moved_dir / "episode_000001.mp4")
-
-
 def test_execute_child_code_name_renames_children(client: TestClient, tmp_path: Path) -> None:
     """二级按自身编号改名：末段 == 编号 + 后缀，没勾选的同目录条目不动（R-017 / D-05）。"""
-    _archive_dir, data_dir = _configure(client, tmp_path)
-    folder = tmp_path / "downloads" / "某动画"
+    archive_dir, data_dir = _configure(client, tmp_path)
+    folder = archive_dir / "某动画"
     folder.mkdir(parents=True)
     for name in ("01.mp4", "02.mp4", "海报.jpg"):
         (folder / name).write_text("a", encoding="utf-8")
     (folder / "花絮").mkdir()
-    record = _download(client, folder, type_id=ANIME)
 
     response = client.post(
         "/api/archive/execute",
         json={
-            "source": "download",
             "items": [
                 {
-                    "download_id": record["id"],
+                    "path": str(folder),
                     "title": "某动画",
                     "type_id": ANIME,
                     "children": [{"name": "01.mp4"}, {"name": "花絮"}],
@@ -230,36 +103,6 @@ def test_execute_child_code_name_renames_children(client: TestClient, tmp_path: 
     }
 
 
-def test_execute_download_moves_file_and_marks_archived(client: TestClient, tmp_path: Path) -> None:
-    _archive_dir, data_dir = _configure(client, tmp_path)
-    source = tmp_path / "downloads" / "某漫画.zip"
-    source.parent.mkdir()
-    source.write_text("zip", encoding="utf-8")
-    record = _download(client, source)
-
-    response = client.post(
-        "/api/archive/execute",
-        json={
-            "source": "download",
-            "items": [{"download_id": record["id"], "title": "某漫画", "type_id": COMIC}],
-        },
-    )
-
-    assert response.status_code == 200, response.text
-    body = response.json()
-    assert body["succeeded"] == 1
-    assert body["failed"] == 0
-    item = body["items"][0]
-    assert item["code"] == "COMIC_000001"
-    assert item["file_path"] == str(data_dir / "COMIC_000001.zip")
-    assert (data_dir / "COMIC_000001.zip").is_file()
-    assert not source.exists()
-    assert client.get(f"/api/downloads/{record['id']}").json()["download_status_id"] == 103
-    listing = client.get("/api/resources").json()
-    assert listing["total"] == 1
-    assert listing["items"][0]["code"] == "COMIC_000001"
-
-
 def test_execute_scan_creates_children_with_inherited_fields(
     client: TestClient, tmp_path: Path
 ) -> None:
@@ -273,7 +116,6 @@ def test_execute_scan_creates_children_with_inherited_fields(
     response = client.post(
         "/api/archive/execute",
         json={
-            "source": "scan",
             "items": [
                 {
                     "path": str(folder),
@@ -341,7 +183,6 @@ def test_execute_child_rename_rollback_restores_names(
     response = client.post(
         "/api/archive/execute",
         json={
-            "source": "scan",
             "items": [
                 {
                     "path": str(folder),
@@ -371,7 +212,6 @@ def test_execute_single_file_source_with_children_fails(client: TestClient, tmp_
     response = client.post(
         "/api/archive/execute",
         json={
-            "source": "scan",
             "items": [
                 {
                     "path": str(source),
@@ -400,7 +240,7 @@ def test_execute_reports_failure_per_item_and_writes_warn(
     missing = archive_dir / "2025冬番" / "不存在"
     response = client.post(
         "/api/archive/execute",
-        json={"source": "scan", "items": [{"path": str(missing), "title": "缺失"}]},
+        json={"items": [{"path": str(missing), "title": "缺失"}]},
     )
 
     assert response.status_code == 200, response.text
@@ -421,7 +261,7 @@ def test_execute_requires_data_main_dir(client: TestClient, tmp_path: Path) -> N
 
     response = client.post(
         "/api/archive/execute",
-        json={"source": "scan", "items": [{"path": str(archive_dir), "title": "x"}]},
+        json={"items": [{"path": str(archive_dir), "title": "x"}]},
     )
 
     assert response.status_code == 400
@@ -477,7 +317,6 @@ def test_child_author_is_explicit_or_inherited(client: TestClient, tmp_path: Pat
     response = client.post(
         "/api/archive/execute",
         json={
-            "source": "scan",
             "items": [
                 {
                     "path": str(folder),
@@ -519,7 +358,6 @@ def test_replace_mode_drops_existing_resources_of_author(
     response = client.post(
         "/api/archive/execute",
         json={
-            "source": "scan",
             "mode": "replace",
             "items": [
                 {
@@ -552,7 +390,6 @@ def test_replace_mode_requires_author_on_every_item(client: TestClient, tmp_path
     response = client.post(
         "/api/archive/execute",
         json={
-            "source": "scan",
             "mode": "replace",
             "items": [{"path": str(scope), "title": "新资源", "type_id": ANIME}],
         },
@@ -571,7 +408,6 @@ def test_execute_scan_keeps_prefilled_resource_fields(client: TestClient, tmp_pa
     response = client.post(
         "/api/archive/execute",
         json={
-            "source": "scan",
             "items": [
                 {
                     "path": str(scope),
@@ -625,7 +461,6 @@ def test_children_default_to_second_level_type_and_preview_matches(
     response = client.post(
         "/api/archive/execute",
         json={
-            "source": "scan",
             "items": [
                 {
                     "path": str(folder),
@@ -677,7 +512,6 @@ def test_replace_aborts_and_keeps_old_data_when_any_item_missing(
     response = client.post(
         "/api/archive/execute",
         json={
-            "source": "scan",
             "mode": "replace",
             "items": [
                 {"path": str(good), "title": "新资源", "type_id": ANIME, "author_id": author["id"]},
@@ -730,7 +564,6 @@ def test_replace_rolls_back_files_and_rows_when_write_fails(
     response = client.post(
         "/api/archive/execute",
         json={
-            "source": "scan",
             "mode": "replace",
             "items": [
                 {
@@ -761,7 +594,7 @@ def test_execute_empty_dir_is_pruned_after_last_item(client: TestClient, tmp_pat
 
     response = client.post(
         "/api/archive/execute",
-        json={"source": "scan", "items": [{"path": str(scope / "某动画"), "title": "某动画"}]},
+        json={"items": [{"path": str(scope / "某动画"), "title": "某动画"}]},
     )
 
     assert response.status_code == 200, response.text
@@ -784,7 +617,7 @@ def test_execute_empty_dir_left_alone_when_siblings_remain(
 
     response = client.post(
         "/api/archive/execute",
-        json={"source": "scan", "items": [{"path": str(scope / "某动画"), "title": "某动画"}]},
+        json={"items": [{"path": str(scope / "某动画"), "title": "某动画"}]},
     )
 
     assert response.status_code == 200, response.text

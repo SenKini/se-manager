@@ -2,14 +2,13 @@ import { api } from '@/api/client'
 import { queryString } from '@/api/download'
 
 import type {
-  ArchiveDownloadResult,
   DownloadDeleteResult,
   DownloadInput,
   DownloadListParams,
   DownloadPage,
   DownloadRecord,
   DownloadStats,
-  PromoteResult,
+  DownloadStatusResult,
 } from './types'
 
 export function listDownloads(params: DownloadListParams = {}): Promise<DownloadPage> {
@@ -35,12 +34,9 @@ export function updateDownload(
   return api.patch<DownloadRecord>(`/downloads/${id}`, payload)
 }
 
-export function promoteDownloads(ids: number[]): Promise<PromoteResult> {
-  return api.post<PromoteResult>('/downloads/promote', { ids })
-}
-
-export function archiveDownloads(ids: number[]): Promise<ArchiveDownloadResult> {
-  return api.post<ArchiveDownloadResult>('/downloads/archive', { ids })
+/** 批量标记为未下载 / 已下载（不带路径，也不参与归档）。 */
+export function setDownloadStatus(ids: number[], statusId: number): Promise<DownloadStatusResult> {
+  return api.post<DownloadStatusResult>('/downloads/status', { ids, status_id: statusId })
 }
 
 export function deleteDownloads(ids: number[]): Promise<DownloadDeleteResult> {

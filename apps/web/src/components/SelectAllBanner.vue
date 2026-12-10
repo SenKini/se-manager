@@ -19,6 +19,7 @@ const emit = defineEmits<{
       link
       type="primary"
       :loading="loading"
+      :disabled="total === 0"
       data-test="select-all"
       @click="emit('select-all')"
     >

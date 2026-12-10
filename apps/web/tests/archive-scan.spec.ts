@@ -50,6 +50,7 @@ const scope: ScanScope = {
   items: [
     {
       name: '某动画',
+      title: '某动画',
       path: seasonPath + '/某动画',
       is_dir: true,
       size_bytes: 0,
@@ -66,6 +67,7 @@ const volumeScope: ScanScope = {
   items: [
     {
       name: '01.mp4',
+      title: '01',
       path: volumePath + '/01.mp4',
       is_dir: false,
       size_bytes: 1024,
@@ -74,6 +76,52 @@ const volumeScope: ScanScope = {
     },
   ],
   total: 1,
+}
+
+/** 目录 + 编号乱序的文件：验证清单保序、标题取后端的默认值。 */
+const mixedScope: ScanScope = {
+  root,
+  scope: seasonPath,
+  items: [
+    {
+      name: '第2卷.2025',
+      title: '第2卷.2025',
+      path: seasonPath + '/第2卷.2025',
+      is_dir: true,
+      size_bytes: 0,
+      modified_at: '',
+      children: [],
+    },
+    {
+      name: '第10集.mp4',
+      title: '第10集',
+      path: seasonPath + '/第10集.mp4',
+      is_dir: false,
+      size_bytes: 1,
+      modified_at: '',
+      children: [
+        {
+          name: '01.jpg',
+          title: '01',
+          path: seasonPath + '/第10集/01.jpg',
+          is_dir: false,
+          size_bytes: 1,
+          modified_at: '',
+          children: [],
+        },
+      ],
+    },
+    {
+      name: '第2集.mp4',
+      title: '第2集',
+      path: seasonPath + '/第2集.mp4',
+      is_dir: false,
+      size_bytes: 1,
+      modified_at: '',
+      children: [],
+    },
+  ],
+  total: 3,
 }
 
 function deferred<T>() {
@@ -85,7 +133,7 @@ function deferred<T>() {
 }
 
 const routes: RouteRecordRaw[] = [
-  { path: '/archive', name: 'archive', component: { template: '<div />' } },
+  { path: '/archive', redirect: '/archive/scan' },
   { path: '/archive/review', name: 'archive-review', component: { template: '<div />' } },
   { path: '/archive/scan', name: 'archive-scan', component: ArchiveScanView },
 ]
@@ -210,4 +258,28 @@ it('归档主目录没有子目录时显示空态且不发起扫描', async () =
   expect(wrapper.text()).toContain('归档主目录下还没有子目录')
   expect(api.scanScope).not.toHaveBeenCalled()
   expect(wrapper.find('[data-test="next-review"]').attributes('disabled')).toBeDefined()
+})
+
+it('下一步按扫描结果原顺序写入清单，标题用后端给的默认标题', async () => {
+  api.scanScope.mockResolvedValue(mixedScope)
+  const wrapper = await mountView()
+
+  await wrapper.find('[data-test="next-review"]').trigger('click')
+  await flushPromises()
+
+  const batch = JSON.parse(sessionStorage.getItem('se-manager:archive-batch') ?? '{}')
+  expect(batch.items.map((item: { title: string }) => item.title)).toEqual([
+    '第2卷.2025',
+    '第10集',
+    '第2集',
+  ])
+  expect(batch.items[1].child_options).toEqual([
+    {
+      name: '01.jpg',
+      title: '01',
+      path: seasonPath + '/第10集/01.jpg',
+      is_dir: false,
+      size_bytes: 1,
+    },
+  ])
 })

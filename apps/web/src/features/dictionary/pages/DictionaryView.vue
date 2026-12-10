@@ -154,12 +154,21 @@ onMounted(() => {
           <el-alert :title="error" type="error" :closable="false" show-icon />
         </div>
 
-        <div v-if="picked.length" class="batchbar">
+        <div class="batchbar">
           <span>已选 {{ picked.length }} 项</span>
           <span class="hint">删除时逐项校验引用，被引用的项会跳过并提示</span>
           <div class="right">
-            <el-button type="danger" size="small" @click="removeSelected">批量删除</el-button>
-            <el-button size="small" @click="picked = []">取消选择</el-button>
+            <el-button
+              type="danger"
+              size="small"
+              :disabled="picked.length === 0"
+              @click="removeSelected"
+            >
+              批量删除
+            </el-button>
+            <el-button size="small" :disabled="picked.length === 0" @click="picked = []">
+              取消选择
+            </el-button>
           </div>
         </div>
 
@@ -248,7 +257,7 @@ onMounted(() => {
 </template>
 
 <style scoped>
-/* key / value 是定长标识（如 pending_download），单行省略，避免折行把整行文字挤得上下错位。
+/* key / value 是定长标识（如 undownloaded），单行省略，避免折行把整行文字挤得上下错位。
    不能用 display: block 改 .mono，否则树形展开箭头会与文字分到两行。 */
 :deep(.mono-cell .cell) {
   overflow: hidden;

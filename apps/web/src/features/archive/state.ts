@@ -1,4 +1,4 @@
-import type { ArchiveBatch } from './types'
+import type { ArchiveBatch, ArchiveBatchItem } from './types'
 
 const STORAGE_KEY = 'se-manager:archive-batch'
 
@@ -6,13 +6,19 @@ export function saveBatch(batch: ArchiveBatch): void {
   sessionStorage.setItem(STORAGE_KEY, JSON.stringify(batch))
 }
 
+/** 只认带源路径的条目：旧版本从下载记录生成的批次（没有 path）直接作废。 */
+function usable(item: ArchiveBatchItem | null | undefined): item is ArchiveBatchItem {
+  return Boolean(item?.path)
+}
+
 export function loadBatch(): ArchiveBatch | null {
   const raw = sessionStorage.getItem(STORAGE_KEY)
   if (!raw) return null
   try {
-    const parsed = JSON.parse(raw) as ArchiveBatch
-    if (!Array.isArray(parsed.items) || parsed.items.length === 0) return null
-    return parsed
+    const parsed = JSON.parse(raw) as Partial<ArchiveBatch>
+    const items = (parsed.items ?? []).filter(usable)
+    if (items.length === 0) return null
+    return { items }
   } catch {
     return null
   }
@@ -20,18 +26,6 @@ export function loadBatch(): ArchiveBatch | null {
 
 export function clearBatch(): void {
   sessionStorage.removeItem(STORAGE_KEY)
-}
-
-export function baseName(path: string | null | undefined): string {
-  if (!path) return ''
-  const name = path.split(/[\\/]/).pop() ?? ''
-  return name
-}
-
-export function fileStem(path: string | null | undefined): string {
-  const name = baseName(path)
-  const index = name.lastIndexOf('.')
-  return index > 0 ? name.slice(0, index) : name
 }
 
 export function formatSize(bytes: number): string {

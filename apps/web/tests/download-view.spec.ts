@@ -1,12 +1,12 @@
 import { flushPromises, mount } from '@vue/test-utils'
-import ElementPlus, { ElMessageBox } from 'element-plus'
+import ElementPlus from 'element-plus'
 import { createMemoryHistory, createRouter, type RouteRecordRaw } from 'vue-router'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import * as dictionaryApi from '@/features/dictionary/api'
 import * as downloadApi from '@/features/download/api'
 import DownloadTable from '@/features/download/components/DownloadTable.vue'
-import PromoteRejectDialog from '@/features/download/components/PromoteRejectDialog.vue'
+import StatusRejectDialog from '@/features/download/components/StatusRejectDialog.vue'
 import DownloadListView from '@/features/download/pages/DownloadListView.vue'
 import type { DownloadRecord } from '@/features/download/types'
 import { resourceTypeNode as node } from './support/fixtures'
@@ -17,8 +17,7 @@ vi.mock('@/features/download/api', () => ({
   getDownload: vi.fn(),
   createDownload: vi.fn(),
   updateDownload: vi.fn(),
-  promoteDownloads: vi.fn(),
-  archiveDownloads: vi.fn(),
+  setDownloadStatus: vi.fn(),
   deleteDownloads: vi.fn(),
 }))
 
@@ -40,8 +39,7 @@ function record(overrides: Partial<DownloadRecord> = {}): DownloadRecord {
     extraction_code: null,
     download_status_id: 101,
     remark: null,
-    path: null,
-    status_label: '待下载',
+    status_label: '未下载',
     type_label: '漫画',
     ...overrides,
   }
@@ -50,6 +48,7 @@ function record(overrides: Partial<DownloadRecord> = {}): DownloadRecord {
 const routes: RouteRecordRaw[] = [
   { path: '/downloads', name: 'downloads', component: DownloadListView },
   { path: '/downloads/new', name: 'download-new', component: { template: '<div />' } },
+  { path: '/downloads/:id(\\d+)/edit', name: 'download-edit', component: { template: '<div />' } },
 ]
 
 let currentRouter: ReturnType<typeof createRouter> | null = null
@@ -64,17 +63,23 @@ async function mountPage() {
   return wrapper
 }
 
+function rowButton(wrapper: Awaited<ReturnType<typeof mountPage>>, label: string) {
+  return wrapper.findAll('button').find((button) => button.text() === label)
+}
+
+/** 批量操作栏的按钮：表格行里也有同名按钮，按 DOM 顺序会先取到行内那个。 */
+function batchButton(wrapper: Awaited<ReturnType<typeof mountPage>>, label: string) {
+  const bar = wrapper.find('.batchbar')
+  return bar.findAll('button').find((button) => button.text() === label)
+}
+
 beforeEach(() => {
   vi.clearAllMocks()
   dictionaryMock.listOptions.mockImplementation(async (rootId: number) =>
-    rootId === 1 ? [node({ id: 101, parent_id: 1, label: '待下载', depth: 2 })] : [node()],
+    rootId === 1 ? [node({ id: 101, parent_id: 1, label: '未下载', depth: 2 })] : [node()],
   )
-  downloadMock.fetchDownloadStats.mockResolvedValue({
-    total: 2,
-    pending: 1,
-    downloaded: 1,
-    archived: 0,
-  })
+  downloadMock.fetchDownloadStats.mockResolvedValue({ total: 2, undownloaded: 1, downloaded: 1 })
+  downloadMock.setDownloadStatus.mockResolvedValue({ updated: 1, rejected: [] })
   downloadMock.listDownloads.mockResolvedValue({
     items: [
       record(),
@@ -82,8 +87,7 @@ beforeEach(() => {
         id: 2,
         url: 'https://example.com/two',
         download_status_id: 102,
-        status_label: '待归档',
-        path: 'D:/downloads/two',
+        status_label: '已下载',
       }),
     ],
     total: 2,
@@ -106,12 +110,12 @@ describe('DownloadListView', () => {
     )
   })
 
-  it('渲染统计、状态与已下载路径', async () => {
+  it('渲染统计、状态与链接，不再有已下载路径列', async () => {
     const wrapper = await mountPage()
-    expect(wrapper.text()).toContain('待下载 1')
-    expect(wrapper.text()).toContain('待归档 1')
+    expect(wrapper.text()).toContain('未下载 1')
+    expect(wrapper.text()).toContain('已下载 1')
     expect(wrapper.text()).toContain('https://example.com/item')
-    expect(wrapper.text()).toContain('D:/downloads/two')
+    expect(wrapper.findAll('th').map((th) => th.text())).not.toContain('已下载路径')
     expect(downloadMock.listDownloads).toHaveBeenCalledWith(
       expect.objectContaining({ page: 1, size: 20 }),
     )
@@ -145,96 +149,98 @@ describe('DownloadListView', () => {
   })
 })
 
-describe('PromoteRejectDialog', () => {
+describe('DownloadListView 标记状态', () => {
+  it('未下载的行点「标记已下载」发 102', async () => {
+    const wrapper = await mountPage()
+
+    await rowButton(wrapper, '标记已下载')?.trigger('click')
+    await flushPromises()
+
+    expect(downloadMock.setDownloadStatus).toHaveBeenCalledWith([1], 102)
+    expect(downloadMock.listDownloads).toHaveBeenCalledTimes(2)
+  })
+
+  it('已下载的行点「标记未下载」发 101', async () => {
+    downloadMock.listDownloads.mockResolvedValue({
+      items: [record({ download_status_id: 102, status_label: '已下载' })],
+      total: 1,
+      page: 1,
+      size: 20,
+    })
+    const wrapper = await mountPage()
+
+    await rowButton(wrapper, '标记未下载')?.trigger('click')
+    await flushPromises()
+
+    expect(downloadMock.setDownloadStatus).toHaveBeenCalledWith([1], 101)
+  })
+
+  it('批量标记带上全部勾选的 id', async () => {
+    const wrapper = await mountPage()
+    wrapper
+      .findComponent(DownloadTable)
+      .vm.$emit('selection-change', [
+        record(),
+        record({ id: 2, download_status_id: 102, status_label: '已下载' }),
+      ])
+    await flushPromises()
+
+    await batchButton(wrapper, '标记已下载')?.trigger('click')
+    await flushPromises()
+
+    expect(downloadMock.setDownloadStatus).toHaveBeenCalledWith([1, 2], 102)
+  })
+
+  it('整批被拒时弹窗列出原因，不改列表', async () => {
+    downloadMock.setDownloadStatus.mockResolvedValue({
+      updated: 0,
+      rejected: [{ id: 1, url: '', reason: '下载记录不存在' }],
+    })
+    const wrapper = await mountPage()
+
+    await rowButton(wrapper, '标记已下载')?.trigger('click')
+    await flushPromises()
+
+    expect(wrapper.findComponent(StatusRejectDialog).props('visible')).toBe(true)
+    expect(downloadMock.listDownloads).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('StatusRejectDialog', () => {
   it('列出整批拒绝的逐条原因', async () => {
-    mount(PromoteRejectDialog, {
+    mount(StatusRejectDialog, {
       attachTo: document.body,
       props: {
         visible: true,
-        rejected: [
-          { id: 1, url: 'https://example.com/a', reason: '未填写已下载路径' },
-          { id: 2, url: 'https://example.com/b', reason: '已下载路径在磁盘上不存在' },
-        ],
+        rejected: [{ id: 2, url: 'https://example.com/b', reason: '下载记录不存在' }],
       },
       global: { plugins: [ElementPlus] },
     })
     await new Promise((resolve) => setTimeout(resolve, 100))
     const text = document.body.textContent ?? ''
     expect(text).toContain('整批都不会被修改')
-    expect(text).toContain('未填写已下载路径')
-    expect(text).toContain('已下载路径在磁盘上不存在')
+    expect(text).toContain('下载记录不存在')
 
     // 整批不生效，没有「重试」可点：只给一个「知道了」（R-034）。
     const ok = document.querySelector<HTMLButtonElement>('[data-test="reject-ok"]')
     expect(ok).not.toBeNull()
     expect(ok!.textContent).toContain('知道了')
-    expect(text).not.toContain('逐条处理后重试')
   })
 })
 
-describe('DownloadListView 标记已归档', () => {
-  it('取消确认后不调归档接口', async () => {
-    const confirm = vi.spyOn(ElMessageBox, 'confirm').mockRejectedValue(new Error('cancel'))
+describe('DownloadListView 编辑入口', () => {
+  it('任何状态的行都能进编辑页', async () => {
     downloadMock.listDownloads.mockResolvedValue({
-      items: [record({ download_status_id: 102, status_label: '待归档', path: 'D:/x' })],
+      items: [record({ id: 9, download_status_id: 102, status_label: '已下载' })],
       total: 1,
       page: 1,
       size: 20,
     })
     const wrapper = await mountPage()
-    const archive = wrapper.findAll('button').find((btn) => btn.text() === '标记已归档')
-    expect(archive).toBeTruthy()
 
-    await archive!.trigger('click')
+    await rowButton(wrapper, '编辑')?.trigger('click')
     await flushPromises()
 
-    expect(confirm).toHaveBeenCalled()
-    expect(downloadMock.archiveDownloads).not.toHaveBeenCalled()
-    confirm.mockRestore()
-  })
-})
-
-describe('DownloadListView 已归档只读', () => {
-  it('103 行没有「编辑」，改为只读标记', async () => {
-    downloadMock.listDownloads.mockResolvedValue({
-      items: [record({ download_status_id: 103, status_label: '已归档' })],
-      total: 1,
-      page: 1,
-      size: 20,
-    })
-    const wrapper = await mountPage()
-
-    const labels = wrapper.findAll('button').map((btn) => btn.text())
-    expect(labels).not.toContain('编辑')
-    expect(wrapper.find('[data-test="row-readonly"]').text()).toBe('只读')
-  })
-
-  it('102 行仍然有「编辑」', async () => {
-    downloadMock.listDownloads.mockResolvedValue({
-      items: [record({ download_status_id: 102, status_label: '待归档', path: '/data/x' })],
-      total: 1,
-      page: 1,
-      size: 20,
-    })
-    const wrapper = await mountPage()
-
-    expect(wrapper.findAll('button').map((btn) => btn.text())).toContain('编辑')
-  })
-
-  it('即便收到 103 行的编辑事件也不跳转', async () => {
-    downloadMock.listDownloads.mockResolvedValue({
-      items: [record({ download_status_id: 103, status_label: '已归档' })],
-      total: 1,
-      page: 1,
-      size: 20,
-    })
-    const wrapper = await mountPage()
-
-    wrapper
-      .findComponent(DownloadTable)
-      .vm.$emit('edit', record({ id: 9, download_status_id: 103, status_label: '已归档' }))
-    await flushPromises()
-
-    expect(currentRouter?.currentRoute.value.name).toBe('downloads')
+    expect(currentRouter?.currentRoute.value.name).toBe('download-edit')
   })
 })

@@ -11,6 +11,9 @@ from se_manager.core.errors import AppError
 MIGRATION_TABLE = "schema_migration"
 INCREMENTAL_FILE = "incremental.sql"
 DUPLICATE_SAMPLE_SIZE = 5
+# 下载记录不再记录已下载路径，旧库里的这一列在启动时删掉。
+DOWNLOAD_TABLE = "download_record"
+DROPPED_DOWNLOAD_COLUMN = "path"
 
 
 def applied_versions(conn: sqlite3.Connection) -> set[str]:
@@ -43,7 +46,22 @@ def apply_migrations(conn: sqlite3.Connection, migrations_dir: Path) -> list[str
     # 唯一索引在增量脚本里创建；建之前必须确认存量没有重复，否则启动直接报错。
     ensure_unique_codes(conn)
     _apply_incremental(conn, migrations_dir)
+    ensure_download_columns(conn)
     return newly_applied
+
+
+def ensure_download_columns(conn: sqlite3.Connection) -> None:
+    """下载记录已取消「已下载路径」：旧库里这一列还在就删掉。
+
+    SQLite 的 `DROP COLUMN` 对不存在的列会报错，SQL 里没法写条件，所以放在这里用
+    PRAGMA 判断；0001 是已发布的基础迁移，只能靠这段收拾。
+    """
+    if not _has_table(conn, DOWNLOAD_TABLE):
+        return
+    columns = {str(row["name"]) for row in conn.execute(f"PRAGMA table_info({DOWNLOAD_TABLE})")}
+    if DROPPED_DOWNLOAD_COLUMN in columns:
+        conn.execute(f"ALTER TABLE {DOWNLOAD_TABLE} DROP COLUMN {DROPPED_DOWNLOAD_COLUMN}")
+        conn.commit()
 
 
 def ensure_unique_codes(conn: sqlite3.Connection) -> None:

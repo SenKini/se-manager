@@ -138,3 +138,28 @@ def test_scan_accepts_nested_subdirectory(client: TestClient, tmp_path: Path) ->
     assert body["scope"] == str(scope)
     assert body["total"] == 1
     assert body["items"][0]["name"] == "01.mp4"
+
+
+def test_scan_returns_explorer_order_and_titles(client: TestClient, tmp_path: Path) -> None:
+    archive_dir = _configure(client, tmp_path)
+    scope = archive_dir / "第1卷"
+    scope.mkdir()
+    (scope / "第10集.mp4").write_text("a", encoding="utf-8")
+    (scope / "第2集.mp4").write_text("b", encoding="utf-8")
+    (scope / "番外.设定集").mkdir()
+
+    body = client.post("/api/archive/scan", json={"path": str(scope)}).json()
+
+    assert [item["name"] for item in body["items"]] == [
+        "番外.设定集",
+        "第2集.mp4",
+        "第10集.mp4",
+    ]
+    assert [item["title"] for item in body["items"]] == ["番外.设定集", "第2集", "第10集"]
+
+
+def test_preflight_endpoint_is_removed(client: TestClient) -> None:
+    """归档入口页删除后预检没有消费方，别再顺手加回来（GET 会被 SPA 回退成 200，查路由表）。"""
+    schema = client.get("/api/openapi.json").json()
+
+    assert "/api/archive/preflight" not in schema["paths"]

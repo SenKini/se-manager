@@ -19,8 +19,6 @@ COMIC = 201
 ANIME = 203
 EPISODE = 606
 AV = 204
-ARCHIVED = 103
-DOWNLOADED = 102
 
 
 @pytest.fixture
@@ -137,7 +135,7 @@ def test_non_http_url_is_reported(client: TestClient) -> None:
     error = _first_error(
         client,
         "download",
-        _sheet(["链接*", "状态"], [["ftp://example.com/a.zip", "待下载"]]),
+        _sheet(["链接*", "状态"], [["ftp://example.com/a.zip", "未下载"]]),
     )
     assert error["row"] == 2
     assert "http://" in str(error["message"])
@@ -160,25 +158,16 @@ def test_too_long_author_remark_is_reported(client: TestClient) -> None:
     assert "500" in str(error["message"])
 
 
-def test_archived_download_record_is_read_only(client: TestClient, tmp_path: Path) -> None:
-    downloaded = tmp_path / "a.zip"
-    downloaded.write_text("x", encoding="utf-8")
-    record = client.post(
-        "/api/downloads", json={"url": "https://example.com/a.zip", "path": str(downloaded)}
-    )
-    assert record.status_code == 201, record.text
-    with client.app.state.database.transaction() as conn:  # type: ignore[attr-defined]
-        conn.execute(
-            "UPDATE download_record SET download_status_id = ? WHERE id = ?",
-            (ARCHIVED, record.json()["id"]),
-        )
+def test_legacy_archived_status_label_is_reported(client: TestClient) -> None:
+    """旧导出表里的「待归档」已随三态一起消失，导入时按未知状态报错。"""
     error = _first_error(
         client,
         "download",
         _sheet(["链接*", "状态"], [["https://example.com/a.zip", "待归档"]]),
     )
+
     assert error["row"] == 2
-    assert "已归档" in str(error["message"])
+    assert "下载状态不存在：待归档" in str(error["message"])
 
 
 def test_preflight_keeps_tables_unchanged(client: TestClient, database: Database) -> None:

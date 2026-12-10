@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "se-manager-api"
-version = "2.5.1"
+version = "2.6.1"
 description = "SE Manager 本地资源管理器后端"
 requires-python = ">=3.12,<3.14"
 dependencies = [
@@ -27,9 +27,9 @@ dev = [
     "httpx2>=2.16",
     "import-linter>=2.1",
 ]
-# 打包专用：nuitka 只通过 sdist 分发、安装较慢，因此与开发依赖分开。
+# 打包专用：PyInstaller 与开发依赖分开，避免日常门禁拉起打包链。
 packaging = [
-    "nuitka>=2.6",
+    "pyinstaller>=6.11",
     "pywebview>=5.3; sys_platform == 'win32'",
 ]
 

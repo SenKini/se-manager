@@ -75,19 +75,20 @@ function next() {
   const items: ArchiveBatchItem[] = entries.value.map((entry) => ({
     key: 'scan-' + entry.path,
     path: entry.path,
-    title: entry.name,
+    title: entry.title,
     display_path: entry.path,
     size_bytes: entry.size_bytes,
     modified_at: entry.modified_at,
     child_options: entry.children.map((child) => ({
       name: child.name,
+      title: child.title,
       path: child.path,
       is_dir: child.is_dir,
       size_bytes: child.size_bytes,
     })),
     children: [],
   }))
-  saveBatch({ source: 'scan', items })
+  saveBatch({ items })
   void router.push({ name: 'archive-review' })
 }
 </script>
@@ -100,9 +101,6 @@ function next() {
         <p class="sub">当前扫描范围 {{ scope || '未选择' }} · 扫描到 {{ entries.length }} 个条目</p>
       </div>
       <div class="acts">
-        <el-button data-test="back-entry" @click="router.push({ name: 'archive' })">
-          返回入口
-        </el-button>
         <el-button
           type="primary"
           data-test="next-review"

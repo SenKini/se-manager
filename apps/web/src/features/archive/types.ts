@@ -1,33 +1,3 @@
-export type ArchiveSource = 'download' | 'scan'
-
-export interface ArchiveDir {
-  id: number
-  path: string
-  type_id: number | null
-  type_label: string | null
-}
-
-export interface Preflight {
-  archive_dir: ArchiveDir | null
-  data_dir: ArchiveDir | null
-  archivable_downloads: number
-  archive_subdirs: number
-  blocked_reason: string | null
-}
-
-export interface ArchivableDownload {
-  id: number
-  url: string
-  author: string | null
-  type_id: number | null
-  date: string | null
-  path: string | null
-  type_label: string | null
-  /** 已下载路径是目录时为真，此时 `children` 是它的直接条目（R-015 / R-036）。 */
-  is_dir: boolean
-  children: ScanChildOption[]
-}
-
 export interface ArchiveSubdir {
   name: string
   path: string
@@ -43,6 +13,8 @@ export interface ArchiveSubdirListing {
 
 export interface ScanEntry {
   name: string
+  /** 默认标题：文件不带扩展名，目录保留原名（后端按形态给出）。 */
+  title: string
   path: string
   is_dir: boolean
   size_bytes: number
@@ -69,7 +41,6 @@ export interface ArchiveChildInput {
 }
 
 export interface ArchiveItemInput {
-  download_id?: number | null
   path?: string | null
   title?: string | null
   alias?: string | null
@@ -85,6 +56,7 @@ export interface ArchiveItemInput {
 
 export interface ScanChildOption {
   name: string
+  title: string
   path: string
   is_dir: boolean
   size_bytes: number
@@ -115,7 +87,6 @@ export interface ArchiveFillFields {
 export type ArchiveMode = 'incremental' | 'replace'
 
 export interface ArchiveBatch {
-  source: ArchiveSource
   items: ArchiveBatchItem[]
 }
 
@@ -131,8 +102,6 @@ export interface ArchiveResultItem {
   title: string
   file_path: string
   children: ArchiveResultChild[]
-  download_id?: number
-  url?: string
 }
 
 export interface ArchiveErrorItem {
@@ -142,7 +111,6 @@ export interface ArchiveErrorItem {
 }
 
 export interface ArchiveResult {
-  source: ArchiveSource
   mode?: ArchiveMode
   replaced?: number
   /** 覆盖归档预检不通过时整批不动，用这个标记区分「没做」与「做了但全失败」。 */

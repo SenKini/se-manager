@@ -235,10 +235,19 @@ onMounted(() => {
         </el-table>
       </div>
 
-      <div v-if="selected.length > 0" class="batchbar">
+      <div class="batchbar">
         <span>已选 {{ selected.length }} 项</span>
-        <el-button link @click="selected = []">取消选择</el-button>
-        <el-button size="small" type="danger" @click="batchDelete">批量删除</el-button>
+        <el-button link :disabled="selected.length === 0" @click="selected = []"
+          >取消选择</el-button
+        >
+        <el-button
+          size="small"
+          type="danger"
+          :disabled="selected.length === 0"
+          @click="batchDelete"
+        >
+          批量删除
+        </el-button>
         <span class="dim">主目录需先切换为普通目录才能删除</span>
       </div>
 

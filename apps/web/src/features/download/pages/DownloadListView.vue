@@ -17,17 +17,11 @@ import ExportButton from '@/components/ExportButton.vue'
 import { listOptions } from '@/features/dictionary/api'
 import { exportPath } from '@/features/impexp/api'
 import { DOWNLOAD_STATUS_ROOT_ID, RESOURCE_TYPE_ROOT_ID } from '@/features/dictionary/types'
-import {
-  archiveDownloads,
-  deleteDownloads,
-  fetchDownloadStats,
-  listDownloads,
-  promoteDownloads,
-} from '../api'
+import { deleteDownloads, fetchDownloadStats, listDownloads, setDownloadStatus } from '../api'
 import DownloadFilterBar from '../components/DownloadFilterBar.vue'
 import DownloadTable from '../components/DownloadTable.vue'
-import PromoteRejectDialog from '../components/PromoteRejectDialog.vue'
-import { STATUS_ARCHIVED } from '../types'
+import StatusRejectDialog from '../components/StatusRejectDialog.vue'
+import { STATUS_DOWNLOADED, STATUS_UNDOWNLOADED } from '../types'
 import type { DownloadRecord, DownloadSortField, DownloadStats, RejectedItem } from '../types'
 import type { DictNode } from '@/features/dictionary/types'
 
@@ -131,23 +125,24 @@ function reset() {
 }
 
 function openEdit(row: DownloadRecord) {
-  if (row.download_status_id === STATUS_ARCHIVED) {
-    ElMessage.info('已归档的记录只读，不能编辑')
-    return
-  }
   void router.push({ name: 'download-edit', params: { id: row.id } })
 }
 
-async function promoteSelected() {
-  if (batchIds.value.length === 0) return
+/** 标记状态：整批处理，任一条不存在就整批不动并列出原因。 */
+async function mark(ids: number[], statusId: number) {
+  if (ids.length === 0) return
   try {
-    const result = await promoteDownloads(batchIds.value)
+    const result = await setDownloadStatus(ids, statusId)
     if (result.rejected.length > 0) {
       rejected.value = result.rejected
       rejectVisible.value = true
       return
     }
-    ElMessage.success(`已标记 ${result.promoted} 条为待归档`)
+    if (result.updated === 0) {
+      ElMessage.info(`已是「${statusLabel(statusId)}」，无需变更`)
+      return
+    }
+    ElMessage.success(`已标记 ${result.updated} 条为${statusLabel(statusId)}`)
     clearSelection()
     await load()
   } catch (cause) {
@@ -155,25 +150,18 @@ async function promoteSelected() {
   }
 }
 
-async function archiveOne(row: DownloadRecord) {
-  const ok = await confirmAction(
-    '把这条记录标记为「已归档」？标记后记录只读，不能再编辑。',
-    '标记为已归档',
-    '确认标记',
-  )
-  if (!ok) return
-  try {
-    const result = await archiveDownloads([row.id])
-    if (result.rejected.length > 0) {
-      notice.value = result.rejected.map((item) => item.reason).join('；')
-      return
-    }
-    ElMessage.success('已标记为已归档')
-    notice.value = ''
-    await load()
-  } catch (cause) {
-    report(cause)
-  }
+function statusLabel(statusId: number) {
+  return statusId === STATUS_DOWNLOADED ? '已下载' : '未下载'
+}
+
+function markOne(row: DownloadRecord) {
+  const target =
+    row.download_status_id === STATUS_DOWNLOADED ? STATUS_UNDOWNLOADED : STATUS_DOWNLOADED
+  return mark([row.id], target)
+}
+
+function markBatch(statusId: number) {
+  return mark(batchIds.value, statusId)
 }
 
 async function removeOne(row: DownloadRecord) {
@@ -230,9 +218,8 @@ onMounted(() => {
     <PageHeader title="下载记录">
       <template #sub>
         <span v-if="stats">
-          共 {{ stats.total }} 条 · 待下载 {{ stats.pending }} · 待归档 {{ stats.downloaded }} ·
-          已归档
-          {{ stats.archived }}
+          共 {{ stats.total }} 条 · 未下载 {{ stats.undownloaded }} · 已下载
+          {{ stats.downloaded }}
         </span>
         <span v-else>共 {{ total }} 条</span>
       </template>
@@ -270,12 +257,12 @@ onMounted(() => {
           @sort-change="sort.onSortChange"
           @selection-change="selected = $event"
           @edit="openEdit"
-          @archive="archiveOne"
+          @mark="markOne"
           @remove="removeOne"
         />
       </div>
 
-      <div v-if="selected.length > 0 || allChosen" class="batchbar">
+      <div class="batchbar">
         <SelectAllBanner
           :selected="batchIds.length"
           :total="total"
@@ -284,17 +271,40 @@ onMounted(() => {
           @select-all="selectAll"
           @clear="clearSelection"
         />
-        <el-button v-if="!allChosen" link @click="clearSelection">取消选择</el-button>
-        <el-button size="small" type="primary" plain @click="promoteSelected">
-          标记为待归档
+        <el-button v-if="!allChosen" link :disabled="batchIds.length === 0" @click="clearSelection">
+          取消选择
         </el-button>
-        <el-button size="small" type="danger" @click="batchDelete">批量删除</el-button>
+        <el-button
+          size="small"
+          type="primary"
+          plain
+          :disabled="batchIds.length === 0"
+          @click="markBatch(STATUS_DOWNLOADED)"
+        >
+          标记已下载
+        </el-button>
+        <el-button
+          size="small"
+          plain
+          :disabled="batchIds.length === 0"
+          @click="markBatch(STATUS_UNDOWNLOADED)"
+        >
+          标记未下载
+        </el-button>
+        <el-button
+          size="small"
+          type="danger"
+          :disabled="batchIds.length === 0"
+          @click="batchDelete"
+        >
+          批量删除
+        </el-button>
         <span class="dim">删除记录不会删除磁盘文件</span>
       </div>
 
       <PagerFooter v-model:page="page" :page-size="PAGE_SIZE" :total="total" />
     </section>
 
-    <PromoteRejectDialog v-model:visible="rejectVisible" :rejected="rejected" />
+    <StatusRejectDialog v-model:visible="rejectVisible" :rejected="rejected" />
   </AppShell>
 </template>

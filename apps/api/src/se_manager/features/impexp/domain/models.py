@@ -53,7 +53,6 @@ DOWNLOAD_COLUMNS: tuple[Column, ...] = (
     Column("extraction_code", "提取码"),
     Column("status", "状态"),
     Column("remark", "备注"),
-    Column("path", "已下载路径"),
 )
 
 AUTHOR_COLUMNS: tuple[Column, ...] = (
@@ -91,9 +90,8 @@ EXAMPLES = {
         "2024-01-01",
         "1234",
         "abcd",
-        "待下载",
+        "未下载",
         "备注",
-        "",
     ),
     KIND_AUTHOR: ("示例作者", "601", "2024-12-31", "备注", "漫画、动画"),
 }

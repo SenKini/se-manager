@@ -48,12 +48,6 @@ def get_stats(conn: sqlite3.Connection) -> dict[str, int]:
     return repository.stats(conn)
 
 
-def list_archivable(conn: sqlite3.Connection) -> dict[str, Any]:
-    ids = repository.archivable_ids(conn)
-    items = [item for item in (repository.get_record(conn, i) for i in ids) if item is not None]
-    return {"items": items, "total": len(items)}
-
-
 def export_rows(
     conn: sqlite3.Connection,
     *,

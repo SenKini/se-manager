@@ -240,7 +240,7 @@ async function remove(row: Resource) {
       />
 
       <ResourceBatchBar
-        v-if="view === 'table' && (selected.length > 0 || allChosen)"
+        v-if="!error && view === 'table'"
         :ids="batchIds"
         :total="total"
         :all="allChosen"

@@ -1,4 +1,4 @@
-"""下载记录状态流转：批量 101→102 与手动 102→103（R-026 / 迭代第 4 条）。"""
+"""下载记录状态变更：批量在「未下载 / 已下载」之间标记（R-026）。"""
 
 from __future__ import annotations
 
@@ -13,77 +13,51 @@ from se_manager.features.download.domain import models
 from se_manager.features.download.infrastructure import repository
 
 
-def promote_downloads(conn: sqlite3.Connection, ids: Iterable[int]) -> dict[str, Any]:
-    """批量推进 101→102：任一条不合规则整批不改（R-026）。"""
+def set_status(conn: sqlite3.Connection, ids: Iterable[int], status_id: object) -> dict[str, Any]:
+    """批量标记状态：缺记录时整批不改；已在目标状态的记录按无需变更处理。
+
+    只有两种状态，误标一条可以直接标回来，所以这里不做单向限制。
+    """
     wanted = list(dict.fromkeys(ids))
     if not wanted:
-        raise DownloadValidationError("请选择要标记为待归档的记录")
+        raise DownloadValidationError("请选择要标记的下载记录")
+    target = models.normalize_status(status_id, default=None)
     records = {record_id: repository.get_record(conn, record_id) for record_id in wanted}
     rejected = [
         {"id": record_id, "url": "", "reason": "下载记录不存在"}
         for record_id, record in records.items()
         if record is None
     ]
-    accepted: list[int] = []
-    for record_id, record in records.items():
-        if record is None:
-            continue
-        reason = _promote_reason(record)
-        if reason is not None:
-            rejected.append({"id": record_id, "url": str(record["url"]), "reason": reason})
-            continue
-        accepted.append(record_id)
     if rejected:
-        return {"promoted": 0, "rejected": rejected}
-    for record_id in accepted:
-        repository.update_record(conn, record_id, {"download_status_id": models.STATUS_DOWNLOADED})
-    logs.status_changed(
-        conn,
-        "标记待归档",
-        _urls(records, accepted),
-        before_status=_status_ref(models.STATUS_PENDING),
-        after_status=_status_ref(models.STATUS_DOWNLOADED),
-    )
-    return {"promoted": len(accepted), "rejected": []}
-
-
-def archive_downloads(conn: sqlite3.Connection, ids: Iterable[int]) -> dict[str, Any]:
-    """批量 102→103：手动把待归档的记录标记为已归档。"""
-    wanted = list(dict.fromkeys(ids))
-    if not wanted:
-        raise DownloadValidationError("请选择要标记为已归档的记录")
-    records = {record_id: repository.get_record(conn, record_id) for record_id in wanted}
-    rejected = [
-        {"id": record_id, "url": "", "reason": "下载记录不存在"}
+        return {"updated": 0, "rejected": rejected}
+    changed = [
+        record_id
         for record_id, record in records.items()
-        if record is None
+        if record is not None and int(record["download_status_id"]) != target
     ]
-    accepted: list[int] = []
-    for record_id, record in records.items():
-        if record is None:
-            continue
-        if int(record["download_status_id"]) != models.STATUS_DOWNLOADED:
-            rejected.append(
-                {
-                    "id": record_id,
-                    "url": str(record["url"]),
-                    "reason": "只有「待归档」的记录可以手动标记为已归档",
-                }
-            )
-            continue
-        accepted.append(record_id)
-    if rejected:
-        return {"archived": 0, "rejected": rejected}
-    for record_id in accepted:
-        repository.update_record(conn, record_id, {"download_status_id": models.STATUS_ARCHIVED})
-    logs.status_changed(
-        conn,
-        "标记已归档",
-        _urls(records, accepted),
-        before_status=_status_ref(models.STATUS_DOWNLOADED),
-        after_status=_status_ref(models.STATUS_ARCHIVED),
+    for record_id in changed:
+        repository.update_record(conn, record_id, {"download_status_id": target})
+    if changed:
+        logs.status_changed(
+            conn,
+            _action(target),
+            _urls(records, changed),
+            before_status=_status_ref(_other(target)),
+            after_status=_status_ref(target),
+        )
+    return {"updated": len(changed), "rejected": []}
+
+
+def _action(target: int) -> str:
+    return "标记已下载" if target == models.STATUS_DOWNLOADED else "标记未下载"
+
+
+def _other(status: int) -> int:
+    return (
+        models.STATUS_UNDOWNLOADED
+        if status == models.STATUS_DOWNLOADED
+        else models.STATUS_DOWNLOADED
     )
-    return {"archived": len(accepted), "rejected": []}
 
 
 def _status_ref(status: int) -> str:
@@ -97,16 +71,3 @@ def _urls(records: dict[int, dict[str, Any] | None], ids: Iterable[int]) -> list
         if record is not None:
             urls.append(str(record["url"]))
     return urls
-
-
-def _promote_reason(record: dict[str, Any]) -> str | None:
-    status = int(record["download_status_id"])
-    if status == models.STATUS_DOWNLOADED:
-        return "状态已是「待归档」，不能重复推进"
-    if status == models.STATUS_ARCHIVED:
-        return "状态已是「已归档」，不能重复推进"
-    try:
-        models.validate_downloaded_path(record.get("path"))
-    except models.DownloadValidationError as error:
-        return str(error)
-    return None

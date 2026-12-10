@@ -25,7 +25,7 @@ def test_initialize_applies_all_migrations(settings: Settings) -> None:
     assert database.initialize() == []
 
 
-def test_schema_contains_download_path_and_config_log_type(settings: Settings) -> None:
+def test_schema_drops_download_path_and_keeps_config_log_type(settings: Settings) -> None:
     database = _database(settings)
     database.initialize()
 
@@ -34,9 +34,42 @@ def test_schema_contains_download_path_and_config_log_type(settings: Settings) -
         seed_count = conn.execute("SELECT COUNT(*) FROM resource_type").fetchone()[0]
         log_type = conn.execute("SELECT label FROM resource_type WHERE id = 403").fetchone()
 
-    assert "path" in columns
+    assert "path" not in columns
     assert seed_count > 0
     assert log_type is not None and log_type["label"] == "日志"
+
+
+def test_legacy_three_states_collapse_into_two(settings: Settings) -> None:
+    """老库的三态（101/102/103）与已下载路径列在启动时自动收敛。"""
+    database = _database(settings)
+    database.initialize()
+
+    with database.session() as conn:
+        conn.execute("ALTER TABLE download_record ADD COLUMN path TEXT")
+        for url, status, path in (
+            ("https://a", 103, "D:/arc/a.zip"),
+            ("https://b", 101, None),
+            ("https://c", 999, None),
+        ):
+            conn.execute(
+                "INSERT INTO download_record (url, download_status_id, path) VALUES (?, ?, ?)",
+                (url, status, path),
+            )
+        conn.commit()
+
+    database.initialize()
+
+    with database.session() as conn:
+        rows = dict(conn.execute("SELECT url, download_status_id FROM download_record").fetchall())
+        columns = {row["name"] for row in conn.execute("PRAGMA table_info(download_record)")}
+        labels = {
+            row["id"]: row["label"]
+            for row in conn.execute("SELECT id, label FROM resource_type WHERE parent_id = 1")
+        }
+
+    assert rows == {"https://a": 102, "https://b": 101, "https://c": 101}
+    assert "path" not in columns
+    assert labels == {101: "未下载", 102: "已下载"}
 
 
 def test_sqlite_foreign_keys_enabled(settings: Settings) -> None:

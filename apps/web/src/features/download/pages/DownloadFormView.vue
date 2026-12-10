@@ -2,14 +2,12 @@
 import { computed, onMounted, reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
-import { pickDirectory } from '@/api/files'
 import AppShell from '@/components/AppShell.vue'
 import { blankToNull } from '@/lib/text'
 
 import { listOptions } from '@/features/dictionary/api'
 import { RESOURCE_TYPE_ROOT_ID } from '@/features/dictionary/types'
 import { createDownload, getDownload, updateDownload } from '../api'
-import { STATUS_ARCHIVED } from '../types'
 import type { DownloadInput } from '../types'
 import type { DictNode } from '@/features/dictionary/types'
 
@@ -21,18 +19,14 @@ const form = reactive({
   author: '',
   typeId: null as number | null,
   date: '',
-  path: '',
   unzipCode: '',
   extractionCode: '',
   remark: '',
 })
 
 const types = ref<DictNode[]>([])
-const statusLabel = ref('待下载')
-/** 已归档（103）记录只读：与列表页隐藏「编辑」入口配合，挡住深链直接进表单（R-008）。 */
-const archived = ref(false)
+const statusLabel = ref('未下载')
 const submitting = ref(false)
-const picking = ref(false)
 const error = ref('')
 
 const recordId = computed(() => {
@@ -40,7 +34,7 @@ const recordId = computed(() => {
   return typeof raw === 'string' && /^\d+$/.test(raw) ? Number(raw) : null
 })
 const isEdit = computed(() => recordId.value !== null)
-const canSubmit = computed(() => form.url.trim().length > 0 && !submitting.value && !archived.value)
+const canSubmit = computed(() => form.url.trim().length > 0 && !submitting.value)
 
 async function loadOptions() {
   types.value = await listOptions(RESOURCE_TYPE_ROOT_ID)
@@ -53,8 +47,6 @@ async function loadExisting(id: number) {
   form.typeId = data.type_id
   form.date = data.date ?? ''
   statusLabel.value = data.status_label ?? ''
-  archived.value = data.download_status_id === STATUS_ARCHIVED
-  form.path = data.path ?? ''
   form.unzipCode = data.unzip_code ?? ''
   form.extractionCode = data.extraction_code ?? ''
   form.remark = data.remark ?? ''
@@ -69,7 +61,6 @@ async function save() {
     author: blankToNull(form.author),
     type_id: form.typeId,
     date: blankToNull(form.date),
-    path: blankToNull(form.path),
     unzip_code: blankToNull(form.unzipCode),
     extraction_code: blankToNull(form.extractionCode),
     remark: blankToNull(form.remark),
@@ -85,20 +76,6 @@ async function save() {
     error.value = cause instanceof Error ? cause.message : String(cause)
   } finally {
     submitting.value = false
-  }
-}
-
-async function pickPath() {
-  if (picking.value) return
-  picking.value = true
-  error.value = ''
-  try {
-    const selected = await pickDirectory('选择已下载文件所在目录')
-    if (selected) form.path = selected
-  } catch (cause) {
-    error.value = cause instanceof Error ? cause.message : String(cause)
-  } finally {
-    picking.value = false
   }
 }
 
@@ -119,7 +96,7 @@ onMounted(async () => {
     <header class="top">
       <div class="titles">
         <h1>{{ isEdit ? '编辑下载记录' : '新增下载记录' }}</h1>
-        <p class="sub">状态按 待下载 → 待归档 → 已归档 单向推进</p>
+        <p class="sub">状态只有「未下载 / 已下载」，在列表页批量或逐条切换</p>
       </div>
       <div class="acts">
         <el-button @click="goBack">返回列表</el-button>
@@ -133,15 +110,6 @@ onMounted(async () => {
           class="error"
           :title="error"
           type="error"
-          :closable="false"
-          show-icon
-        />
-        <el-alert
-          v-if="archived"
-          class="error"
-          data-test="archived-tip"
-          title="该记录已归档，只能查看，不能再保存修改"
-          type="info"
           :closable="false"
           show-icon
         />
@@ -180,27 +148,13 @@ onMounted(async () => {
           <el-form-item label="状态">
             <div class="status">
               <span class="status-text" data-test="status">{{ statusLabel }}</span>
-              <p class="status-hint">状态由「标记待归档」等操作推进，不能手动编辑。</p>
+              <p class="status-hint">状态在列表页切换，这里只展示。</p>
             </div>
           </el-form-item>
         </div>
 
         <h2 class="group">下载与解压</h2>
         <div class="form-grid">
-          <el-form-item label="已下载路径" class="wide">
-            <el-input
-              data-test="path"
-              v-model="form.path"
-              placeholder="转为「待归档」时必填，需为绝对路径且存在"
-              clearable
-            >
-              <template #append>
-                <el-button data-test="pick-path" :loading="picking" @click="pickPath">
-                  选择目录
-                </el-button>
-              </template>
-            </el-input>
-          </el-form-item>
           <el-form-item label="解压码">
             <el-input v-model="form.unzipCode" placeholder="可留空" clearable />
           </el-form-item>

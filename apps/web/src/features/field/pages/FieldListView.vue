@@ -149,14 +149,21 @@ onMounted(() => {
           @clear="picked = []"
         />
 
-        <div v-if="picked.length" class="batchbar">
+        <div class="batchbar">
           <span>已选 {{ picked.length }} 项</span>
           <span class="hint">删除会级联清空资源上的扩展值</span>
           <div class="right">
-            <el-button type="danger" size="small" @click="remove(picked.map((item) => item.id))">
+            <el-button
+              type="danger"
+              size="small"
+              :disabled="picked.length === 0"
+              @click="remove(picked.map((item) => item.id))"
+            >
               批量删除
             </el-button>
-            <el-button size="small" @click="picked = []">取消选择</el-button>
+            <el-button size="small" :disabled="picked.length === 0" @click="picked = []">
+              取消选择
+            </el-button>
           </div>
         </div>
 
