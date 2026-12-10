@@ -1,0 +1,38 @@
+[build-system]
+requires = ["hatchling>=1.26"]
+build-backend = "hatchling.build"
+
+[project]
+name = "se-manager-api"
+version = "2.6.1"
+description = "SE Manager 本地资源管理器后端"
+requires-python = ">=3.12,<3.14"
+dependencies = [
+    "fastapi>=0.115,<1",
+    "uvicorn[standard]>=0.32,<1",
+    "pydantic>=2.9,<3",
+    "pydantic-settings>=2.5,<3",
+    "openpyxl>=3.1,<4",
+]
+
+[project.optional-dependencies]
+# 桌面窗口：pywebview 通过 WebView2（Windows 自带 Edge 运行时）渲染前端。
+desktop = [
+    "pywebview>=5.3; sys_platform == 'win32'",
+]
+dev = [
+    "pytest>=8.3",
+    "httpx2>=2.16",
+]
+# 打包专用：PyInstaller 与开发依赖分开，避免日常装依赖时把打包链一起拉下来。
+packaging = [
+    "pyinstaller>=6.11",
+    "pywebview>=5.3; sys_platform == 'win32'",
+]
+
+[project.scripts]
+se-manager = "se_manager.desktop:main"
+se-manager-devserver = "se_manager.devserver:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/se_manager"]

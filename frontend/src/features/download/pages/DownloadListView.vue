@@ -1,0 +1,281 @@
+<script setup lang="ts">
+import { computed, onMounted, ref, watch } from 'vue'
+import { useRouter } from 'vue-router'
+import { ElMessage } from 'element-plus'
+
+import AppShell from '@/components/AppShell.vue'
+import ListAlerts from '@/components/ListAlerts.vue'
+import PageHeader from '@/components/PageHeader.vue'
+import { confirmAction } from '@/lib/confirm'
+import { keepFilters } from '@/lib/listFilters'
+import PagerFooter from '@/components/PagerFooter.vue'
+import SelectAllBanner from '@/components/SelectAllBanner.vue'
+import { useSelectAll } from '@/lib/selectAll'
+import { usePagedList } from '@/lib/usePagedList'
+import { useTableSort } from '@/lib/tableSort'
+import { watchDebounced } from '@/lib/watchDebounced'
+
+import ExportButton from '@/components/ExportButton.vue'
+import { listOptions } from '@/features/dictionary/api'
+import { exportPath } from '@/features/impexp/api'
+import { DOWNLOAD_STATUS_ROOT_ID, RESOURCE_TYPE_ROOT_ID } from '@/features/dictionary/types'
+import { deleteDownloads, fetchDownloadStats, listDownloads, setDownloadStatus } from '../api'
+import DownloadFilterBar from '../components/DownloadFilterBar.vue'
+import DownloadTable from '../components/DownloadTable.vue'
+import StatusRejectDialog from '../components/StatusRejectDialog.vue'
+import { STATUS_DOWNLOADED, STATUS_UNDOWNLOADED } from '../types'
+import type { DownloadRecord, DownloadSortField, DownloadStats, RejectedItem } from '../types'
+import type { DictNode } from '@/features/dictionary/types'
+
+const router = useRouter()
+const keyword = ref('')
+const statusId = ref<number | null>(null)
+const typeId = ref<number | null>(null)
+const dateRange = ref<[string, string] | null>(null)
+const sort = useTableSort<DownloadSortField>()
+keepFilters('download', { keyword, statusId, typeId, dateRange })
+const stats = ref<DownloadStats | null>(null)
+const types = ref<DictNode[]>([])
+const statuses = ref<DictNode[]>([])
+const notice = ref('')
+const selected = ref<DownloadRecord[]>([])
+const rejectVisible = ref(false)
+const rejected = ref<RejectedItem[]>([])
+
+function listParams(pageNo: number, size: number) {
+  return {
+    page: pageNo,
+    size,
+    keyword: keyword.value.trim() || undefined,
+    status_id: statusId.value ?? undefined,
+    type_id: typeId.value ?? undefined,
+    date_from: dateRange.value?.[0],
+    date_to: dateRange.value?.[1],
+    ...sort.params.value,
+  }
+}
+
+const { items, total, page, pageSize, loading, error, report, load, applyFilter, resetFilters } =
+  usePagedList<DownloadRecord>({
+    fetchPage: (pageNo, size) => listDownloads(listParams(pageNo, size)),
+    afterLoad: async () => {
+      stats.value = await fetchDownloadStats()
+    },
+    onFilterReset: () => clearAll(),
+  })
+
+const {
+  ids: allIds,
+  all: allChosen,
+  loading: allLoading,
+  selectAll,
+  clear: clearAll,
+} = useSelectAll((pageNo, size) => listDownloads(listParams(pageNo, size)), { onError: report })
+const batchIds = computed(() =>
+  allChosen.value ? allIds.value : selected.value.map((row) => row.id),
+)
+
+function clearSelection() {
+  selected.value = []
+  clearAll()
+}
+
+async function loadOptions() {
+  try {
+    const [typeList, statusList] = await Promise.all([
+      listOptions(RESOURCE_TYPE_ROOT_ID),
+      listOptions(DOWNLOAD_STATUS_ROOT_ID),
+    ])
+    types.value = typeList
+    statuses.value = statusList
+  } catch (cause) {
+    report(cause)
+  }
+}
+
+function reset() {
+  resetFilters(() => {
+    keyword.value = ''
+    statusId.value = null
+    typeId.value = null
+    dateRange.value = null
+  })
+}
+
+function openEdit(row: DownloadRecord) {
+  void router.push({ name: 'download-edit', params: { id: row.id } })
+}
+
+/** 标记状态：整批处理，任一条不存在就整批不动并列出原因。 */
+async function mark(ids: number[], statusId: number) {
+  if (ids.length === 0) return
+  try {
+    const result = await setDownloadStatus(ids, statusId)
+    if (result.rejected.length > 0) {
+      rejected.value = result.rejected
+      rejectVisible.value = true
+      return
+    }
+    if (result.updated === 0) {
+      ElMessage.info(`已是「${statusLabel(statusId)}」，无需变更`)
+      return
+    }
+    ElMessage.success(`已标记 ${result.updated} 条为${statusLabel(statusId)}`)
+    clearSelection()
+    await load()
+  } catch (cause) {
+    report(cause)
+  }
+}
+
+function statusLabel(statusId: number) {
+  return statusId === STATUS_DOWNLOADED ? '已下载' : '未下载'
+}
+
+function markOne(row: DownloadRecord) {
+  const target =
+    row.download_status_id === STATUS_DOWNLOADED ? STATUS_UNDOWNLOADED : STATUS_DOWNLOADED
+  return mark([row.id], target)
+}
+
+function markBatch(statusId: number) {
+  return mark(batchIds.value, statusId)
+}
+
+async function removeOne(row: DownloadRecord) {
+  const ok = await confirmAction(
+    '删除这条下载记录？磁盘上的文件不会被删除。',
+    '删除下载记录',
+    '确认删除',
+  )
+  if (!ok) return
+  try {
+    await deleteDownloads([row.id])
+    ElMessage.success('已删除')
+    await load()
+  } catch (cause) {
+    report(cause)
+  }
+}
+
+async function batchDelete() {
+  if (batchIds.value.length === 0) return
+  const count = batchIds.value.length
+  const ok = await confirmAction(
+    `删除 ${count} 条下载记录？磁盘上的文件不会被删除。`,
+    '批量删除',
+    '确认删除',
+  )
+  if (!ok) return
+  try {
+    const result = await deleteDownloads(batchIds.value)
+    const skipped = result.skipped.map((item) => `#${item.id}：${item.reason}`).join('；')
+    notice.value = skipped
+    ElMessage.success(`已删除 ${result.deleted.length} 条记录`)
+    clearSelection()
+    await load()
+  } catch (cause) {
+    report(cause)
+  }
+}
+
+watchDebounced(keyword, applyFilter)
+watch([statusId, typeId, dateRange, sort.params], applyFilter)
+onMounted(loadOptions)
+</script>
+
+<template>
+  <AppShell>
+    <PageHeader title="下载记录">
+      <template #sub>
+        <span v-if="stats">
+          共 {{ stats.total }} 条 · 未下载 {{ stats.undownloaded }} · 已下载
+          {{ stats.downloaded }}
+        </span>
+        <span v-else>共 {{ total }} 条</span>
+      </template>
+      <el-button :loading="loading" @click="load">刷新</el-button>
+      <ExportButton
+        :path="
+          exportPath('download', {
+            keyword: keyword.trim() || undefined,
+            status_id: statusId ?? undefined,
+            type_id: typeId ?? undefined,
+            date_from: dateRange?.[0],
+            date_to: dateRange?.[1],
+          })
+        "
+      />
+      <el-button type="primary" @click="router.push({ name: 'download-new' })">新增记录</el-button>
+    </PageHeader>
+
+    <DownloadFilterBar
+      v-model:keyword="keyword"
+      v-model:status-id="statusId"
+      v-model:type-id="typeId"
+      v-model:date-range="dateRange"
+      :types="types"
+      :statuses="statuses"
+      @reset="reset"
+    />
+
+    <section class="content">
+      <ListAlerts :error="error" :notice="notice" />
+      <div class="tablewrap">
+        <DownloadTable
+          :items="items"
+          :loading="loading"
+          @sort-change="sort.onSortChange"
+          @selection-change="selected = $event"
+          @edit="openEdit"
+          @mark="markOne"
+          @remove="removeOne"
+        />
+      </div>
+
+      <div class="batchbar">
+        <SelectAllBanner
+          :selected="batchIds.length"
+          :total="total"
+          :all="allChosen"
+          :loading="allLoading"
+          @select-all="selectAll"
+          @clear="clearSelection"
+        />
+        <el-button v-if="!allChosen" link :disabled="batchIds.length === 0" @click="clearSelection">
+          取消选择
+        </el-button>
+        <el-button
+          size="small"
+          type="primary"
+          plain
+          :disabled="batchIds.length === 0"
+          @click="markBatch(STATUS_DOWNLOADED)"
+        >
+          标记已下载
+        </el-button>
+        <el-button
+          size="small"
+          plain
+          :disabled="batchIds.length === 0"
+          @click="markBatch(STATUS_UNDOWNLOADED)"
+        >
+          标记未下载
+        </el-button>
+        <el-button
+          size="small"
+          type="danger"
+          :disabled="batchIds.length === 0"
+          @click="batchDelete"
+        >
+          批量删除
+        </el-button>
+        <span class="dim">删除记录不会删除磁盘文件</span>
+      </div>
+
+      <PagerFooter v-model:page="page" :page-size="pageSize" :total="total" />
+    </section>
+
+    <StatusRejectDialog v-model:visible="rejectVisible" :rejected="rejected" />
+  </AppShell>
+</template>

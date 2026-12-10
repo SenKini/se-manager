@@ -6,19 +6,22 @@
 
 ## 前置条件
 
-- 后端依赖：`pnpm run setup:backend`
+- 后端依赖：`python scripts/setup_backend.py`（建 `backend/.venv`）
 - 打包依赖（PyInstaller + pywebview）：
-  `.venv/Scripts/python -m pip install -e "apps/api[packaging]"`
-- 前端依赖：`pnpm install`
+  `backend/.venv/Scripts/python -m pip install -e "backend[packaging]"`
+- 前端依赖：`cd frontend && pnpm install`
 - Windows 10/11 自带 WebView2 运行时（Win7/8 需另装 Evergreen Runtime）
 - 不需要 MSVC：PyInstaller 的 bootloader 是预编译好的 wheel，构建只做打包不属于编译
 
 ## 构建
 
 ```bash
-pnpm run package                                # 先 build:web，再生成单文件 exe
-python packaging/pyinstaller/build.py --skip-web # 复用已有 apps/web/dist
+python packaging/pyinstaller/build.py             # 先构建 frontend/dist，再生成单文件 exe
+python packaging/pyinstaller/build.py --skip-web  # 复用已有 frontend/dist
 ```
+
+打包入口只有这一个 Python 脚本：它直接调 `node` 跑 Vite 编译前端，不经过 pnpm/npm；
+类型检查与测试已不在打包路径上，需要时自己先跑前端测试。
 
 实测：全量构建 2–5 分钟。解析缓存与 bootloader 缓存在 `build/pyinstaller-cache/`
 （脚本设置 `PYINSTALLER_CONFIG_DIR`），
@@ -27,8 +30,8 @@ python packaging/pyinstaller/build.py --skip-web # 复用已有 apps/web/dist
 ## 图标与版本信息
 
 - exe 与任务栏图标取自 `packaging/icons/se-manager.ico`（纸卡 + 「库」+ 黄铜细框），
-  由 `packaging/icons/make_icons.py` 生成（需 Pillow，不入门禁；Web 端 favicon 也在同一脚本里产出）。
-  浏览器侧用 `apps/web/public/icon.svg` 矢量母版，改图标时两处保持同一套配色与比例。
+  由 `packaging/icons/make_icons.py` 生成（需 Pillow，不在仓库依赖里；Web 端 favicon 也在同一脚本里产出）。
+  浏览器侧用 `frontend/public/icon.svg` 矢量母版，改图标时两处保持同一套配色与比例。
 - 构建脚本会生成 `build/pyinstaller/version_info.txt`（VSVersionInfo），让资源管理器里能看到
   文件版本与产品名；版本号来自 `se_manager/version.py`。
 
@@ -92,18 +95,18 @@ icacls "build\pyinstaller\se-manager-<版本号>.exe" /setintegritylevel Medium
 ```
 
 任何一步失败都会**直接中断构建**，不会悄悄产出打不开的 exe。如果报“打包进程运行在 Low”，说明
-`.venv/Scripts/python.exe` 本身继承了 Low 标签（虚拟环境建在 Low 目录里），在普通 PowerShell 执行一次：
+`backend\.venv\Scripts\python.exe` 本身继承了 Low 标签（虚拟环境建在 Low 目录里），在普通 PowerShell 执行一次：
 
 ```powershell
-icacls ".venv\Scripts\python.exe" /setintegritylevel Medium
+icacls "backend\.venv\Scripts\python.exe" /setintegritylevel Medium
 icacls "build\pyinstaller" /setintegritylevel Medium
 ```
 
-然后重新 `pnpm run package`。**已经拷到别处的 exe 也要对目标文件执行一次**再双击；
+然后重新 `python packaging/pyinstaller/build.py`。**已经拷到别处的 exe 也要对目标文件执行一次**再双击；
 注意“移动”会保留原标签，而“复制”到普通目录会重新继承（通常是 Medium）。
 
 ## 已知限制
 
 - 仅 Windows（pywebview 的 WinForms 后端 + WebView2）；
 - 单文件内含 Python 运行时与依赖，每次启动都要解包（约 1–3 秒）；
-- 打包依赖里的 pywebview 只对 win32 生效，Linux/macOS 只跑门禁、不出包。
+- 打包依赖里的 pywebview 只对 win32 生效，Linux/macOS 只跑测试、不出包。

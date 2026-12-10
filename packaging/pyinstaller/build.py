@@ -19,11 +19,14 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parents[2]
 OUTPUT_DIR = REPO_ROOT / "build" / "pyinstaller"
 WORK_DIR = OUTPUT_DIR / "work"
-WEB_DIST = REPO_ROOT / "apps" / "web" / "dist"
-MIGRATIONS = REPO_ROOT / "apps" / "api" / "migrations"
+WEB_DIST = REPO_ROOT / "frontend" / "dist"
+FRONTEND = REPO_ROOT / "frontend"
+VITE_BIN = FRONTEND / "node_modules" / "vite" / "bin" / "vite.js"
+NODE = "node.exe" if sys.platform == "win32" else "node"
+MIGRATIONS = REPO_ROOT / "backend" / "migrations"
 LAUNCHER = Path(__file__).with_name("launcher.py")
 ICON = REPO_ROOT / "packaging" / "icons" / "se-manager.ico"
-VERSION_FILE = REPO_ROOT / "apps" / "api" / "src" / "se_manager" / "version.py"
+VERSION_FILE = REPO_ROOT / "backend" / "src" / "se_manager" / "version.py"
 APP_CONFIG = Path(__file__).with_name("windows-app.config")
 # 打包时随 payload 解压到 _MEIPASS 根目录，运行时由 desktop 交给 CLR 当 AppDomain 配置。
 APP_CONFIG_DEST = "."
@@ -79,20 +82,20 @@ EXE_PATH = OUTPUT_DIR / EXE_NAME
 RESOURCE_FILE = OUTPUT_DIR / "version_info.txt"
 
 
-def run(command: list[str]) -> None:
+def run(command: list[str], cwd: Path = REPO_ROOT) -> None:
     print("+", " ".join(command))
     env = os.environ.copy()
     # PyInstaller 默认把 bootloader / 解析缓存写进用户目录；受限环境里可能不可写，
     # 也避免构建产物散落到仓库之外。
     env.setdefault("PYINSTALLER_CONFIG_DIR", str(REPO_ROOT / "build" / "pyinstaller-cache"))
-    subprocess.run(command, cwd=REPO_ROOT, check=True, env=env)
+    subprocess.run(command, cwd=cwd, check=True, env=env)
 
 
 def ensure_pyinstaller() -> None:
     if importlib.util.find_spec("PyInstaller") is None:
         raise SystemExit(
             "未安装 PyInstaller，请先运行: "
-            'pip install -e "apps/api[packaging]"（Windows 用 .venv/Scripts/python.exe -m pip）'
+            'backend/.venv/Scripts/python -m pip install -e "backend[packaging]"'
         )
 
 
@@ -115,12 +118,18 @@ def ensure_app_config() -> None:
 
 
 def build_web(skip: bool) -> None:
+    """构建前端产物。直接调 node 跑 Vite，不经过任何包管理器。"""
     if skip:
         if not WEB_DIST.is_dir():
             raise SystemExit(f"--skip-web 需要已存在的前端产物: {WEB_DIST}")
         return
-    pnpm = "pnpm.cmd" if sys.platform == "win32" else "pnpm"
-    run([pnpm, "--dir", "apps/web", "build"])
+    if not VITE_BIN.is_file():
+        raise SystemExit(
+            f"缺少 Vite: {VITE_BIN}\n"
+            f"请先在 {FRONTEND} 下运行 pnpm install，或传 --skip-web 复用已有产物。"
+        )
+    # 打包只负责把前端编译出来；类型、格式、测试不在打包路径上。
+    run([NODE, str(VITE_BIN), "build"], cwd=FRONTEND)
 
 
 def write_resource_file() -> Path:
@@ -217,7 +226,7 @@ def ensure_medium_integrity() -> None:
         "请先在普通 PowerShell 执行（只需一次）：\n"
         f'  icacls "{sys.executable}" /setintegritylevel Medium\n'
         f'  icacls "{OUTPUT_DIR}" /setintegritylevel Medium\n'
-        "然后重新运行 pnpm run package。详见 packaging/pyinstaller/README.md。"
+        "然后重新运行 python packaging/pyinstaller/build.py。详见 packaging/pyinstaller/README.md。"
     )
 
 
@@ -267,7 +276,7 @@ def cleanup_stale() -> None:
 
 def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(description="构建 se-manager 单文件桌面程序")
-    parser.add_argument("--skip-web", action="store_true", help="复用已有 apps/web/dist")
+    parser.add_argument("--skip-web", action="store_true", help="复用已有 frontend/dist")
     args = parser.parse_args(argv)
 
     ensure_medium_integrity()

@@ -1,6 +1,0 @@
-dist
-node_modules
-# 矢量图标不是 Prettier 能解析的格式，手写维护
-public/icon.svg
-coverage
-pnpm-lock.yaml

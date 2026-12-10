@@ -10,8 +10,10 @@ from pathlib import Path
 
 NAME_PATTERN = re.compile(r"^[a-z][a-z0-9_]*$")
 REPO_ROOT = Path(__file__).resolve().parents[1]
-API_TEMPLATE = REPO_ROOT / "apps" / "api" / "templates" / "feature"
-WEB_TEMPLATE = REPO_ROOT / "apps" / "web" / "templates" / "feature"
+BACKEND = REPO_ROOT / "backend"
+FRONTEND = REPO_ROOT / "frontend"
+API_TEMPLATE = BACKEND / "templates" / "feature"
+WEB_TEMPLATE = FRONTEND / "templates" / "feature"
 
 
 def render(source: Path, target: Path, name: str) -> None:
@@ -21,7 +23,7 @@ def render(source: Path, target: Path, name: str) -> None:
 
 
 def scaffold_backend(name: str) -> Path:
-    target = REPO_ROOT / "apps" / "api" / "src" / "se_manager" / "features" / name
+    target = BACKEND / "src" / "se_manager" / "features" / name
     if target.exists():
         raise SystemExit(f"后端 feature 已存在: {target}")
     shutil.copytree(API_TEMPLATE, target)
@@ -35,7 +37,7 @@ def scaffold_backend(name: str) -> Path:
 
 
 def scaffold_web(name: str) -> Path:
-    target = REPO_ROOT / "apps" / "web" / "src" / "features" / name
+    target = FRONTEND / "src" / "features" / name
     if target.exists():
         raise SystemExit(f"前端 feature 已存在: {target}")
     for source in WEB_TEMPLATE.iterdir():
@@ -71,9 +73,9 @@ def main(argv: list[str]) -> int:
         print("已创建 " + str(path.relative_to(REPO_ROOT)))
 
     if args.only in ("api", "both"):
-        print("下一步：在 apps/api/src/se_manager/api/router.py 注册该 feature 的 router")
+        print("下一步：在 backend/src/se_manager/api/router.py 注册该 feature 的 router")
     if args.only in ("web", "both"):
-        print("下一步：在 apps/web/src/router/index.ts 合并该 feature 的 routes")
+        print("下一步：在 frontend/src/router/index.ts 合并该 feature 的 routes")
     return 0
 
 

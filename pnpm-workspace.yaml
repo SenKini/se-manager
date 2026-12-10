@@ -1,8 +1,0 @@
-packages:
-  - apps/web
-
-# Windows 上使用扁平 node_modules，避免 pnpm 的 junction 在部分工具/沙箱环境下解析失败。
-nodeLinker: hoisted
-
-allowBuilds:
-  esbuild: true

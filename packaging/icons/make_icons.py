@@ -4,8 +4,8 @@
 
     python packaging/icons/make_icons.py
 
-依赖 Pillow（不入门禁）：pip install pillow。
-SVG 母版在 apps/web/public/icon.svg，本脚本负责位图 / ICO 那一侧。
+依赖 Pillow（不在仓库依赖里，需要时自装）：pip install pillow。
+SVG 母版在 frontend/public/icon.svg，本脚本负责位图 / ICO 那一侧。
 """
 
 from __future__ import annotations
@@ -18,7 +18,7 @@ from pathlib import Path
 from PIL import Image, ImageDraw, ImageFont
 
 ICON_DIR = Path(__file__).resolve().parent
-WEB_PUBLIC = ICON_DIR.parents[1] / "apps" / "web" / "public"
+WEB_PUBLIC = ICON_DIR.parents[1] / "frontend" / "public"
 
 CANVAS = 1024
 RADIUS = 230

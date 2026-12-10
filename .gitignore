@@ -6,8 +6,6 @@ __pycache__/
 .pytest_cache/
 # TMPDIR 不可写时 pytest 会把 tmp_path 根目录落在仓库根
 pytest-of-*/
-.mypy_cache/
-.ruff_cache/
 .coverage
 htmlcov/
 build/
@@ -17,14 +15,13 @@ dist/
 .pip-tracker/
 .tmp/
 .pnpm-store/
-.import_linter_cache/
 .venv*/
 dshcheck-*/
 
 
 # Node
 node_modules/
-apps/web/dist/
+frontend/dist/
 pnpm-debug.log*
 
 # 本地数据与产物
