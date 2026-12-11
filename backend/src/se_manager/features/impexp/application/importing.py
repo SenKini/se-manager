@@ -110,27 +110,39 @@ def _delete_stale_resources(
     file_codes: set[str],
     touched: set[int],
 ) -> int:
-    stale = [
+    all_rows = {
+        int(item["id"]): item for item in resource_queries.code_index(conn).values()
+    }
+    stale = {
         resource_id
         for code, resource_id in ids.items()
         if code not in file_codes and resource_id not in touched
-    ]
+    }
     if not stale:
         return 0
-    rows = {int(row["id"]): row for row in _resource_rows(conn, stale)}
+    # 文件里只有子行时，父级虽不在文件里也不能删：删父会级联删掉保留的子行。
+    protected = {resource_id for resource_id in all_rows if resource_id not in stale}
+    for resource_id in list(protected):
+        parent = all_rows.get(resource_id, {}).get("parent_id")
+        while parent is not None:
+            parent_id = int(parent)
+            if parent_id in protected or parent_id not in all_rows:
+                break
+            protected.add(parent_id)
+            parent = all_rows[parent_id].get("parent_id")
     removable = [
         resource_id
         for resource_id in stale
-        if rows[resource_id]["parent_id"] is None
-        or int(rows[resource_id]["parent_id"]) not in stale
+        if resource_id not in protected
+        and (
+            all_rows[resource_id].get("parent_id") is None
+            or int(all_rows[resource_id]["parent_id"]) not in stale
+            or int(all_rows[resource_id]["parent_id"]) in protected
+        )
     ]
     # 导入覆盖不搬动磁盘文件，删库时也不能删文件（需求 m05291 第 1 条）。
     result = resource_deletion.delete_resources(conn, sorted(removable), delete_files=False)
     return len(result["deleted"]) + len(result["cascaded"])
-
-
-def _resource_rows(conn: sqlite3.Connection, ids: list[int]) -> list[dict[str, Any]]:
-    return [item for item in resource_queries.code_index(conn).values() if int(item["id"]) in ids]
 
 
 def _import_downloads(conn: sqlite3.Connection, parsed: Parsed) -> dict[str, int]:
@@ -140,12 +152,17 @@ def _import_downloads(conn: sqlite3.Connection, parsed: Parsed) -> dict[str, int
     for row in parsed.rows:
         payload = dict(row.data)
         url = payload.pop("url")
+        status_id = payload.pop("download_status_id", None)
         record_id = existing.get(str(url))
         if record_id is not None:
-            download_commands.update_download(conn, record_id, url=url, **payload)
+            # 状态留空表示沿用库中状态；新建时留空落为「未下载」。
+            changed = {**payload, **({"download_status_id": status_id} if status_id else {})}
+            download_commands.update_download(conn, record_id, url=url, **changed)
             updated += 1
         else:
-            download_commands.create_download(conn, url=url, **payload)
+            download_commands.create_download(
+                conn, url=url, download_status_id=status_id, **payload
+            )
             created += 1
     deleted = 0
     if parsed.mode == models.MODE_OVERWRITE:
@@ -157,7 +174,7 @@ def _import_downloads(conn: sqlite3.Connection, parsed: Parsed) -> dict[str, int
 
 def _import_authors(conn: sqlite3.Connection, parsed: Parsed) -> dict[str, int]:
     lookup = lookup_module.build(conn)
-    existing = dict(lookup.authors)
+    existing = dict(lookup.authors.by_label)
     file_names = {str(row.data["name"]) for row in parsed.rows}
     created = updated = 0
     for row in parsed.rows:

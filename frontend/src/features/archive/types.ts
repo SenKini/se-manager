@@ -1,3 +1,5 @@
+import type { ImportErrorRow, ImportWarningRow } from '@/features/impexp/types'
+
 export interface ArchiveSubdir {
   name: string
   path: string
@@ -155,4 +157,18 @@ export interface ArchivePrecheck {
   ok: boolean
   issues: ArchiveIssue[]
   replace: ArchiveReplacePreview | null
+}
+
+export interface ArchiveSheetReport {
+  kind: 'archive'
+  total: number
+  valid: number
+  children: number
+  errors: ImportErrorRow[]
+  warnings: ImportWarningRow[]
+  warning_total: number
+}
+
+export interface ArchiveSheetImport extends ArchiveSheetReport {
+  items: ArchiveItemInput[]
 }

@@ -26,6 +26,8 @@ class Parsed:
     total: int
     rows: list[ParsedRow]
     errors: list[dict[str, Any]]
+    warnings: list[dict[str, Any]] = field(default_factory=list)
+    warning_total: int = 0
 
     def report(self) -> dict[str, Any]:
         return {
@@ -34,6 +36,8 @@ class Parsed:
             "total": self.total,
             "valid": len(self.rows),
             "errors": self.errors,
+            "warnings": self.warnings,
+            "warning_total": self.warning_total,
         }
 
 

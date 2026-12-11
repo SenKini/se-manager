@@ -2,6 +2,9 @@ import type { ArchiveBatch, ArchiveBatchItem } from './types'
 
 const STORAGE_KEY = 'se-manager:archive-batch'
 
+/** 与后端 `/archive/execute` 的单批上限保持一致。 */
+export const MAX_ARCHIVE_ITEMS = 200
+
 export function saveBatch(batch: ArchiveBatch): void {
   sessionStorage.setItem(STORAGE_KEY, JSON.stringify(batch))
 }

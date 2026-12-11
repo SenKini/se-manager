@@ -23,3 +23,21 @@ export async function pickDirectory(title = '选择目录'): Promise<string | nu
   const result = await api.post<{ path: string | null }>('/files/pick-dir', { title })
   return result.path
 }
+
+/** 读取本地文件为 base64（去掉 data URL 前缀），用于上传 xlsx。 */
+export function fileToBase64(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader()
+    reader.onload = () => {
+      const result = reader.result
+      if (typeof result !== 'string') {
+        reject(new Error('读取文件失败'))
+        return
+      }
+      const comma = result.indexOf(',')
+      resolve(comma >= 0 ? result.slice(comma + 1) : result)
+    }
+    reader.onerror = () => reject(reader.error ?? new Error('读取文件失败'))
+    reader.readAsDataURL(file)
+  })
+}

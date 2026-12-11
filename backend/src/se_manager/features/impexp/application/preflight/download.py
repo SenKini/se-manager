@@ -18,14 +18,14 @@ def download_row(
     url = _normalized(download_models.normalize_url, values.get("url"), issues)
     status_id = _status_id(context, values.get("status"), issues)
     type_label = common.text(values.get("type"))
-    type_id = lookups.resource_types.get(type_label) if type_label else None
+    type_id = lookups.resource_types.resolve(type_label) if type_label else None
     if type_label and type_id is None:
         issues.append(f"资源类型不存在：{type_label}")
     data = {
         "url": url,
         "author": _limited(values.get("author"), download_models.MAX_AUTHOR_LENGTH, "作者", issues),
         "type_id": type_id,
-        "date": _normalized(download_models.normalize_date, values.get("date"), issues),
+        "date": common.date_text(values.get("date"), "日期", issues),
         "unzip_code": _limited(
             values.get("unzip_code"), download_models.MAX_CODE_LENGTH, "解压码", issues
         ),
@@ -43,7 +43,7 @@ def _status_id(context: Context, raw: Any, issues: list[str]) -> int | None:
     label = common.text(raw)
     if label is None:
         return None
-    declared = context.lookups.download_statuses.get(label)
+    declared = context.lookups.download_statuses.resolve(label)
     if declared is None:
         issues.append(f"下载状态不存在：{label}")
     return declared

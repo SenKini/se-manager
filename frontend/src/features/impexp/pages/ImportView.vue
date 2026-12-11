@@ -5,8 +5,9 @@ import { ElMessage, ElMessageBox } from 'element-plus'
 
 import AppShell from '@/components/AppShell.vue'
 import { triggerDownload } from '@/api/download'
+import { fileToBase64 } from '@/api/files'
 
-import { backupFromError, fileToBase64, runImport, runPreflight, templatePath } from '../api'
+import { backupFromError, runImport, runPreflight, templatePath } from '../api'
 import ImportFormPanel from '../components/ImportFormPanel.vue'
 import ImportReportPanel from '../components/ImportReportPanel.vue'
 import ImportResultDialog from '../components/ImportResultDialog.vue'
@@ -69,7 +70,7 @@ async function startImport() {
   if (mode.value === 'overwrite') {
     try {
       await ElMessageBox.confirm(
-        '覆盖模式会把文件视为全集，删除库中文件中缺失的记录（磁盘文件不动），执行前自动备份数据库。确定继续？',
+        '覆盖模式会把文件视为全集，删除库中文件中缺失的记录（磁盘文件不动；文件里子行对应的父级会保留），执行前自动备份数据库。确定继续？',
         '覆盖导入',
         { type: 'warning', confirmButtonText: '确认导入', cancelButtonText: '取消' },
       )

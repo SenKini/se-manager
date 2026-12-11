@@ -19,10 +19,29 @@ MAX_LEVEL = LEVEL_CHILD
 MAX_TITLE_LENGTH = 200
 MAX_REMARK_LENGTH = 1000
 MAX_CHILDREN = 500
+MAX_ITEMS = 200
 
 
 class ArchiveValidationError(ValueError):
     """归档输入不合法，由用例层转成 400。"""
+
+
+def normalize_child_name(value: object) -> str:
+    """二级条目只能是上级目录里的一个名字，不能带路径分隔符或指向上级。"""
+    name = "" if value is None else str(value).strip()
+    if not name:
+        raise ArchiveValidationError("二级条目缺少名称")
+    invalid = any(char in '<>:"|?*' for char in name)
+    if (
+        name in {".", ".."}
+        or "/" in name
+        or "\\" in name
+        or invalid
+        or name.endswith(".")
+        or any(ord(char) < 32 for char in name)
+    ):
+        raise ArchiveValidationError(f"二级条目名称不合法: {name}")
+    return name
 
 
 def normalize_mode(value: object) -> str:
@@ -135,9 +154,7 @@ class ArchiveChildInput:
 
     @classmethod
     def from_mapping(cls, data: Mapping[str, Any]) -> ArchiveChildInput:
-        name = _clean_text(data.get("name"))
-        if not name:
-            raise ArchiveValidationError("二级条目缺少名称")
+        name = normalize_child_name(data.get("name"))
         return cls(
             name=name,
             title=_clean_text(data.get("title")),

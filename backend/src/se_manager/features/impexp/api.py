@@ -1,4 +1,4 @@
-"""导入导出 HTTP 接口：模板、导出、预检与执行（R-051 – R-055）。"""
+"""导入导出 HTTP 接口：模板、导出、预检、执行与归档清单表格（R-051 – R-055）。"""
 
 from __future__ import annotations
 
@@ -10,7 +10,8 @@ from fastapi import APIRouter, Query, Request, Response
 from pydantic import BaseModel, ConfigDict, Field
 
 from se_manager.core.web import get_database
-from se_manager.features.impexp.application import exporting, importing, preflight
+from se_manager.features.archive.domain import models as archive_models
+from se_manager.features.impexp.application import archive, exporting, importing, preflight
 from se_manager.features.impexp.application.errors import ImportInvalidError
 from se_manager.features.impexp.domain import models
 
@@ -27,10 +28,25 @@ class ImportPayload(BaseModel):
     content: str = Field(min_length=1)
 
 
+class ArchiveExportPayload(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    items: list[dict[str, Any]] = Field(
+        min_length=1, max_length=archive_models.MAX_ITEMS
+    )
+
+
+class ContentPayload(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    content: str = Field(min_length=1)
+
+
 @router.get("/template")
-def download_template(kind: str) -> Response:
-    normalized = _kind(kind)
-    content, filename = exporting.template_file(normalized)
+def download_template(request: Request, kind: str) -> Response:
+    normalized = _sheet_kind(kind)
+    with get_database(request).session() as conn:
+        content, filename = exporting.template_file(conn, normalized)
     return _xlsx(content, filename)
 
 
@@ -94,9 +110,62 @@ def run_import(request: Request, payload: ImportPayload) -> dict[str, Any]:
         raise ImportInvalidError(str(error)) from error
 
 
+@router.get("/archive/template")
+def download_archive_template(request: Request) -> Response:
+    with get_database(request).session() as conn:
+        content, filename = exporting.template_file(conn, models.KIND_ARCHIVE)
+    return _xlsx(content, filename)
+
+
+@router.post("/archive/export")
+def export_archive_list(request: Request, payload: ArchiveExportPayload) -> Response:
+    with get_database(request).session() as conn:
+        content, filename = archive.export_file(conn, payload.items)
+    return _xlsx(content, filename)
+
+
+@router.post("/archive/preflight")
+def preflight_archive_list(request: Request, payload: ContentPayload) -> dict[str, Any]:
+    content = _decode(payload.content)
+    with get_database(request).session() as conn:
+        try:
+            return _archive_report(archive.parse(conn, content))
+        except models.ImportFileError as error:
+            raise ImportInvalidError(str(error)) from error
+        except models.ImportValidationError as error:
+            raise ImportInvalidError(str(error)) from error
+
+
+@router.post("/archive/import")
+def import_archive_list(request: Request, payload: ContentPayload) -> dict[str, Any]:
+    content = _decode(payload.content)
+    with get_database(request).session() as conn:
+        try:
+            result = archive.parse(conn, content)
+        except models.ImportFileError as error:
+            raise ImportInvalidError(str(error)) from error
+        except models.ImportValidationError as error:
+            raise ImportInvalidError(str(error)) from error
+    if result["errors"]:
+        first = result["errors"][0]
+        raise ImportInvalidError(f"预检未通过，第 {first['row']} 行：{first['message']}")
+    return result
+
+
+def _archive_report(result: dict[str, Any]) -> dict[str, Any]:
+    return {key: value for key, value in result.items() if key != "items"}
+
+
 def _kind(raw: str) -> str:
     try:
         return models.normalize_kind(raw)
+    except models.ImportValidationError as error:
+        raise ImportInvalidError(str(error)) from error
+
+
+def _sheet_kind(raw: str) -> str:
+    try:
+        return models.normalize_kind(raw, allowed=models.KINDS)
     except models.ImportValidationError as error:
         raise ImportInvalidError(str(error)) from error
 

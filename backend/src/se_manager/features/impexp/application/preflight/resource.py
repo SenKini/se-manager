@@ -26,12 +26,13 @@ def resource_row(
     parent_code = common.text(values.get("parent_code"))
     file_path = common.text(values.get("file_path"))
     parent, has_parent = _parent(context, parent_code, issues)
+    date_value = common.date_text(values.get("date"), "日期", issues)
     draft = checks.Draft(
         title=title,
         type_id=type_id,
         author_id=author_id,
         correction_id=correction_id,
-        date=common.text(values.get("date")),
+        date=date_value,
         file_path=file_path,
     )
     issues.extend(checks.issues(context.conn, draft, root=not has_parent))
@@ -60,7 +61,7 @@ def _type_id(
 ) -> int | None:
     """类型列可留空：更新行沿用库中类型，新增行必须填。"""
     type_label = common.text(values.get("type"))
-    type_id = context.lookups.resource_types.get(type_label) if type_label else None
+    type_id = context.lookups.resource_types.resolve(type_label) if type_label else None
     if type_label and type_id is None:
         issues.append(f"资源类型不存在：{type_label}")
     if type_id is None and existing is not None:
@@ -119,15 +120,22 @@ def extras_payload(
     definitions = context.lookups.field_definitions(context.conn, type_id)
     payload: list[dict[str, Any]] = []
     for label, raw in extras.items():
-        body = common.text(raw)
-        if body is None:
-            continue
         definition = definitions.get(label)
         if definition is None:
-            issues.append(f"扩展字段不存在或未挂在该类型上：{label}")
+            if common.text(raw) is not None:
+                issues.append(f"扩展字段不存在或未挂在该类型上：{label}")
             continue
+        field_type = str(definition["type"])
+        if field_type == "date":
+            body = common.date_text(raw, f"扩展字段「{label}」", issues)
+            if body is None:
+                continue
+        else:
+            body = common.text(raw)
+            if body is None:
+                continue
         try:
-            value = parse_value(body, str(definition["type"]))
+            value = parse_value(body, field_type)
         except FieldValidationError as exc:
             issues.append(f"扩展字段「{label}」：{exc}")
             continue

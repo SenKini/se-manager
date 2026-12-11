@@ -194,7 +194,7 @@ def list_type_rows(conn: sqlite3.Connection) -> list[sqlite3.Row]:
             UNION ALL
             SELECT t.id, t.parent_id FROM resource_type t JOIN chain ON t.parent_id = chain.id
         )
-        SELECT rt.id, rt.parent_id, rt.key, rt.label
+        SELECT rt.id, rt.parent_id, rt.key, rt.value, rt.label
           FROM resource_type rt
           JOIN chain ON chain.id = rt.id
          WHERE rt.id != ?
@@ -230,6 +230,18 @@ def list_all_resources(
         params,
     ).fetchall()
     return list(rows)
+
+
+def codes_by_ids(conn: sqlite3.Connection, ids: Sequence[int]) -> dict[int, str]:
+    """按 id 取编号：筛选导出时用它补齐被筛掉的父资源编号。"""
+    wanted = list(dict.fromkeys(int(item) for item in ids))
+    if not wanted:
+        return {}
+    placeholders = ", ".join("?" for _ in wanted)
+    rows = conn.execute(
+        f"SELECT id, code FROM resource WHERE id IN ({placeholders})", wanted
+    ).fetchall()
+    return {int(row["id"]): str(row["code"]) for row in rows}
 
 
 def extras_by_resource(

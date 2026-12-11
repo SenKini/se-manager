@@ -2,10 +2,14 @@ export type ImportKind = 'resource' | 'download' | 'author'
 
 export type ImportMode = 'incremental' | 'overwrite'
 
-export interface ImportErrorRow {
+export interface ImportIssueRow {
   row: number
   message: string
 }
+
+export type ImportErrorRow = ImportIssueRow
+
+export type ImportWarningRow = ImportIssueRow
 
 export interface ImportReport {
   kind: ImportKind
@@ -13,6 +17,9 @@ export interface ImportReport {
   total: number
   valid: number
   errors: ImportErrorRow[]
+  /** Excel 自动类型转换提醒：不阻断导入，只提示核对。 */
+  warnings?: ImportWarningRow[]
+  warning_total?: number
 }
 
 export interface ImportResult extends ImportReport {

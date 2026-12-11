@@ -27,3 +27,8 @@ def applicable_definitions(conn: sqlite3.Connection, type_id: int) -> dict[int, 
         for row in repository.list_fields(conn, candidate):
             definitions.setdefault(int(row["id"]), dict(row))
     return definitions
+
+
+def all_definitions(conn: sqlite3.Connection) -> dict[int, dict[str, Any]]:
+    """全部扩展字段定义，按 id 索引；归档清单导出时把 field_id 换回标签用。"""
+    return {int(row["id"]): dict(row) for row in repository.list_all(conn)}

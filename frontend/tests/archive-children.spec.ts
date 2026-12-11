@@ -24,6 +24,11 @@ vi.mock('@/features/archive/api', () => ({
   previewCodes: vi.fn(),
   precheckArchive: vi.fn(),
   executeArchive: vi.fn(),
+  archiveTemplatePath: vi.fn(() => '/impexp/archive/template'),
+  archiveSheetContent: vi.fn(),
+  exportArchiveSheet: vi.fn(),
+  preflightArchiveSheet: vi.fn(),
+  importArchiveSheet: vi.fn(),
 }))
 
 vi.mock('@/features/author/api', () => ({ listAuthorOptions: vi.fn() }))

@@ -1,3 +1,5 @@
+import { downloadPost } from '@/api/download'
+import { fileToBase64 } from '@/api/files'
 import { api } from '@/api/client'
 
 import type {
@@ -5,6 +7,8 @@ import type {
   ArchiveMode,
   ArchivePrecheck,
   ArchiveResult,
+  ArchiveSheetImport,
+  ArchiveSheetReport,
   ArchiveSubdirListing,
   PreviewCodeItem,
   PreviewCodes,
@@ -36,4 +40,24 @@ export function precheckArchive(
   mode: ArchiveMode = 'incremental',
 ): Promise<ArchivePrecheck> {
   return api.post<ArchivePrecheck>('/archive/precheck', { mode, items })
+}
+
+export function archiveTemplatePath(): string {
+  return '/impexp/archive/template'
+}
+
+export function archiveSheetContent(file: File): Promise<string> {
+  return fileToBase64(file)
+}
+
+export async function exportArchiveSheet(items: ArchiveItemInput[]): Promise<void> {
+  await downloadPost('/impexp/archive/export', { items }, 'archive_list.xlsx')
+}
+
+export function preflightArchiveSheet(content: string): Promise<ArchiveSheetReport> {
+  return api.post<ArchiveSheetReport>('/impexp/archive/preflight', { content })
+}
+
+export function importArchiveSheet(content: string): Promise<ArchiveSheetImport> {
+  return api.post<ArchiveSheetImport>('/impexp/archive/import', { content })
 }

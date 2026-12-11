@@ -5,6 +5,7 @@ from __future__ import annotations
 import sqlite3
 from typing import Any
 
+from se_manager.features.impexp.application import conversions
 from se_manager.features.impexp.application.parsed import (
     Parsed,
     ParsedRow,
@@ -23,6 +24,8 @@ from se_manager.features.impexp.infrastructure.xlsx import read_sheet
 
 def parse(conn: sqlite3.Connection, kind: str, mode: str, content: bytes) -> Parsed:
     sheet = read_sheet(content)
+    if not sheet.rows:
+        raise models.ImportValidationError("工作表里没有数据行")
     columns = models.COLUMNS_BY_KIND[kind]
     mapping = models.header_map(sheet.headers, columns)
     extras_index = {
@@ -32,11 +35,13 @@ def parse(conn: sqlite3.Connection, kind: str, mode: str, content: bytes) -> Par
     }
     context = build(conn, kind, sheet, mapping)
     validator = VALIDATORS[kind]
+    warnings, warning_total = conversions.collect(sheet, columns, mapping)
     rows: list[ParsedRow] = []
     errors: list[dict[str, Any]] = []
     seen: set[str] = set()
     positions: dict[str, int] = {}
-    for offset, raw in enumerate(sheet.rows, start=2):
+    for position, raw in enumerate(sheet.rows):
+        offset = sheet.numbers[position] if position < len(sheet.numbers) else position + 2
         values = {key: common.cell(raw, index) for key, index in mapping.items()}
         extras = {label: common.cell(raw, index) for label, index in extras_index.items()}
         data, extra_payload, issues = validator(context, values, extras)
@@ -55,7 +60,7 @@ def parse(conn: sqlite3.Connection, kind: str, mode: str, content: bytes) -> Par
             if key is not None:
                 positions[key] = len(rows)
             rows.append(ParsedRow(offset, data, extra_payload))
-    return Parsed(kind, mode, len(sheet.rows), rows, errors)
+    return Parsed(kind, mode, len(sheet.rows), rows, errors, warnings, warning_total)
 
 
 VALIDATORS = {

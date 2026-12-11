@@ -1,8 +1,9 @@
-"""导入用的引用表：把中文标签解析成 id（只读，复用各 feature 的 application 查询）。"""
+"""导入用的引用表：把中文标签或 id 解析成 id（只读，复用各 feature 的查询）。"""
 
 from __future__ import annotations
 
 import sqlite3
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -18,20 +19,94 @@ RESOURCE_TYPE_ROOT_ID = 2
 DOWNLOAD_STATUS_ROOT_ID = 1
 CORRECTION_ROOT_ID = 5
 FAVORITE_STATUS_ROOT_ID = 6
-BACKUP_DIR_TYPE_ID = 404
+
+
+@dataclass(frozen=True, slots=True)
+class RefIndex:
+    """一张引用表：标签、别名与 id 都能解析；导出时用 id 反查标签。"""
+
+    by_label: dict[str, int]
+    by_id: dict[int, str]
+    by_folded: dict[str, int]
+
+    @classmethod
+    def from_rows(
+        cls,
+        rows: Sequence[Mapping[str, Any]],
+        *,
+        label_key: str = "label",
+        alt_keys: Sequence[str] = (),
+    ) -> RefIndex:
+        by_label: dict[str, int] = {}
+        by_id: dict[int, str] = {}
+        by_folded: dict[str, int] = {}
+        for row in rows:
+            try:
+                key = int(row["id"])
+            except (KeyError, TypeError, ValueError):
+                continue
+            label = str(row.get(label_key) or "").strip()
+            if not label or key in by_id:
+                continue
+            by_id[key] = label
+            by_label.setdefault(label, key)
+            by_folded.setdefault(label.casefold(), key)
+            for alt in alt_keys:
+                alias = str(row.get(alt) or "").strip()
+                if alias:
+                    by_label.setdefault(alias, key)
+                    by_folded.setdefault(alias.casefold(), key)
+        return cls(by_label=by_label, by_id=by_id, by_folded=by_folded)
+
+    def resolve(self, raw: object) -> int | None:
+        """先按名称/别名匹配，再按数字 id 匹配；两者都不中返回 None。"""
+        text = "" if raw is None else str(raw).strip()
+        if not text:
+            return None
+        found = self.by_label.get(text)
+        if found is not None:
+            return found
+        found = self.by_folded.get(text.casefold())
+        if found is not None:
+            return found
+        if text.isdigit() and int(text) in self.by_id:
+            return int(text)
+        return None
+
+    def label(self, key: object) -> str | None:
+        if key is None or key == "":
+            return None
+        try:
+            return self.by_id.get(int(str(key)))
+        except ValueError:
+            return str(key)
+
+    def options(self) -> tuple[str, ...]:
+        return tuple(self.by_id.values())
 
 
 @dataclass(slots=True)
 class Lookups:
-    resource_types: dict[str, int]
-    resource_type_labels: dict[int, str]
-    author_types: dict[str, int]
-    corrections: dict[str, int]
-    favorite_statuses: dict[str, int]
-    download_statuses: dict[str, int]
-    authors: dict[str, int]
+    resource_types: RefIndex
+    author_types: RefIndex
+    corrections: RefIndex
+    favorite_statuses: RefIndex
+    download_statuses: RefIndex
+    authors: RefIndex
     resources: dict[str, dict[str, Any]]
     downloads: dict[str, dict[str, Any]]
+
+    def ref(self, source: str | None) -> RefIndex | None:
+        if source is None:
+            return None
+        return {
+            "resource_type": self.resource_types,
+            "author_type": self.author_types,
+            "correction": self.corrections,
+            "favorite_status": self.favorite_statuses,
+            "download_status": self.download_statuses,
+            "author": self.authors,
+        }.get(source)
 
     def field_definitions(
         self, conn: sqlite3.Connection, type_id: int
@@ -42,26 +117,27 @@ class Lookups:
 
 
 def build(conn: sqlite3.Connection) -> Lookups:
-    type_rows = resource_queries.type_options(conn)
+    type_rows = [dict(row) for row in resource_queries.type_options(conn)]
     return Lookups(
-        resource_types={str(row["label"]): int(row["id"]) for row in type_rows},
-        resource_type_labels={int(row["id"]): str(row["label"]) for row in type_rows},
-        author_types=_labels(conn, RESOURCE_TYPE_ROOT_ID),
-        corrections=_labels(conn, CORRECTION_ROOT_ID),
-        favorite_statuses=_labels(conn, FAVORITE_STATUS_ROOT_ID),
-        download_statuses=_labels(conn, DOWNLOAD_STATUS_ROOT_ID),
-        authors={str(row["name"]): int(row["id"]) for row in author_queries.list_options(conn)},
+        resource_types=RefIndex.from_rows(type_rows, alt_keys=("key", "value")),
+        author_types=_refs(conn, RESOURCE_TYPE_ROOT_ID),
+        corrections=_refs(conn, CORRECTION_ROOT_ID),
+        favorite_statuses=_refs(conn, FAVORITE_STATUS_ROOT_ID),
+        download_statuses=_refs(conn, DOWNLOAD_STATUS_ROOT_ID),
+        authors=RefIndex.from_rows(
+            [dict(row) for row in author_queries.list_options(conn)], label_key="name"
+        ),
         resources=resource_queries.code_index(conn),
         downloads={str(item["url"]): dict(item) for item in download_queries.export_rows(conn)},
     )
 
 
-def _labels(conn: sqlite3.Connection, root_id: int) -> dict[str, int]:
+def _refs(conn: sqlite3.Connection, root_id: int) -> RefIndex:
     try:
-        rows = dictionary_queries.list_options(conn, root_id)
+        rows = [dict(row) for row in dictionary_queries.list_options(conn, root_id)]
     except Exception:  # 字典大类被删时不阻断导入
-        return {}
-    return {str(row["label"]): int(row["id"]) for row in rows}
+        return RefIndex.from_rows([])
+    return RefIndex.from_rows(rows)
 
 
 def backup_dir(conn: sqlite3.Connection, fallback: str) -> str:

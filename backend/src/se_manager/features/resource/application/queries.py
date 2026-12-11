@@ -107,7 +107,7 @@ def is_root_resource_type(conn: sqlite3.Connection, type_id: int) -> bool:
 
 
 def type_options(conn: sqlite3.Connection) -> list[dict[str, Any]]:
-    """资源类型（含三级）的 id/key/label，供导入导出按中文名解析。"""
+    """资源类型（含三级）的 id/key/value/label，供导入导出按中文名或 id 解析。"""
     return [dict(row) for row in repository.list_type_rows(conn)]
 
 
@@ -137,6 +137,13 @@ def export_rows(
         date_to=date_to,
     )
     codes = {int(row["id"]): str(row["code"]) for row in rows}
+    # 按类型筛选导出时父资源可能不在结果里；仍带上父编号，子行才能原样导回。
+    missing_parents = {
+        int(row["parent_id"])
+        for row in rows
+        if row["parent_id"] is not None and int(row["parent_id"]) not in codes
+    }
+    codes.update(repository.codes_by_ids(conn, missing_parents))
     extras = repository.extras_by_resource(conn, [int(row["id"]) for row in rows])
     items: list[dict[str, Any]] = []
     for row in rows:

@@ -14,6 +14,12 @@ vi.mock('@/api/download', () => ({
   queryString: vi.fn(() => ''),
 }))
 
+vi.mock('@/api/files', () => ({
+  fileToBase64: vi.fn(async () => 'QkFTRTY0'),
+  pickFile: vi.fn(),
+  pickDirectory: vi.fn(),
+}))
+
 vi.mock('@/features/impexp/api', () => ({
   KIND_OPTIONS: [
     { value: 'resource', label: '资源' },
@@ -21,7 +27,6 @@ vi.mock('@/features/impexp/api', () => ({
     { value: 'author', label: '作者' },
   ],
   formatSize: (bytes: number) => bytes + ' B',
-  fileToBase64: vi.fn(async () => 'QkFTRTY0'),
   backupFromError: (cause: unknown) => {
     const details = (cause as { details?: { backup?: string | null } } | null)?.details
     return details?.backup ?? null

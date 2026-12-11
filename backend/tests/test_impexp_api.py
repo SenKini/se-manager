@@ -81,14 +81,22 @@ def test_template_contains_required_headers(client: TestClient) -> None:
     response = client.get("/api/impexp/template", params={"kind": "resource"})
     assert response.status_code == 200
     assert "spreadsheetml" in response.headers["content-type"]
-    workbook = load_workbook(BytesIO(response.content), read_only=True)
-    assert workbook.sheetnames == ["资源", "示例与说明"]
+    workbook = load_workbook(BytesIO(response.content))
+    assert workbook.sheetnames == ["资源", "选项", "说明"]
     assert "标题*" in _headers(response.content)
+    main = workbook["资源"]
+    assert main.column_dimensions["A"].number_format == "@"
+    assert main.column_dimensions["D"].number_format == "@"
+    validations = main.data_validations.dataValidation
+    assert any(str(item.formula1).startswith("opt_") for item in validations)
+    assert workbook["选项"].sheet_state == "hidden"
     notes = [
-        str(cell) for row in workbook["示例与说明"].iter_rows(values_only=True) for cell in row
+        str(cell) for row in workbook["说明"].iter_rows(values_only=True) for cell in row
     ]
     assert any("留空" in text for text in notes)
     assert any("整行覆盖" in text for text in notes)
+    assert any("既可填名称也可填 id" in text for text in notes)
+    assert any("2024/1/1" in text for text in notes)
 
 
 def test_resource_export_import_roundtrip_with_extras(client: TestClient) -> None:

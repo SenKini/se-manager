@@ -10,15 +10,17 @@ from fastapi import APIRouter, Query, Request, Response
 from pydantic import BaseModel, ConfigDict, Field
 
 from se_manager.core.web import get_database
+from se_manager.core.xlsx import simple_sheet
 from se_manager.features.config.application import queries as config_queries
 from se_manager.features.reconcile.application import jobs
 from se_manager.features.reconcile.application.errors import ReconcileInvalidError
 from se_manager.features.reconcile.domain import models
-from se_manager.features.reconcile.infrastructure import repository, xlsx
+from se_manager.features.reconcile.infrastructure import repository
 
 router = APIRouter(prefix="/reconcile", tags=["reconcile"])
 
 XLSX_MEDIA_TYPE = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+DIFF_HEADERS: tuple[str, ...] = ("编号", "标题", "期望路径", "差异")
 
 
 class StartPayload(BaseModel):
@@ -82,10 +84,17 @@ def export_differences(job_id: str, kind: str) -> Response:
     items = jobs.export_items(job_id, normalized)
     stamp = datetime.now().strftime("%Y%m%d_%H%M%S")
     return Response(
-        content=xlsx.export_kind(normalized, items),
+        content=simple_sheet(
+            models.KIND_LABELS.get(normalized, normalized),
+            DIFF_HEADERS,
+            [
+                (item.get("code"), item.get("title"), item.get("path"), item.get("reason"))
+                for item in items
+            ],
+        ),
         media_type=XLSX_MEDIA_TYPE,
         headers={
-            "Content-Disposition": f'attachment; filename="{xlsx.filename(normalized, stamp)}"'
+            "Content-Disposition": f'attachment; filename="reconcile_{normalized}_{stamp}.xlsx"'
         },
     )
 

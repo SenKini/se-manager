@@ -35,6 +35,30 @@ async function readError(response: Response): Promise<ApiError> {
 }
 
 export async function request<T>(path: string, options: RequestOptions = {}): Promise<T> {
+  const response = await send(path, options)
+
+  if (response.status === 204) {
+    return undefined as T
+  }
+
+  return (await response.json()) as T
+}
+
+export interface FileResponse {
+  blob: Blob
+  filename: string | null
+}
+
+/** 二进制响应（xlsx 导出）：错误仍按 JSON 解析，成功时返回文件与下载名。 */
+export async function requestFile(
+  path: string,
+  options: RequestOptions = {},
+): Promise<FileResponse> {
+  const response = await send(path, options)
+  return { blob: await response.blob(), filename: filenameOf(response) }
+}
+
+async function send(path: string, options: RequestOptions): Promise<Response> {
   const headers = new Headers(options.headers)
   let body: BodyInit | undefined
 
@@ -44,16 +68,21 @@ export async function request<T>(path: string, options: RequestOptions = {}): Pr
   }
 
   const response = await fetch('/api' + path, { ...options, headers, body })
-
   if (!response.ok) {
     throw await readError(response)
   }
+  return response
+}
 
-  if (response.status === 204) {
-    return undefined as T
+function filenameOf(response: Response): string | null {
+  const header = response.headers.get('Content-Disposition') ?? ''
+  const match = /filename\*?=(?:UTF-8'')?"?([^";]+)"?/i.exec(header)
+  if (!match?.[1]) return null
+  try {
+    return decodeURIComponent(match[1])
+  } catch {
+    return match[1]
   }
-
-  return (await response.json()) as T
 }
 
 export const api = {

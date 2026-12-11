@@ -1,23 +1,40 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
+import { ElMessage } from 'element-plus'
 
+import { triggerDownload } from '@/api/download'
 import AppShell from '@/components/AppShell.vue'
 import ArchiveBatchDialog from '../components/ArchiveBatchDialog.vue'
 import ArchiveChildEditor from '../components/ArchiveChildEditor.vue'
 import ArchiveReviewTable from '../components/ArchiveReviewTable.vue'
 import ArchiveItemDialog from '../components/ArchiveItemDialog.vue'
 import ArchiveResultDialog from '../components/ArchiveResultDialog.vue'
-import { executeArchive } from '../api'
+import ArchiveSheetDialog from '../components/ArchiveSheetDialog.vue'
+import {
+  archiveSheetContent,
+  archiveTemplatePath,
+  executeArchive,
+  exportArchiveSheet,
+  importArchiveSheet,
+  preflightArchiveSheet,
+} from '../api'
 import { confirmArchive } from '../confirm'
 import { toInput } from '../mapping'
-import { clearBatch, loadBatch, saveBatch } from '../state'
+import { mergeSheetItems } from '../sheet'
+import { clearBatch, loadBatch, saveBatch, MAX_ARCHIVE_ITEMS } from '../state'
 import { pruneItems, removeKeys } from '../useArchiveResult'
 import { useArchiveOptions } from '../useArchiveOptions'
 import { useArchivePrecheck } from '../useArchivePrecheck'
 import { usePreviewCodes } from '../usePreviewCodes'
 import { useUnsavedGuard } from '../useUnsavedGuard'
-import type { ArchiveBatchItem, ArchiveFillFields, ArchiveMode, ArchiveResult } from '../types'
+import type {
+  ArchiveBatchItem,
+  ArchiveFillFields,
+  ArchiveMode,
+  ArchiveResult,
+  ArchiveSheetReport,
+} from '../types'
 
 const router = useRouter()
 const batch = loadBatch()
@@ -52,6 +69,15 @@ const result = ref<ArchiveResult | null>(null)
 const resultVisible = ref(false)
 /** 上一次归档失败的条目：行内给「失败 / 移除」，移完即可重试其余条目（R-030）。 */
 const failedKeys = ref<string[]>([])
+const sheetInput = ref<HTMLInputElement | null>(null)
+const sheetVisible = ref(false)
+const sheetFileName = ref('')
+const sheetReport = ref<ArchiveSheetReport | null>(null)
+const sheetParsing = ref(false)
+const sheetImporting = ref(false)
+const sheetError = ref('')
+let sheetContent = ''
+let sheetRequest = 0
 
 /** 提交范围只认显式勾选：空选不等于全部（R-010）。 */
 const targets = computed(() => selected.value)
@@ -134,6 +160,10 @@ function saveChild(item: ArchiveBatchItem) {
 
 async function submit() {
   if (targets.value.length === 0) return
+  if (targets.value.length > MAX_ARCHIVE_ITEMS) {
+    error.value = `一次最多归档 ${MAX_ARCHIVE_ITEMS} 条，请分批提交。`
+    return
+  }
   const rows = targets.value
   if (mode.value === 'replace' && rows.some((row) => !row.author_id)) {
     error.value = '覆盖归档要求每条都选择作者：会先删除该作者名下的全部资源。'
@@ -188,6 +218,77 @@ function removeItem(key: string) {
   reloadCodes()
 }
 
+function openSheetPicker() {
+  sheetInput.value?.click()
+}
+
+async function onSheetFile(event: Event) {
+  const input = event.target as HTMLInputElement
+  const file = input.files?.[0]
+  input.value = ''
+  if (!file) return
+  const request = ++sheetRequest
+  sheetFileName.value = file.name
+  sheetVisible.value = true
+  sheetReport.value = null
+  sheetError.value = ''
+  sheetParsing.value = true
+  sheetContent = ''
+  try {
+    const content = await archiveSheetContent(file)
+    if (request !== sheetRequest) return
+    sheetContent = content
+    const report = await preflightArchiveSheet(content)
+    if (request !== sheetRequest) return
+    sheetReport.value = report
+  } catch (cause) {
+    if (request === sheetRequest) {
+      sheetError.value = cause instanceof Error ? cause.message : String(cause)
+    }
+  } finally {
+    if (request === sheetRequest) sheetParsing.value = false
+  }
+}
+
+async function applySheet() {
+  if (!sheetReport.value || sheetReport.value.errors.length > 0) return
+  sheetImporting.value = true
+  sheetError.value = ''
+  try {
+    const data = await importArchiveSheet(sheetContent)
+    items.value = mergeSheetItems(items.value, data.items)
+    selected.value = []
+    failedKeys.value = []
+    persist()
+    markDirty()
+    reloadCodes()
+    sheetVisible.value = false
+    ElMessage.success(`已读入 ${data.items.length} 条一级清单`)
+  } catch (cause) {
+    sheetError.value = cause instanceof Error ? cause.message : String(cause)
+  } finally {
+    sheetImporting.value = false
+  }
+}
+
+async function exportSheet() {
+  if (items.value.length === 0) return
+  if (items.value.length > MAX_ARCHIVE_ITEMS) {
+    error.value = `一次最多导出 ${MAX_ARCHIVE_ITEMS} 条，请分批处理。`
+    return
+  }
+  try {
+    await exportArchiveSheet(items.value.map(toInput))
+    ElMessage.success('清单已导出')
+  } catch (cause) {
+    error.value = cause instanceof Error ? cause.message : String(cause)
+  }
+}
+
+function downloadSheetTemplate() {
+  triggerDownload(archiveTemplatePath())
+}
+
 const backToScan = () => router.push({ name: 'archive-scan' })
 
 function goResources() {
@@ -204,6 +305,14 @@ onMounted(() => {
 
 <template>
   <AppShell>
+    <input
+      ref="sheetInput"
+      class="sheet-file"
+      type="file"
+      accept=".xlsx"
+      data-test="archive-sheet-file"
+      @change="onSheetFile"
+    />
     <header class="top">
       <div class="titles">
         <h1>归档 · 确认清单</h1>
@@ -215,6 +324,15 @@ onMounted(() => {
           <el-radio-button value="replace">覆盖作者资源</el-radio-button>
         </el-radio-group>
         <el-button data-test="back-scan" @click="backToScan">返回扫描</el-button>
+        <el-button data-test="archive-sheet-template" :disabled="running" @click="downloadSheetTemplate">模板</el-button>
+        <el-button data-test="archive-sheet-import" :disabled="running" @click="openSheetPicker">导入清单</el-button>
+        <el-button
+          data-test="archive-sheet-export"
+          :disabled="running || items.length === 0"
+          @click="exportSheet"
+        >
+          导出清单
+        </el-button>
         <el-button
           type="primary"
           data-test="execute-archive"
@@ -316,5 +434,24 @@ onMounted(() => {
       @done="goResources"
       @close="finishResult"
     />
+
+    <ArchiveSheetDialog
+      v-model:visible="sheetVisible"
+      :file-name="sheetFileName"
+      :report="sheetReport"
+      :current-count="items.length"
+      :parsing="sheetParsing"
+      :importing="sheetImporting"
+      :error="sheetError"
+      @import="applySheet"
+      @template="downloadSheetTemplate"
+      @retry="openSheetPicker"
+    />
   </AppShell>
 </template>
+
+<style scoped>
+.sheet-file {
+  display: none;
+}
+</style>

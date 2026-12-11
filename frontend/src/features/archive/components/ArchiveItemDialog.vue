@@ -148,7 +148,9 @@ function save() {
 
       <template
         v-if="
-          item && item.child_options.length > 0 && typeHasChildren(typeTree, item.type_id ?? null)
+          item &&
+          item.child_options.length > 0 &&
+          (typeHasChildren(typeTree, item.type_id ?? null) || (item.children?.length ?? 0) > 0)
         "
       >
         <div class="child-head">

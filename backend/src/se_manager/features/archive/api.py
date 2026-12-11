@@ -79,7 +79,7 @@ class ExecutePayload(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     mode: str = models.MODE_INCREMENTAL
-    items: list[ItemPayload] = Field(min_length=1, max_length=200)
+    items: list[ItemPayload] = Field(min_length=1, max_length=models.MAX_ITEMS)
 
 
 @router.get("/subdirs")
