@@ -132,9 +132,9 @@ def test_status_is_all_or_nothing_on_missing_ids(client: TestClient) -> None:
     assert client.get(f"/api/downloads/{record_id}").json()["download_status_id"] == UNDOWNLOADED
 
 
-def test_status_rejects_archived_id(client: TestClient) -> None:
+def test_status_rejects_unknown_id(client: TestClient) -> None:
     created = _create(client, url="https://example.com/old")
-    response = client.post("/api/downloads/status", json={"ids": [created["id"]], "status_id": 103})
+    response = client.post("/api/downloads/status", json={"ids": [created["id"]], "status_id": 999})
 
     assert response.status_code == 400
     assert "下载状态" in response.json()["message"]

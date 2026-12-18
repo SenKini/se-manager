@@ -75,7 +75,7 @@ def _seed_all_kinds(client: TestClient, database: Database, media: Path) -> None
     _resource(client, "缺失的资源", media / "missing-dir")
     (media / "stray-file.txt").write_text("x", encoding="utf-8")
 
-    # 重复编号无法再用 SQL 造出来：incremental.sql 的 idx_resource_code_unique
+    # 重复编号无法再用 SQL 造出来：idx_resource_code_unique
     # 让 resource.code 全局唯一，对账的 duplicate_code 分类因此恒为空（T013）。
     with database.session() as conn:
         conn.execute("PRAGMA foreign_keys = OFF")

@@ -4,7 +4,7 @@
 --   1. 依赖先执行 0001_schema.sql 完成建表。
 --   2. 仅初始化 resource_type 字典数据：
 --      顶级大类 parent_id 为 NULL；其下选项 parent_id 指向所属大类。
---   3. 使用显式固定 id，便于选项通过父 id 关联，也供既有前端逻辑引用。
+--   3. 使用显式固定 id，便于选项通过父 id 关联，也供代码固定引用。
 --   4. 使用 INSERT OR IGNORE 幂等导入：
 --      仅补齐缺失的字典行，不更新、不删除任何已有记录，
 --      避免用户修改过的 label/key/value 等字段在应用启动时被覆盖，
@@ -30,9 +30,8 @@ INSERT OR IGNORE INTO resource_type (id, parent_id, key, value, label) VALUES
 -- 下载状态（父 id = 1）
 -- ------------------------------------------------------------
 INSERT OR IGNORE INTO resource_type (id, parent_id, key, value, label) VALUES
-    (101, 1, NULL, 'pending_download', '待下载'),
-    (102, 1, NULL, 'pending_archive',  '待归档'),
-    (103, 1, NULL, 'archived',         '已归档');
+    (101, 1, NULL, 'undownloaded', '未下载'),
+    (102, 1, NULL, 'downloaded',   '已下载');
 
 -- ------------------------------------------------------------
 -- 资源类型（父 id = 2）
@@ -46,8 +45,7 @@ INSERT OR IGNORE INTO resource_type (id, parent_id, key, value, label) VALUES
 
 -- ------------------------------------------------------------
 -- 二级资源类型（父 id 指向所属一级资源类型）
---   剧集 id 606 为固定 id，key 取 episode（二级资源编号前缀取自身 key），
---   旧库迁移脚本（backend/src/core/legacy-mapper.js）按同一 id 补齐，勿改动。
+--   剧集 id 606 为固定 id，key 取 episode（二级资源编号前缀取自身 key）。
 -- ------------------------------------------------------------
 INSERT OR IGNORE INTO resource_type (id, parent_id, key, value, label) VALUES
     (606, 203, 'episode', 'episode', '剧集');
