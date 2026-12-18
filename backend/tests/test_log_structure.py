@@ -12,7 +12,6 @@ from se_manager.core.config import Settings
 
 COMIC = 201
 UNDOWNLOADED = 101
-DOWNLOADED = 102
 
 
 @pytest.fixture
@@ -61,9 +60,7 @@ def test_status_log_records_both_states(client: TestClient) -> None:
     assert created.status_code == 201, created.text
     record = created.json()
     assert record["download_status_id"] == UNDOWNLOADED
-    marked = client.post(
-        "/api/downloads/status", json={"ids": [record["id"]], "status_id": DOWNLOADED}
-    )
+    marked = client.post("/api/downloads/status", json={"ids": [record["id"]]})
     assert marked.status_code == 200, marked.text
     content = _content(client, "标记已下载")
     before, _, after = content.partition("执行后：")

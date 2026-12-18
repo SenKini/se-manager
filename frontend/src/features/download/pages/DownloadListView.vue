@@ -15,15 +15,13 @@ import { usePagedList } from '@/lib/usePagedList'
 import { useTableSort } from '@/lib/tableSort'
 import { watchDebounced } from '@/lib/watchDebounced'
 
-import ExportButton from '@/components/ExportButton.vue'
 import { listOptions } from '@/features/dictionary/api'
-import { exportPath } from '@/features/impexp/api'
 import { DOWNLOAD_STATUS_ROOT_ID, RESOURCE_TYPE_ROOT_ID } from '@/features/dictionary/types'
+import SheetActions from '@/features/impexp/components/SheetActions.vue'
 import { deleteDownloads, fetchDownloadStats, listDownloads, setDownloadStatus } from '../api'
 import DownloadFilterBar from '../components/DownloadFilterBar.vue'
 import DownloadTable from '../components/DownloadTable.vue'
 import StatusRejectDialog from '../components/StatusRejectDialog.vue'
-import { STATUS_DOWNLOADED, STATUS_UNDOWNLOADED } from '../types'
 import type { DownloadRecord, DownloadSortField, DownloadStats, RejectedItem } from '../types'
 import type { DictNode } from '@/features/dictionary/types'
 
@@ -106,21 +104,21 @@ function openEdit(row: DownloadRecord) {
   void router.push({ name: 'download-edit', params: { id: row.id } })
 }
 
-/** 标记状态：整批处理，任一条不存在就整批不动并列出原因。 */
-async function mark(ids: number[], statusId: number) {
+/** 标记已下载：整批处理，任一条不存在就整批不动并列出原因。 */
+async function mark(ids: number[]) {
   if (ids.length === 0) return
   try {
-    const result = await setDownloadStatus(ids, statusId)
+    const result = await setDownloadStatus(ids)
     if (result.rejected.length > 0) {
       rejected.value = result.rejected
       rejectVisible.value = true
       return
     }
     if (result.updated === 0) {
-      ElMessage.info(`已是「${statusLabel(statusId)}」，无需变更`)
+      ElMessage.info('已是「已下载」，无需变更')
       return
     }
-    ElMessage.success(`已标记 ${result.updated} 条为${statusLabel(statusId)}`)
+    ElMessage.success(`已标记 ${result.updated} 条为已下载`)
     clearSelection()
     await load()
   } catch (cause) {
@@ -128,18 +126,12 @@ async function mark(ids: number[], statusId: number) {
   }
 }
 
-function statusLabel(statusId: number) {
-  return statusId === STATUS_DOWNLOADED ? '已下载' : '未下载'
-}
-
 function markOne(row: DownloadRecord) {
-  const target =
-    row.download_status_id === STATUS_DOWNLOADED ? STATUS_UNDOWNLOADED : STATUS_DOWNLOADED
-  return mark([row.id], target)
+  return mark([row.id])
 }
 
-function markBatch(statusId: number) {
-  return mark(batchIds.value, statusId)
+function markBatch() {
+  return mark(batchIds.value)
 }
 
 async function removeOne(row: DownloadRecord) {
@@ -195,16 +187,17 @@ onMounted(loadOptions)
         <span v-else>共 {{ total }} 条</span>
       </template>
       <el-button :loading="loading" @click="load">刷新</el-button>
-      <ExportButton
-        :path="
-          exportPath('download', {
-            keyword: keyword.trim() || undefined,
-            status_id: statusId ?? undefined,
-            type_id: typeId ?? undefined,
-            date_from: dateRange?.[0],
-            date_to: dateRange?.[1],
-          })
-        "
+      <SheetActions
+        kind="download"
+        :filters="{
+          keyword: keyword.trim() || undefined,
+          status_id: statusId ?? undefined,
+          type_id: typeId ?? undefined,
+          date_from: dateRange?.[0],
+          date_to: dateRange?.[1],
+        }"
+        :export-disabled="total === 0"
+        @imported="load"
       />
       <el-button type="primary" @click="router.push({ name: 'download-new' })">新增记录</el-button>
     </PageHeader>
@@ -250,17 +243,9 @@ onMounted(loadOptions)
           type="primary"
           plain
           :disabled="batchIds.length === 0"
-          @click="markBatch(STATUS_DOWNLOADED)"
+          @click="markBatch"
         >
           标记已下载
-        </el-button>
-        <el-button
-          size="small"
-          plain
-          :disabled="batchIds.length === 0"
-          @click="markBatch(STATUS_UNDOWNLOADED)"
-        >
-          标记未下载
         </el-button>
         <el-button
           size="small"

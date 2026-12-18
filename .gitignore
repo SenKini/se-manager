@@ -1,5 +1,4 @@
 # Python
-.venv/
 __pycache__/
 *.py[cod]
 *.egg-info/
@@ -15,7 +14,6 @@ dist/
 .pip-tracker/
 .tmp/
 .pnpm-store/
-.venv*/
 dshcheck-*/
 
 

@@ -77,12 +77,31 @@ async function chooseSheet(
   await flushPromises()
 }
 
+/** 头部「清单」下拉：模板 / 导入 / 导出三个命令。 */
+async function sheetCommand(
+  wrapper: Awaited<ReturnType<typeof mountWith>>['wrapper'],
+  command: 'template' | 'import' | 'export',
+) {
+  wrapper.findComponent({ name: 'ElDropdown' }).vm.$emit('command', command)
+  await flushPromises()
+}
+
 describe('ArchiveReviewView 清单表格', () => {
+  it('模板、导入、导出收进一个下拉按钮', async () => {
+    saveBatch(batchItem)
+    const { wrapper } = await mountWith(ArchiveReviewView, '/archive/review')
+
+    const labels = wrapper.find('.acts').findAll('button').map((button) => button.text())
+    expect(labels.filter((label) => label.includes('清单'))).toHaveLength(1)
+    expect(labels).not.toContain('模板')
+    expect(labels).not.toContain('导入清单')
+    expect(labels).not.toContain('导出清单')
+  })
+
   it('导出当前清单一级条目', async () => {
     saveBatch(batchItem)
     const { wrapper } = await mountWith(ArchiveReviewView, '/archive/review')
-    await wrapper.find('[data-test="archive-sheet-export"]').trigger('click')
-    await flushPromises()
+    await sheetCommand(wrapper, 'export')
 
     expect(api.exportArchiveSheet).toHaveBeenCalledWith([
       expect.objectContaining({ path: 'D:/arc/Comic.zip', title: 'Comic', type_id: 201 }),
@@ -92,7 +111,7 @@ describe('ArchiveReviewView 清单表格', () => {
   it('下载归档清单模板走统一模板接口', async () => {
     saveBatch(batchItem)
     const { wrapper } = await mountWith(ArchiveReviewView, '/archive/review')
-    await wrapper.find('[data-test="archive-sheet-template"]').trigger('click')
+    await sheetCommand(wrapper, 'template')
     expect(download).toHaveBeenCalledWith('/impexp/archive/template')
   })
 

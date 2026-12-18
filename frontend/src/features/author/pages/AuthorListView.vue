@@ -13,10 +13,9 @@ import { usePagedList } from '@/lib/usePagedList'
 import { useTableSort } from '@/lib/tableSort'
 import { watchDebounced } from '@/lib/watchDebounced'
 
-import ExportButton from '@/components/ExportButton.vue'
 import { listOptions } from '@/features/dictionary/api'
-import { exportPath } from '@/features/impexp/api'
 import { FAVORITE_STATUS_ROOT_ID, RESOURCE_TYPE_ROOT_ID } from '@/features/dictionary/types'
+import SheetActions from '@/features/impexp/components/SheetActions.vue'
 import { deleteAuthors, fetchAuthorStats, listAuthors } from '../api'
 import AuthorBatchDialog from '../components/AuthorBatchDialog.vue'
 import AuthorDeleteDialog from '../components/AuthorDeleteDialog.vue'
@@ -169,14 +168,15 @@ onMounted(loadOptions)
         <span v-else>共 {{ total }} 位</span>
       </template>
       <el-button :loading="loading" @click="load">刷新</el-button>
-      <ExportButton
-        :path="
-          exportPath('author', {
-            keyword: keyword.trim() || undefined,
-            status_id: favoriteStatusId ?? undefined,
-            type_id: typeId ?? undefined,
-          })
-        "
+      <SheetActions
+        kind="author"
+        :filters="{
+          keyword: keyword.trim() || undefined,
+          status_id: favoriteStatusId ?? undefined,
+          type_id: typeId ?? undefined,
+        }"
+        :export-disabled="total === 0"
+        @imported="load"
       />
       <el-button type="primary" @click="openCreate">新增作者</el-button>
     </PageHeader>

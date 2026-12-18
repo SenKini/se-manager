@@ -1,6 +1,6 @@
 """构建 PyInstaller onefile 单文件桌面程序。
 
-用法：python packaging/pyinstaller/build.py [--skip-web]
+用法：python scripts/py.py packaging/pyinstaller/build.py [--skip-web]
 产物：build/pyinstaller/se-manager-<版本号>.exe（单个 exe，内含前端产物、迁移脚本、
 .NET 加载配置与 Python 运行时）
 """
@@ -93,10 +93,7 @@ def run(command: list[str], cwd: Path = REPO_ROOT) -> None:
 
 def ensure_pyinstaller() -> None:
     if importlib.util.find_spec("PyInstaller") is None:
-        raise SystemExit(
-            "未安装 PyInstaller，请先运行: "
-            'backend/.venv/Scripts/python -m pip install -e "backend[packaging]"'
-        )
+        raise SystemExit("未安装 PyInstaller，请先运行: python scripts/setup_backend.py")
 
 
 def ensure_icon() -> None:
@@ -226,7 +223,8 @@ def ensure_medium_integrity() -> None:
         "请先在普通 PowerShell 执行（只需一次）：\n"
         f'  icacls "{sys.executable}" /setintegritylevel Medium\n'
         f'  icacls "{OUTPUT_DIR}" /setintegritylevel Medium\n'
-        "然后重新运行 python packaging/pyinstaller/build.py。详见 packaging/pyinstaller/README.md。"
+        "然后重新运行 python scripts/py.py packaging/pyinstaller/build.py。"
+        "详见 packaging/pyinstaller/README.md。"
     )
 
 

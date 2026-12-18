@@ -3,7 +3,6 @@ import type { ImportResult } from '../types'
 
 const visible = defineModel<boolean>({ required: true })
 defineProps<{ result: ImportResult | null }>()
-const emit = defineEmits<{ (event: 'go'): void }>()
 </script>
 
 <template>
@@ -25,7 +24,6 @@ const emit = defineEmits<{ (event: 'go'): void }>()
     </div>
     <template #footer>
       <el-button @click="visible = false">关闭</el-button>
-      <el-button type="primary" @click="emit('go')">查看资源列表</el-button>
     </template>
   </el-dialog>
 </template>

@@ -6,9 +6,8 @@
 
 ## 前置条件
 
-- 后端依赖：`python scripts/setup_backend.py`（建 `backend/.venv`）
-- 打包依赖（PyInstaller + pywebview）：
-  `backend/.venv/Scripts/python -m pip install -e "backend[packaging]"`
+- 后端依赖（含 dev、打包依赖，装到仓库内 `.pysite/`）：
+  `python scripts/setup_backend.py`
 - 前端依赖：`cd frontend && pnpm install`
 - Windows 10/11 自带 WebView2 运行时（Win7/8 需另装 Evergreen Runtime）
 - 不需要 MSVC：PyInstaller 的 bootloader 是预编译好的 wheel，构建只做打包不属于编译
@@ -16,8 +15,8 @@
 ## 构建
 
 ```bash
-python packaging/pyinstaller/build.py             # 先构建 frontend/dist，再生成单文件 exe
-python packaging/pyinstaller/build.py --skip-web  # 复用已有 frontend/dist
+python scripts/py.py packaging/pyinstaller/build.py            # 先构建 frontend/dist，再生成单文件 exe
+python scripts/py.py packaging/pyinstaller/build.py --skip-web # 复用已有 frontend/dist
 ```
 
 打包入口只有这一个 Python 脚本：它直接调 `node` 跑 Vite 编译前端，不经过 pnpm/npm；
@@ -95,14 +94,15 @@ icacls "build\pyinstaller\se-manager-<版本号>.exe" /setintegritylevel Medium
 ```
 
 任何一步失败都会**直接中断构建**，不会悄悄产出打不开的 exe。如果报“打包进程运行在 Low”，说明
-`backend\.venv\Scripts\python.exe` 本身继承了 Low 标签（虚拟环境建在 Low 目录里），在普通 PowerShell 执行一次：
+用来打包的本机 `python.exe` 本身继承了 Low 标签，在普通 PowerShell 执行一次
+（用 `where python` 查它的完整路径）：
 
 ```powershell
-icacls "backend\.venv\Scripts\python.exe" /setintegritylevel Medium
+icacls "<python.exe 的完整路径>" /setintegritylevel Medium
 icacls "build\pyinstaller" /setintegritylevel Medium
 ```
 
-然后重新 `python packaging/pyinstaller/build.py`。**已经拷到别处的 exe 也要对目标文件执行一次**再双击；
+然后重新 `python scripts/py.py packaging/pyinstaller/build.py`。**已经拷到别处的 exe 也要对目标文件执行一次**再双击；
 注意“移动”会保留原标签，而“复制”到普通目录会重新继承（通常是 Medium）。
 
 ## 已知限制

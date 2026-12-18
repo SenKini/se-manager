@@ -34,9 +34,9 @@ export function updateDownload(
   return api.patch<DownloadRecord>(`/downloads/${id}`, payload)
 }
 
-/** 批量标记为未下载 / 已下载（不带路径，也不参与归档）。 */
-export function setDownloadStatus(ids: number[], statusId: number): Promise<DownloadStatusResult> {
-  return api.post<DownloadStatusResult>('/downloads/status', { ids, status_id: statusId })
+/** 批量标记为已下载（不带路径，也不参与归档）。 */
+export function setDownloadStatus(ids: number[]): Promise<DownloadStatusResult> {
+  return api.post<DownloadStatusResult>('/downloads/status', { ids })
 }
 
 export function deleteDownloads(ids: number[]): Promise<DownloadDeleteResult> {

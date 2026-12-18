@@ -1,7 +1,7 @@
 """桌面入口：本地起 HTTP 服务，用系统 WebView 打开前端窗口。
 
 打包产物（PyInstaller onefile 单文件）双击即走这里；开发态用
-`python -m se_manager.desktop` 预览窗口（先在 `frontend` 下构建前端）。
+`python scripts/py.py se_manager.desktop` 预览窗口（先在 `frontend` 下构建前端）。
 """
 
 from __future__ import annotations

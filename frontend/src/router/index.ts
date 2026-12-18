@@ -86,11 +86,6 @@ export const routes: RouteRecordRaw[] = [
     component: () => import('@/features/field/pages/FieldListView.vue'),
   },
   {
-    path: '/import',
-    name: 'import',
-    component: () => import('@/features/impexp/pages/ImportView.vue'),
-  },
-  {
     path: '/logs',
     name: 'logs',
     component: () => import('@/features/log/pages/LogListView.vue'),

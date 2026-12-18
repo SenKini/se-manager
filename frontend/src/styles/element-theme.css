@@ -58,6 +58,11 @@
   font-size: 12.5px;
 }
 
+/* 页头操作区的下拉触发器：与同一行的按钮同高（组件库默认上移 1px） */
+.acts .el-dropdown {
+  margin-top: 0;
+}
+
 /* 侧栏菜单 */
 .el-menu.nav {
   --el-menu-bg-color: transparent;

@@ -4,7 +4,6 @@ import { useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 
 import AppShell from '@/components/AppShell.vue'
-import ExportButton from '@/components/ExportButton.vue'
 import ListAlerts from '@/components/ListAlerts.vue'
 import PageHeader from '@/components/PageHeader.vue'
 import PagerFooter from '@/components/PagerFooter.vue'
@@ -14,7 +13,7 @@ import { useSelectAll } from '@/lib/selectAll'
 import { useTableSort } from '@/lib/tableSort'
 import { watchDebounced } from '@/lib/watchDebounced'
 
-import { exportPath } from '@/features/impexp/api'
+import SheetActions from '@/features/impexp/components/SheetActions.vue'
 import { deleteResources, listResources, openResource } from '../api'
 import ResourceBatchBar from '../components/ResourceBatchBar.vue'
 import ResourceCardGrid from '../components/ResourceCardGrid.vue'
@@ -159,17 +158,18 @@ async function remove(row: Resource) {
     <PageHeader title="资源">
       <template #sub>共 {{ total }} 条一级资源</template>
       <el-button :loading="loading" @click="load">刷新</el-button>
-      <ExportButton
-        :path="
-          exportPath('resource', {
-            keyword: keyword.trim() || undefined,
-            type_id: typeId ?? undefined,
-            author_id: authorId ?? undefined,
-            correction_id: correctionId ?? undefined,
-            date_from: dateRange?.[0],
-            date_to: dateRange?.[1],
-          })
-        "
+      <SheetActions
+        kind="resource"
+        :filters="{
+          keyword: keyword.trim() || undefined,
+          type_id: typeId ?? undefined,
+          author_id: authorId ?? undefined,
+          correction_id: correctionId ?? undefined,
+          date_from: dateRange?.[0],
+          date_to: dateRange?.[1],
+        }"
+        :export-disabled="total === 0"
+        @imported="load"
       />
       <el-button type="primary" @click="goNew">新增资源</el-button>
     </PageHeader>

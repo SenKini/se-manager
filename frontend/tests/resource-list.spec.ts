@@ -159,7 +159,8 @@ describe('ResourceListView', () => {
       .vm.$emit('update:modelValue', ['2024-01-01', '2024-01-31'])
     await flushPromises()
 
-    await wrapper.find('[data-test="export"]').trigger('click')
+    wrapper.findComponent({ name: 'ElDropdown' }).vm.$emit('command', 'export')
+    await flushPromises()
 
     const calls = download.mock.calls
     const path = String(calls[calls.length - 1]?.[0] ?? '')

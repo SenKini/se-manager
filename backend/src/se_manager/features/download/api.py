@@ -50,10 +50,6 @@ class IdsPayload(BaseModel):
     ids: list[int] = Field(min_length=1, max_length=200)
 
 
-class StatusPayload(IdsPayload):
-    status_id: int
-
-
 @router.get("")
 def list_downloads(
     request: Request,
@@ -121,10 +117,7 @@ def delete_downloads(request: Request, payload: IdsPayload) -> dict[str, Any]:
 
 
 @router.post("/status")
-def set_download_status(request: Request, payload: StatusPayload) -> dict[str, Any]:
-    """批量标记为「未下载」或「已下载」（不带路径、不进归档）。"""
-    try:
-        with get_database(request).transaction() as conn:
-            return transitions.set_status(conn, payload.ids, payload.status_id)
-    except models.DownloadValidationError as error:
-        raise DownloadValidationError(str(error)) from error
+def mark_downloaded(request: Request, payload: IdsPayload) -> dict[str, Any]:
+    """批量标记为「已下载」（不带路径、不进归档）。"""
+    with get_database(request).transaction() as conn:
+        return transitions.set_status(conn, payload.ids)

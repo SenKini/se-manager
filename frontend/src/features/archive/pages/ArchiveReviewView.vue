@@ -289,6 +289,13 @@ function downloadSheetTemplate() {
   triggerDownload(archiveTemplatePath())
 }
 
+/** 模板、导入、导出共用头部一个下拉按钮，避免三个平级按钮占满操作区。 */
+function onSheetCommand(command: 'template' | 'import' | 'export') {
+  if (command === 'template') downloadSheetTemplate()
+  else if (command === 'import') openSheetPicker()
+  else void exportSheet()
+}
+
 const backToScan = () => router.push({ name: 'archive-scan' })
 
 function goResources() {
@@ -324,15 +331,28 @@ onMounted(() => {
           <el-radio-button value="replace">覆盖作者资源</el-radio-button>
         </el-radio-group>
         <el-button data-test="back-scan" @click="backToScan">返回扫描</el-button>
-        <el-button data-test="archive-sheet-template" :disabled="running" @click="downloadSheetTemplate">模板</el-button>
-        <el-button data-test="archive-sheet-import" :disabled="running" @click="openSheetPicker">导入清单</el-button>
-        <el-button
-          data-test="archive-sheet-export"
-          :disabled="running || items.length === 0"
-          @click="exportSheet"
-        >
-          导出清单
-        </el-button>
+        <el-dropdown trigger="click" @command="onSheetCommand">
+          <el-button data-test="archive-sheet-menu" :disabled="running">
+            清单<span class="caret" />
+          </el-button>
+          <template #dropdown>
+            <el-dropdown-menu>
+              <el-dropdown-item command="template" data-test="archive-sheet-template">
+                下载模板
+              </el-dropdown-item>
+              <el-dropdown-item command="import" data-test="archive-sheet-import">
+                导入清单
+              </el-dropdown-item>
+              <el-dropdown-item
+                command="export"
+                data-test="archive-sheet-export"
+                :disabled="items.length === 0"
+              >
+                导出清单
+              </el-dropdown-item>
+            </el-dropdown-menu>
+          </template>
+        </el-dropdown>
         <el-button
           type="primary"
           data-test="execute-archive"

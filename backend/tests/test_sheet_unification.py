@@ -143,9 +143,7 @@ def test_download_blank_status_keeps_existing_value_on_update(client: TestClient
     created = client.post(
         "/api/downloads", json={"url": "https://example.com/keep.zip"}
     ).json()
-    client.post(
-        "/api/downloads/status", json={"ids": [created["id"]], "status_id": 102}
-    )
+    client.post("/api/downloads/status", json={"ids": [created["id"]]})
     result = _upload(
         client,
         "download",

@@ -156,11 +156,11 @@ describe('DownloadListView 标记状态', () => {
     await rowButton(wrapper, '标记已下载')?.trigger('click')
     await flushPromises()
 
-    expect(downloadMock.setDownloadStatus).toHaveBeenCalledWith([1], 102)
+    expect(downloadMock.setDownloadStatus).toHaveBeenCalledWith([1])
     expect(downloadMock.listDownloads).toHaveBeenCalledTimes(2)
   })
 
-  it('已下载的行点「标记未下载」发 101', async () => {
+  it('已下载的行不再提供标记按钮', async () => {
     downloadMock.listDownloads.mockResolvedValue({
       items: [record({ download_status_id: 102, status_label: '已下载' })],
       total: 1,
@@ -169,10 +169,9 @@ describe('DownloadListView 标记状态', () => {
     })
     const wrapper = await mountPage()
 
-    await rowButton(wrapper, '标记未下载')?.trigger('click')
-    await flushPromises()
-
-    expect(downloadMock.setDownloadStatus).toHaveBeenCalledWith([1], 101)
+    const labels = wrapper.find('.tablewrap').findAll('button').map((button) => button.text())
+    expect(labels).not.toContain('标记已下载')
+    expect(labels).not.toContain('标记未下载')
   })
 
   it('批量标记带上全部勾选的 id', async () => {
@@ -188,7 +187,7 @@ describe('DownloadListView 标记状态', () => {
     await batchButton(wrapper, '标记已下载')?.trigger('click')
     await flushPromises()
 
-    expect(downloadMock.setDownloadStatus).toHaveBeenCalledWith([1, 2], 102)
+    expect(downloadMock.setDownloadStatus).toHaveBeenCalledWith([1, 2])
   })
 
   it('整批被拒时弹窗列出原因，不改列表', async () => {

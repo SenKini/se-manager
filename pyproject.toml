@@ -3,3 +3,4 @@
 
 [tool.pytest.ini_options]
 testpaths = ["backend/tests"]
+pythonpath = [".pysite", "backend/src"]

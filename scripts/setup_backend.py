@@ -1,7 +1,7 @@
-"""创建 backend/.venv 并以可编辑模式安装后端（含 dev 依赖）。
+"""用本机 Python 把后端依赖装到项目内 .pysite，不创建虚拟环境。
 
-全程用 Python 自己跑 pip，不经过任何包管理器包装层。装在 backend 下，
-前后端各有一套依赖与启动方式。
+依赖清单唯一来源是 backend/pyproject.toml；运行本脚本的 Python 就是之后
+运行项目所用的解释器，装出来的包只落在仓库里，不写进系统 site-packages。
 """
 
 from __future__ import annotations
@@ -9,53 +9,43 @@ from __future__ import annotations
 import os
 import subprocess
 import sys
+import tomllib
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 BACKEND = REPO_ROOT / "backend"
-IS_WINDOWS = sys.platform == "win32"
-VENV_DIR = BACKEND / ".venv"
-VENV_PYTHON = (
-    VENV_DIR / ("Scripts" if IS_WINDOWS else "bin") / ("python.exe" if IS_WINDOWS else "python")
-)
+SITE_DIR = REPO_ROOT / ".pysite"
 
 
-def base_python() -> str:
-    """建 venv 用的解释器；本机装了多个版本时可用 SE_PYTHON 指定。"""
-    return os.environ.get("SE_PYTHON") or sys.executable
+def requirements() -> list[str]:
+    """读 pyproject 的 dependencies 与全部 optional-dependencies，去重保序。"""
+    data = tomllib.loads((BACKEND / "pyproject.toml").read_text(encoding="utf-8"))
+    project = data["project"]
+    items = list(project.get("dependencies", []))
+    for group in project.get("optional-dependencies", {}).values():
+        items.extend(group)
+    return list(dict.fromkeys(items))
 
 
 def run(command: list[str]) -> None:
     print("+ " + " ".join(command))
     env = {**os.environ, "PIP_DISABLE_PIP_VERSION_CHECK": "1", "PIP_NO_INPUT": "1"}
-    result = subprocess.run(
-        command,
-        cwd=BACKEND,
-        stdin=subprocess.DEVNULL,
-        check=False,
-        env=env,
-    )
+    result = subprocess.run(command, cwd=REPO_ROOT, stdin=subprocess.DEVNULL, check=False, env=env)
     if result.returncode != 0:
         raise SystemExit(result.returncode)
 
 
 def main() -> int:
-    if not VENV_PYTHON.exists():
-        run([base_python(), "-m", "venv", str(VENV_DIR)])
-    run([str(VENV_PYTHON), "-m", "pip", "install", "--upgrade", "pip"])
-    # 先装构建后端，再用 --no-build-isolation 做可编辑安装：pip 的隔离构建环境
-    # 在某些受限沙箱/公司网络下会卡住，而 hatchling 本身很轻量。
-    run([str(VENV_PYTHON), "-m", "pip", "install", "hatchling>=1.26", "editables"])
     run(
         [
-            str(VENV_PYTHON),
+            sys.executable,
             "-m",
             "pip",
             "install",
-            "--no-build-isolation",
-            "-e",
-            ".[dev]",
-            "--no-input",
+            "--target",
+            str(SITE_DIR),
+            "--upgrade",
+            *requirements(),
         ]
     )
     return 0

@@ -1,5 +1,11 @@
 export type ImportKind = 'resource' | 'download' | 'author'
 
+export const KIND_TITLES: Record<ImportKind, string> = {
+  resource: '资源',
+  download: '下载记录',
+  author: '作者',
+}
+
 export type ImportMode = 'incremental' | 'overwrite'
 
 export interface ImportIssueRow {

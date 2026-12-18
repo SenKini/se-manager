@@ -4,12 +4,6 @@ import { queryString } from '@/api/download'
 
 import type { ExportFilters, ImportKind, ImportMode, ImportReport, ImportResult } from './types'
 
-export const KIND_OPTIONS: { value: ImportKind; label: string }[] = [
-  { value: 'resource', label: '资源' },
-  { value: 'download', label: '下载记录' },
-  { value: 'author', label: '作者' },
-]
-
 export function templatePath(kind: ImportKind): string {
   return '/impexp/template' + queryString({ kind })
 }

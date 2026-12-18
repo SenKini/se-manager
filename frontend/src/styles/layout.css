@@ -186,6 +186,16 @@
   color: var(--mute-2);
 }
 
+/* 下拉按钮尾部的小三角（按钮文字里不带图标字体） */
+.caret {
+  display: inline-block;
+  margin-left: 6px;
+  border-top: 4px solid currentColor;
+  border-right: 4px solid transparent;
+  border-left: 4px solid transparent;
+  vertical-align: middle;
+}
+
 /* 左右分栏工作区（字典、字段、归档扫描共用同一套面板语言） */
 .workspace {
   display: grid;
