@@ -51,6 +51,23 @@ def assign_covers(
     return {"updated": updated, "skipped": skipped}
 
 
+def find_auto_cover(path: Path) -> Path | None:
+    """按资源自身形态找封面：目录取目录内首图，文件取同目录同名图。"""
+    if not path.exists():
+        return None
+    if path.is_dir():
+        directory, stem = path, None
+    else:
+        directory, stem = path.parent, path.stem
+    try:
+        candidates = _candidates(directory, stem)
+    except OSError:
+        return None
+    if not candidates:
+        return None
+    return min(candidates, key=lambda item: item.name.lower()).resolve()
+
+
 def find_cover(
     conn: sqlite3.Connection, row: sqlite3.Row, mode: CoverMode
 ) -> tuple[Path | None, str]:
