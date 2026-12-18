@@ -5,6 +5,7 @@ import { ElMessage } from 'element-plus'
 
 import { triggerDownload } from '@/api/download'
 import AppShell from '@/components/AppShell.vue'
+import { downloadErrorSheet } from '@/features/impexp/api'
 import ArchiveBatchDialog from '../components/ArchiveBatchDialog.vue'
 import ArchiveChildEditor from '../components/ArchiveChildEditor.vue'
 import ArchiveReviewTable from '../components/ArchiveReviewTable.vue'
@@ -40,6 +41,11 @@ const router = useRouter()
 const batch = loadBatch()
 const items = ref<ArchiveBatchItem[]>(batch?.items ?? [])
 const selected = ref<ArchiveBatchItem[]>([])
+interface ReviewTableHandle {
+  setSelection: (keys: string[]) => Promise<void> | void
+}
+const reviewTable = ref<ReviewTableHandle | null>(null)
+const precheckErrors = ref<Record<string, string>>({})
 const { codes, childCodes, refresh: refreshCodes } = usePreviewCodes()
 const archiveCheck = useArchivePrecheck()
 const { markDirty, markClean } = useUnsavedGuard()
@@ -107,6 +113,34 @@ function selectAllRows() {
 function clearRows() {
   selected.value = []
   reloadCodes()
+  void reviewTable.value?.setSelection([])
+}
+
+/** 按 key 重新勾选表格行并同步勾选状态（供失败重试与编辑后保留勾选）。 */
+function selectKeys(keys: string[]) {
+  const wanted = new Set(keys)
+  selected.value = items.value.filter((row) => wanted.has(row.key))
+  reloadCodes()
+  void reviewTable.value?.setSelection(selected.value.map((row) => row.key))
+}
+
+function syncTableSelection() {
+  void reviewTable.value?.setSelection(selected.value.map((row) => row.key))
+}
+
+function clearPrecheckErrors(keys: string[]) {
+  if (keys.length === 0) return
+  const next = { ...precheckErrors.value }
+  let changed = false
+  for (const key of keys) {
+    if (key in next) {
+      delete next[key]
+      changed = true
+    }
+  }
+  if (!changed) return
+  precheckErrors.value = next
+  if (Object.keys(next).length === 0 && error.value.startsWith('预检未通过')) error.value = ''
 }
 
 function onSelectionChange(rows: ArchiveBatchItem[]) {
@@ -116,6 +150,8 @@ function onSelectionChange(rows: ArchiveBatchItem[]) {
 
 function applyFill(fields: ArchiveFillFields) {
   if (selected.value.length === 0) return
+  const keys = selected.value.map((row) => row.key)
+  clearPrecheckErrors(keys)
   selected.value = selected.value.map((row) => ({
     ...row,
     type_id: fields.type_id ?? row.type_id,
@@ -127,6 +163,7 @@ function applyFill(fields: ArchiveFillFields) {
   syncItems(selected.value)
   markDirty()
   reloadCodes()
+  syncTableSelection()
 }
 
 function syncItems(rows: ArchiveBatchItem[]) {
@@ -140,10 +177,12 @@ function openEditor(row: ArchiveBatchItem) {
 }
 
 function saveItem(row: ArchiveBatchItem) {
+  clearPrecheckErrors([row.key])
   items.value = items.value.map((item) => (item.key === row.key ? row : item))
   selected.value = selected.value.map((item) => (item.key === row.key ? row : item))
   markDirty()
   reloadCodes()
+  syncTableSelection()
 }
 
 function openChildEditor(item: ArchiveBatchItem, name: string) {
@@ -152,10 +191,12 @@ function openChildEditor(item: ArchiveBatchItem, name: string) {
 }
 
 function saveChild(item: ArchiveBatchItem) {
+  clearPrecheckErrors([item.key])
   items.value = items.value.map((row) => (row.key === item.key ? item : row))
-  syncItems([item])
+  selected.value = selected.value.map((row) => (row.key === item.key ? item : row))
   markDirty()
   reloadCodes()
+  syncTableSelection()
 }
 
 async function submit() {
@@ -172,11 +213,23 @@ async function submit() {
   running.value = true
   error.value = ''
   failedKeys.value = []
+  precheckErrors.value = {}
   const payload = rows.map((item) => toInput(item))
   try {
     const preview = await archiveCheck.run(mode.value, payload)
+    const issueByKey: Record<string, string> = {}
+    for (const issue of preview.issues) {
+      const row = rows[issue.index]
+      if (row) issueByKey[row.key] = issue.reason
+    }
+    precheckErrors.value = issueByKey
     if (!preview.ok) {
-      error.value = archiveCheck.issues.value.join('；')
+      error.value = archiveCheck.issues.value.length
+        ? '预检未通过：' + archiveCheck.issues.value.join('；')
+        : '预检未通过'
+      const keep = new Set(selected.value.map((row) => row.key))
+      for (const key of Object.keys(issueByKey)) keep.add(key)
+      selectKeys([...keep])
       return
     }
     if (!(await confirmArchive(mode.value, rows, preview.replace))) return
@@ -196,11 +249,12 @@ function finishResult() {
   const outcome = pruneItems(items.value, submitted.value, result.value)
   items.value = outcome.items
   failedKeys.value = outcome.failedKeys
-  selected.value = []
+  precheckErrors.value = {}
   submitted.value = []
+  // 失败项自动重新勾选：修正后直接点「开始归档」即可重试。
+  selectKeys(outcome.failedKeys)
   persist()
   markClean()
-  reloadCodes()
   result.value = null
 }
 
@@ -211,11 +265,12 @@ function persist() {
 }
 
 function removeItem(key: string) {
+  clearPrecheckErrors([key])
   items.value = removeKeys(items.value, [key])
   failedKeys.value = failedKeys.value.filter((item) => item !== key)
   selected.value = selected.value.filter((row) => row.key !== key)
   persist()
-  reloadCodes()
+  selectKeys(selected.value.map((row) => row.key))
 }
 
 function openSheetPicker() {
@@ -226,6 +281,10 @@ async function onSheetFile(event: Event) {
   const input = event.target as HTMLInputElement
   const file = input.files?.[0]
   input.value = ''
+  await loadSheetFile(file ?? null)
+}
+
+async function loadSheetFile(file: File | null) {
   if (!file) return
   const request = ++sheetRequest
   sheetFileName.value = file.name
@@ -268,6 +327,19 @@ async function applySheet() {
     sheetError.value = cause instanceof Error ? cause.message : String(cause)
   } finally {
     sheetImporting.value = false
+  }
+}
+
+async function exportSheetErrors() {
+  if (!sheetContent) return
+  const errors = sheetReport.value?.errors.length
+    ? sheetReport.value.errors.map((item) => ({ row: item.row, message: item.message }))
+    : [{ row: null, message: sheetError.value || '导入失败' }]
+  try {
+    await downloadErrorSheet(sheetContent, errors, 'archive_errors.xlsx')
+    ElMessage.success('已导出带错误信息的表格，修正后可直接拖回')
+  } catch (cause) {
+    sheetError.value = cause instanceof Error ? cause.message : String(cause)
   }
 }
 
@@ -387,6 +459,7 @@ onMounted(() => {
       </div>
       <ArchiveReviewTable
         v-else
+        ref="reviewTable"
         :items="items"
         :codes="codes"
         :child-codes="childCodes"
@@ -394,6 +467,7 @@ onMounted(() => {
         :author-options="authorOptions"
         :correction-options="correctionOptions"
         :failed-keys="failedKeys"
+        :precheck-errors="precheckErrors"
         @selection-change="onSelectionChange"
         @edit="openEditor"
         @edit-child="openChildEditor"
@@ -466,6 +540,8 @@ onMounted(() => {
       @import="applySheet"
       @template="downloadSheetTemplate"
       @retry="openSheetPicker"
+      @export-errors="exportSheetErrors"
+      @file="loadSheetFile"
     />
   </AppShell>
 </template>

@@ -1,4 +1,4 @@
-import { ApiError } from '@/api/client'
+import { ApiError } from '@/lib/apiError'
 import { blankToNull } from '@/lib/text'
 
 import type { ExtraInput } from './types'
@@ -15,6 +15,15 @@ export function describeSaveError(cause: unknown): string {
     return SAVE_ERROR_HINTS[cause.code] ?? cause.message
   }
   return cause instanceof Error ? cause.message : String(cause)
+}
+
+/** 从选中的文件或目录路径推默认标题：文件去掉扩展名，目录保留原名。 */
+export function titleFromPickedPath(path: string, kind: 'file' | 'dir'): string {
+  const name = path.replace(/[\\/]+$/, '').split(/[\\/]/).pop() ?? ''
+  if (!name) return ''
+  if (kind === 'dir') return name
+  const dot = name.lastIndexOf('.')
+  return dot > 0 ? name.slice(0, dot) : name
 }
 
 /** 表单里可选的字典项：类型、作者、修正情况都用这个形状。 */

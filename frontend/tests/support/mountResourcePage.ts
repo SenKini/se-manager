@@ -8,7 +8,7 @@ import type { RouteRecordRaw } from 'vue-router'
 const blank = { template: '<div />' }
 
 /** 资源列表与二级资源页共用的路由表。 */
-export function resourceRoutes(): RouteRecordRaw[] {
+function resourceRoutes(): RouteRecordRaw[] {
   return [
     { path: '/resources', name: 'resources', component: blank },
     { path: '/resources/new', name: 'resource-new', component: blank },

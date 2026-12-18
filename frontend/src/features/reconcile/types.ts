@@ -5,10 +5,10 @@ export const DIR_TYPE_RESOURCE = 402
 
 export const KIND_ALL = 'all' as const
 export const KIND_FILE_MISSING = 'file_missing'
-export const KIND_UNREGISTERED = 'unregistered_file'
-export const KIND_DUPLICATE_CODE = 'duplicate_code'
-export const KIND_SEQUENCE = 'sequence_anomaly'
-export const KIND_ORPHAN_EXTRA = 'orphan_extra'
+const KIND_UNREGISTERED = 'unregistered_file'
+const KIND_DUPLICATE_CODE = 'duplicate_code'
+const KIND_SEQUENCE = 'sequence_anomaly'
+const KIND_ORPHAN_EXTRA = 'orphan_extra'
 
 export const KIND_ORDER = [
   KIND_FILE_MISSING,
@@ -18,7 +18,7 @@ export const KIND_ORDER = [
   KIND_ORPHAN_EXTRA,
 ] as const
 
-export type DiffKind = (typeof KIND_ORDER)[number]
+type DiffKind = (typeof KIND_ORDER)[number]
 export type DiffKindFilter = DiffKind | typeof KIND_ALL
 
 export const KIND_LABELS: Record<DiffKindFilter, string> = {
@@ -30,14 +30,14 @@ export const KIND_LABELS: Record<DiffKindFilter, string> = {
   orphan_extra: '孤儿扩展值',
 }
 
-export type JobStatus = 'running' | 'done' | 'cancelled' | 'failed'
+type JobStatus = 'running' | 'done' | 'cancelled' | 'failed'
 
-export interface TypeLabel {
+interface TypeLabel {
   id: number
   label: string
 }
 
-export interface ReconcileScope {
+interface ReconcileScope {
   dir_type_id: number
   type_ids: number[]
   all_types: boolean

@@ -11,7 +11,7 @@ from se_manager.core.values import optional_text
 from se_manager.features.field.application import queries as field_queries
 from se_manager.features.field.domain.models import FieldValidationError, parse_value
 from se_manager.core.logstore import write_log
-from se_manager.features.resource.application import logs as resource_logs
+from se_manager.features.resource.application import covers, logs as resource_logs
 from se_manager.features.resource.application import placement, queries, validation
 from se_manager.features.resource.application.codes import allocate_code, note_code
 from se_manager.features.resource.application.errors import ValidationError, translate_conflicts
@@ -41,6 +41,15 @@ def create_resource(
     move_file: bool = False,
 ) -> dict[str, Any]:
     _validate_new(conn, type_id, author_id, correction_id, parent_id)
+    # 自动封面必须在搬移/改名前按源路径查找，否则同目录同名图或目录首图就找不到了。
+    source_path = _normalize_path(file_path) if move_file else None
+    auto_cover = None
+    if (
+        move_file
+        and source_path is not None
+        and optional_text(cover_path, strip=True) is None
+    ):
+        auto_cover = covers.find_auto_cover(Path(source_path))
     normalized_path, resolved_code, parent = _prepare_storage(
         conn,
         type_id=type_id,
@@ -49,6 +58,11 @@ def create_resource(
         code=code,
         move_file=move_file,
     )
+    resolved_cover = optional_text(cover_path, strip=True)
+    if auto_cover is not None and source_path is not None and normalized_path is not None:
+        resolved_cover = covers.relocate_auto_cover(
+            auto_cover, source=Path(source_path), moved=Path(normalized_path)
+        )
     data: dict[str, Any] = {
         "code": resolved_code,
         "title": _require_title(title),
@@ -56,7 +70,7 @@ def create_resource(
         "level": 0 if parent is None else int(parent["level"]) + 1,
         "type_id": type_id,
         "alias": optional_text(alias, strip=True),
-        "cover_path": optional_text(cover_path, strip=True),
+        "cover_path": resolved_cover,
         "author_id": author_id,
         "correction_id": correction_id,
         "date": optional_text(date, strip=True),

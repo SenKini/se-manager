@@ -32,6 +32,9 @@ function close() {
           （覆盖模式：先删除原有 {{ result.replaced ?? 0 }} 条资源）
         </span>
       </p>
+      <p v-if="result.backup" class="backup" data-test="archive-backup">
+        已自动备份数据库：<span class="path">{{ result.backup }}</span>
+      </p>
       <ul class="list">
         <li v-for="item in result.items" :key="item.resource_id">
           {{ item.code }} · {{ item.title }}
@@ -58,6 +61,18 @@ function close() {
 .replaced {
   font-size: 12px;
   color: var(--mute);
+}
+
+.backup {
+  margin: 0 0 10px;
+  font-size: 12px;
+  color: var(--mute);
+}
+
+.path {
+  font-family: var(--font-mono);
+  color: var(--ink-2);
+  word-break: break-all;
 }
 
 .list {

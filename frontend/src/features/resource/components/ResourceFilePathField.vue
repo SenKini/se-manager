@@ -10,6 +10,7 @@ defineProps<{
 
 const emit = defineEmits<{
   'update:modelValue': [value: string]
+  picked: [value: string, kind: 'file' | 'dir']
   error: [message: string]
 }>()
 
@@ -24,7 +25,10 @@ async function choose(kind: 'file' | 'dir') {
       kind === 'file'
         ? await pickFile({ title: '选择资源文件' })
         : await pickDirectory('选择资源目录')
-    if (selected) emit('update:modelValue', selected)
+    if (selected) {
+      emit('update:modelValue', selected)
+      emit('picked', selected, kind)
+    }
   } catch (cause) {
     emit('error', cause instanceof Error ? cause.message : String(cause))
   } finally {

@@ -1,7 +1,7 @@
 import { computed, ref } from 'vue'
 
 /** 一次拉取的分页大小：与后端 `size` 上限 200 一致。 */
-export const PAGE_FETCH_SIZE = 200
+const PAGE_FETCH_SIZE = 200
 
 export interface PageResult<T> {
   items: T[]

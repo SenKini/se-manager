@@ -15,7 +15,7 @@ from se_manager.core.config import Settings
 from se_manager.core.db import Database
 from se_manager.core.errors import register_error_handlers
 from se_manager.core.logging import configure_logging
-from se_manager.version import __version__
+from se_manager.core.version import __version__
 
 
 class SpaStaticFiles(StaticFiles):

@@ -2,7 +2,7 @@
 
 export const BATCH_SIZE = 200
 
-export function chunk<T>(items: T[], size = BATCH_SIZE): T[][] {
+function chunk<T>(items: T[], size = BATCH_SIZE): T[][] {
   const step = size > 0 ? size : BATCH_SIZE
   const batches: T[][] = []
   for (let index = 0; index < items.length; index += step) {

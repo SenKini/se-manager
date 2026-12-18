@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { reactive, ref, watch } from 'vue'
+import { computed, reactive, ref, watch } from 'vue'
 
 import ExtraFieldSection from '@/features/resource/components/ExtraFieldSection.vue'
 import ResourceFields from '@/features/resource/components/ResourceFields.vue'
@@ -37,6 +37,16 @@ const form = reactive({
 const extras = ref<Record<number, string>>({})
 const picked = ref<string[]>([])
 const childData = ref<Record<string, ArchiveChildInput>>({})
+
+/** 二级勾选区跟当前表单类型走：改成有下级类型后立即出现，无需保存重开。 */
+const showChildren = computed(
+  () =>
+    props.item !== null &&
+    props.item.child_options.length > 0 &&
+    (typeHasChildren(props.typeTree, form.typeId) ||
+      picked.value.length > 0 ||
+      (props.item.children?.length ?? 0) > 0),
+)
 
 function fillFields(current: ArchiveBatchItem) {
   form.title = current.title ?? ''
@@ -146,13 +156,7 @@ function save() {
 
       <ExtraFieldSection v-model="extras" :type-id="form.typeId" />
 
-      <template
-        v-if="
-          item &&
-          item.child_options.length > 0 &&
-          (typeHasChildren(typeTree, item.type_id ?? null) || (item.children?.length ?? 0) > 0)
-        "
-      >
+      <template v-if="showChildren">
         <div class="child-head">
           二级条目
           <span class="dim">

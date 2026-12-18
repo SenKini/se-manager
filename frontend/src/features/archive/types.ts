@@ -24,7 +24,7 @@ export interface ScanEntry {
   children: ScanEntry[]
 }
 
-export interface ArchiveExtraInput {
+interface ArchiveExtraInput {
   field_id: number
   value: string | null
 }
@@ -92,13 +92,13 @@ export interface ArchiveBatch {
   items: ArchiveBatchItem[]
 }
 
-export interface ArchiveResultChild {
+interface ArchiveResultChild {
   resource_id: number
   code: string
   title: string
 }
 
-export interface ArchiveResultItem {
+interface ArchiveResultItem {
   resource_id: number
   code: string
   title: string
@@ -106,7 +106,7 @@ export interface ArchiveResultItem {
   children: ArchiveResultChild[]
 }
 
-export interface ArchiveErrorItem {
+interface ArchiveErrorItem {
   index: number
   title: string
   reason: string
@@ -117,6 +117,8 @@ export interface ArchiveResult {
   replaced?: number
   /** 覆盖归档预检不通过时整批不动，用这个标记区分「没做」与「做了但全失败」。 */
   aborted?: boolean
+  /** 覆盖归档执行前自动生成的数据库备份路径。 */
+  backup?: string | null
   succeeded: number
   failed: number
   items: ArchiveResultItem[]
@@ -139,7 +141,7 @@ export interface PreviewCodes {
   children: (string | null)[][]
 }
 
-export interface ArchiveIssue {
+interface ArchiveIssue {
   index: number
   title: string
   reason: string

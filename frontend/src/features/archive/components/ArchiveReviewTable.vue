@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, nextTick, ref } from 'vue'
 
 import type { DictNode } from '@/features/dictionary/types'
 import { typeLabelOf } from '@/features/resource/typeOptions'
@@ -16,6 +16,8 @@ const props = defineProps<{
   correctionOptions: DictOption[]
   /** 上一次归档失败的条目 key：行内给「失败」标记与「移除」入口（R-030）。 */
   failedKeys?: string[]
+  /** 本次预检失败原因（key → 原因）：直接标在对应行上。 */
+  precheckErrors?: Record<string, string>
 }>()
 
 const emit = defineEmits<{
@@ -27,6 +29,37 @@ const emit = defineEmits<{
 
 const failed = computed(() => new Set(props.failedKeys ?? []))
 const isFailed = (key: string) => failed.value.has(key)
+const precheckError = (key: string) => props.precheckErrors?.[key] ?? ''
+
+interface TableHandle {
+  clearSelection: () => void
+  toggleRowSelection: (row: unknown, selected?: boolean) => void
+}
+
+const table = ref<TableHandle | null>(null)
+let syncing = false
+
+/** 由父级重新勾选指定行（预检失败重试 / 执行失败后自动保留失败项）。 */
+async function setSelection(keys: string[]) {
+  await nextTick()
+  if (table.value === null) return
+  syncing = true
+  table.value.clearSelection()
+  const wanted = new Set(keys)
+  for (const row of props.items) {
+    if (wanted.has(row.key)) table.value.toggleRowSelection(row, true)
+  }
+  await nextTick()
+  syncing = false
+}
+
+/** 只响应用户勾选：数据替换时 Element Plus 的内部清空也会发 selection-change，不能覆盖父级选择。 */
+function onUserSelection(rows: ArchiveBatchItem[]) {
+  if (syncing) return
+  emit('selection-change', rows)
+}
+
+defineExpose({ setSelection })
 
 const itemTypeLabel = (value: number | null) => typeLabelOf(props.typeTree, value)
 const authorLabel = (value: number | null) =>
@@ -40,12 +73,14 @@ const correctionLabel = (value: number | null | undefined) =>
 <template>
   <div class="tablewrap">
     <el-table
+      ref="table"
       v-auto-fit-columns
       :data="items"
       height="100%"
       row-key="key"
       :tree-props="{ children: '__no_children__' }"
-      @selection-change="emit('selection-change', $event)"
+      @select="onUserSelection"
+      @select-all="onUserSelection"
     >
       <el-table-column type="selection" width="44" />
       <el-table-column type="expand" width="40">
@@ -68,6 +103,9 @@ const correctionLabel = (value: number | null | undefined) =>
         <template #default="{ row }">
           <div class="t1">{{ row.title ?? '（未命名）' }}</div>
           <div v-if="row.alias" class="t2">{{ row.alias }}</div>
+          <div v-if="precheckError(row.key)" class="t-err" data-test="row-error">
+            {{ precheckError(row.key) }}
+          </div>
         </template>
       </el-table-column>
       <el-table-column label="类型" width="100">
@@ -87,14 +125,17 @@ const correctionLabel = (value: number | null | undefined) =>
       <el-table-column label="二级" width="64">
         <template #default="{ row }">{{ row.children?.length ?? 0 }}</template>
       </el-table-column>
-      <el-table-column label="操作" width="150" fixed="right" align="right">
+      <el-table-column label="操作" width="170" fixed="right" align="right">
         <template #default="{ row }">
-          <el-tag v-if="isFailed(row.key)" type="danger" size="small">失败</el-tag>
+          <el-tag v-if="precheckError(row.key)" type="danger" size="small" data-test="precheck-tag">
+            预检失败
+          </el-tag>
+          <el-tag v-else-if="isFailed(row.key)" type="danger" size="small">失败</el-tag>
           <el-button link type="primary" data-test="edit-item" @click="emit('edit', row)">
             编辑
           </el-button>
           <el-button
-            v-if="isFailed(row.key)"
+            v-if="isFailed(row.key) || precheckError(row.key)"
             link
             type="danger"
             data-test="remove-item"
@@ -108,3 +149,12 @@ const correctionLabel = (value: number | null | undefined) =>
     </el-table>
   </div>
 </template>
+
+<style scoped>
+.t-err {
+  margin-top: 2px;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--clay);
+}
+</style>

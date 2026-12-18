@@ -11,6 +11,7 @@ from typing import Any
 
 from se_manager.core.db import Database
 from se_manager.core.logfmt import entry, field
+from se_manager.features.backup.application import commands as backup_commands
 from se_manager.features.archive.application import (
     context,
     labels,
@@ -64,6 +65,7 @@ def _result(
     failed: list[dict[str, Any]],
     *,
     aborted: bool = False,
+    backup: str | None = None,
 ) -> dict[str, Any]:
     return {
         "mode": mode,
@@ -71,6 +73,7 @@ def _result(
         "failed": len(failed),
         "replaced": replaced,
         "aborted": aborted,
+        "backup": backup,
         "items": succeeded,
         "errors": failed,
     }
@@ -93,6 +96,9 @@ def _execute_replace(
         failed = report.failures()
         _warn_aborted(database, failed)
         return _result(models.MODE_REPLACE, 0, [], failed, aborted=True)
+    # 覆盖归档会删除旧资源，动手前先自动备份数据库（预检未通过时什么都不改，不产生备份）。
+    backup = backup_commands.create_backup(database)
+    backup_path = str(backup["path"])
     staged = None
     succeeded: list[dict[str, Any]] = []
     placed: list[tuple[Path, Path]] = []
@@ -117,7 +123,7 @@ def _execute_replace(
         staged.discard()
     replaced = dropped.deleted
     _write_summary(database, models.MODE_REPLACE, replaced, succeeded, [], pruned)
-    return _result(models.MODE_REPLACE, replaced, succeeded, [])
+    return _result(models.MODE_REPLACE, replaced, succeeded, [], backup=backup_path)
 
 
 def _undo_moves(placed: list[tuple[Path, Path]]) -> None:

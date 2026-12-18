@@ -158,16 +158,15 @@ def test_too_long_author_remark_is_reported(client: TestClient) -> None:
     assert "500" in str(error["message"])
 
 
-def test_legacy_archived_status_label_is_reported(client: TestClient) -> None:
-    """旧导出表里的「待归档」已随三态一起消失，导入时按未知状态报错。"""
+def test_unknown_download_status_label_is_reported(client: TestClient) -> None:
     error = _first_error(
         client,
         "download",
-        _sheet(["链接*", "状态"], [["https://example.com/a.zip", "待归档"]]),
+        _sheet(["链接*", "状态"], [["https://example.com/a.zip", "未知状态"]]),
     )
 
     assert error["row"] == 2
-    assert "下载状态不存在：待归档" in str(error["message"])
+    assert "下载状态不存在：未知状态" in str(error["message"])
 
 
 def test_preflight_keeps_tables_unchanged(client: TestClient, database: Database) -> None:

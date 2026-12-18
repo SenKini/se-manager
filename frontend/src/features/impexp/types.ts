@@ -8,7 +8,7 @@ export const KIND_TITLES: Record<ImportKind, string> = {
 
 export type ImportMode = 'incremental' | 'overwrite'
 
-export interface ImportIssueRow {
+interface ImportIssueRow {
   row: number
   message: string
 }

@@ -8,6 +8,7 @@ from typing import Any
 from fastapi import APIRouter, Request
 from pydantic import BaseModel, ConfigDict, Field
 
+from se_manager.core.errors import AppError
 from se_manager.core.web import get_database
 from se_manager.features.archive.application import commands, context, precheck, queries
 from se_manager.features.archive.application.errors import ArchiveInvalidError
@@ -133,7 +134,7 @@ def execute(request: Request, payload: ExecutePayload) -> dict[str, Any]:
 def _map_errors(func: Callable[..., dict[str, Any]], *args: Any, **kwargs: Any) -> dict[str, Any]:
     try:
         return func(*args, **kwargs)
-    except ArchiveInvalidError:
+    except AppError:
         raise
     except models.ArchiveValidationError as error:
         raise ArchiveInvalidError(str(error)) from error

@@ -11,9 +11,6 @@ from se_manager.core.errors import AppError
 MIGRATION_TABLE = "schema_migration"
 INCREMENTAL_FILE = "incremental.sql"
 DUPLICATE_SAMPLE_SIZE = 5
-# 下载记录不再记录已下载路径，旧库里的这一列在启动时删掉。
-DOWNLOAD_TABLE = "download_record"
-DROPPED_DOWNLOAD_COLUMN = "path"
 
 
 def applied_versions(conn: sqlite3.Connection) -> set[str]:
@@ -43,29 +40,14 @@ def apply_migrations(conn: sqlite3.Connection, migrations_dir: Path) -> list[str
         )
         conn.commit()
         newly_applied.append(path.name)
-    # 唯一索引在增量脚本里创建；建之前必须确认存量没有重复，否则启动直接报错。
+    # 启动自检：确认存量编号没有重复，再补齐编号唯一索引，发现冲突直接报错。
     ensure_unique_codes(conn)
     _apply_incremental(conn, migrations_dir)
-    ensure_download_columns(conn)
     return newly_applied
 
 
-def ensure_download_columns(conn: sqlite3.Connection) -> None:
-    """下载记录已取消「已下载路径」：旧库里这一列还在就删掉。
-
-    SQLite 的 `DROP COLUMN` 对不存在的列会报错，SQL 里没法写条件，所以放在这里用
-    PRAGMA 判断；0001 是已发布的基础迁移，只能靠这段收拾。
-    """
-    if not _has_table(conn, DOWNLOAD_TABLE):
-        return
-    columns = {str(row["name"]) for row in conn.execute(f"PRAGMA table_info({DOWNLOAD_TABLE})")}
-    if DROPPED_DOWNLOAD_COLUMN in columns:
-        conn.execute(f"ALTER TABLE {DOWNLOAD_TABLE} DROP COLUMN {DROPPED_DOWNLOAD_COLUMN}")
-        conn.commit()
-
-
 def ensure_unique_codes(conn: sqlite3.Connection) -> None:
-    """启动自检：`resource.code` 必须全局唯一。
+    """启动自检：`resource.code` 必须全局唯一，并补齐唯一索引。
 
     发现存量重复时不自动改号（编号由业务定义，改号会破坏已归档的文件名），
     直接抛错阻止启动，由使用者自行清理后再启动。
@@ -78,6 +60,10 @@ def ensure_unique_codes(conn: sqlite3.Connection) -> None:
     ).fetchall()
     if rows:
         raise AppError(_duplicate_message(rows))
+    conn.execute(
+        "CREATE UNIQUE INDEX IF NOT EXISTS idx_resource_code_unique ON resource (code)"
+    )
+    conn.commit()
 
 
 def _has_table(conn: sqlite3.Connection, name: str) -> bool:

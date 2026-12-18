@@ -9,7 +9,7 @@ export function saveBatch(batch: ArchiveBatch): void {
   sessionStorage.setItem(STORAGE_KEY, JSON.stringify(batch))
 }
 
-/** 只认带源路径的条目：旧版本从下载记录生成的批次（没有 path）直接作废。 */
+/** 只接受带源路径的条目，缺少源路径的缓存条目直接丢弃。 */
 function usable(item: ArchiveBatchItem | null | undefined): item is ArchiveBatchItem {
   return Boolean(item?.path)
 }

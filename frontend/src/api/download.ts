@@ -20,7 +20,7 @@ export async function downloadPost(
   saveBlob(file.blob, file.filename ?? fallbackName)
 }
 
-export function saveBlob(blob: Blob, filename: string): void {
+function saveBlob(blob: Blob, filename: string): void {
   const url = URL.createObjectURL(blob)
   const link = document.createElement('a')
   link.href = url

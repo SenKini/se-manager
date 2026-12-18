@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { ApiError } from '@/api/client'
+import { ApiError } from '@/lib/apiError'
 import { describeError, useFormError } from '@/lib/formErrors'
 
 describe('useFormError', () => {

@@ -47,7 +47,7 @@ export interface PathState {
   created?: boolean
 }
 
-export interface ConfigSkippedItem {
+interface ConfigSkippedItem {
   id: number
   path: string
   reason: string

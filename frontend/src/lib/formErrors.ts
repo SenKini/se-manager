@@ -1,6 +1,6 @@
 import { ref } from 'vue'
 
-import { ApiError } from '@/api/client'
+import { ApiError } from './apiError'
 
 /** 把任意异常变成给人看的文案：接口错误优先后端消息，其它异常取 message / toString。 */
 export function describeError(cause: unknown): string {

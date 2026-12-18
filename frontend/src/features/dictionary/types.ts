@@ -5,7 +5,6 @@ export const RESOURCE_CORRECTION_ROOT_ID = 5
 export const FAVORITE_STATUS_ROOT_ID = 6
 
 /** 字典树层级：大类 → 字典项 → 二级项（最多三级），与后端 DEPTH_ROOT/DEPTH_ITEM/DEPTH_SUB 对齐。 */
-export const DICT_DEPTH_ROOT = 1
 export const DICT_DEPTH_ITEM = 2
 export const DICT_DEPTH_SUB = 3
 

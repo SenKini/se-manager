@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from fastapi import APIRouter
 
-from se_manager.version import __version__
+from se_manager.core.version import __version__
 
 router = APIRouter(tags=["health"])
 

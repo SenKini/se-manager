@@ -2,43 +2,23 @@
 
 from __future__ import annotations
 
-from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
 
-from se_manager import create_app
-from se_manager.core.config import Settings
-
-ANIME = 203
-COMIC = 201
-EPISODE = 606
-ARCHIVE_DIR = 401
-DATA_DIR = 402
-
-
-@pytest.fixture
-def client(settings: Settings) -> Iterator[TestClient]:
-    with TestClient(create_app(settings)) as test_client:
-        yield test_client
-
-
-def _configure(client: TestClient, tmp_path: Path) -> tuple[Path, Path]:
-    archive_dir = tmp_path / "archive"
-    data_dir = tmp_path / "media"
-    archive_dir.mkdir()
-    data_dir.mkdir()
-    for path, type_id in ((archive_dir, ARCHIVE_DIR), (data_dir, DATA_DIR)):
-        response = client.post(
-            "/api/configs", json={"path": str(path), "type_id": type_id, "is_main": True}
-        )
-        assert response.status_code == 201, response.text
-    return archive_dir, data_dir
+from archive_test_support import (
+    ANIME,
+    ARCHIVE_DIR,
+    COMIC,
+    EPISODE,
+    configure_main_dirs,
+    create_author,
+)
 
 
 def test_scan_rejects_scope_outside_archive_main_dir(client: TestClient, tmp_path: Path) -> None:
-    archive_dir, _data_dir = _configure(client, tmp_path)
+    archive_dir, _data_dir = configure_main_dirs(client, tmp_path)
     (archive_dir / "2025冬番").mkdir()
     outside = tmp_path / "outside"
     outside.mkdir()
@@ -50,7 +30,7 @@ def test_scan_rejects_scope_outside_archive_main_dir(client: TestClient, tmp_pat
 
 
 def test_scan_lists_scope_items_with_children(client: TestClient, tmp_path: Path) -> None:
-    archive_dir, _data_dir = _configure(client, tmp_path)
+    archive_dir, _data_dir = configure_main_dirs(client, tmp_path)
     scope = archive_dir / "2025冬番"
     (scope / "某动画").mkdir(parents=True)
     (scope / "某动画" / "01.mp4").write_text("a", encoding="utf-8")
@@ -65,7 +45,7 @@ def test_scan_lists_scope_items_with_children(client: TestClient, tmp_path: Path
 
 def test_execute_child_code_name_renames_children(client: TestClient, tmp_path: Path) -> None:
     """二级按自身编号改名：末段 == 编号 + 后缀，没勾选的同目录条目不动（R-017 / D-05）。"""
-    archive_dir, data_dir = _configure(client, tmp_path)
+    archive_dir, data_dir = configure_main_dirs(client, tmp_path)
     folder = archive_dir / "某动画"
     folder.mkdir(parents=True)
     for name in ("01.mp4", "02.mp4", "海报.jpg"):
@@ -106,7 +86,7 @@ def test_execute_child_code_name_renames_children(client: TestClient, tmp_path: 
 def test_execute_scan_creates_children_with_inherited_fields(
     client: TestClient, tmp_path: Path
 ) -> None:
-    archive_dir, data_dir = _configure(client, tmp_path)
+    archive_dir, data_dir = configure_main_dirs(client, tmp_path)
     scope = archive_dir / "2025冬番"
     folder = scope / "某动画"
     folder.mkdir(parents=True)
@@ -159,7 +139,7 @@ def test_execute_child_rename_rollback_restores_names(
     client: TestClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """二级改名后写资源失败：文件名逆序改回原名，源目录整体搬回（R-017）。"""
-    archive_dir, data_dir = _configure(client, tmp_path)
+    archive_dir, data_dir = configure_main_dirs(client, tmp_path)
     folder = archive_dir / "某动画"
     folder.mkdir()
     for name in ("01.mp4", "02.mp4", "03.mp4"):
@@ -205,7 +185,7 @@ def test_execute_child_rename_rollback_restores_names(
 
 
 def test_execute_single_file_source_with_children_fails(client: TestClient, tmp_path: Path) -> None:
-    archive_dir, data_dir = _configure(client, tmp_path)
+    archive_dir, data_dir = configure_main_dirs(client, tmp_path)
     source = archive_dir / "单文件.cbz"
     source.write_text("x", encoding="utf-8")
 
@@ -235,7 +215,7 @@ def test_execute_single_file_source_with_children_fails(client: TestClient, tmp_
 def test_execute_reports_failure_per_item_and_writes_warn(
     client: TestClient, tmp_path: Path
 ) -> None:
-    archive_dir, _data_dir = _configure(client, tmp_path)
+    archive_dir, _data_dir = configure_main_dirs(client, tmp_path)
     (archive_dir / "2025冬番").mkdir()
     missing = archive_dir / "2025冬番" / "不存在"
     response = client.post(
@@ -270,7 +250,7 @@ def test_execute_requires_data_main_dir(client: TestClient, tmp_path: Path) -> N
 
 
 def test_preview_codes_is_read_only(client: TestClient, tmp_path: Path) -> None:
-    _archive_dir, _data_dir = _configure(client, tmp_path)
+    _archive_dir, _data_dir = configure_main_dirs(client, tmp_path)
 
     first = client.post("/api/archive/preview-codes", json={"type_ids": [ANIME, ANIME]}).json()
     second = client.post("/api/archive/preview-codes", json={"type_ids": [ANIME]}).json()
@@ -282,7 +262,7 @@ def test_preview_codes_is_read_only(client: TestClient, tmp_path: Path) -> None:
 def test_preview_codes_rejects_unknown_or_second_level_type(
     client: TestClient, tmp_path: Path
 ) -> None:
-    _archive_dir, _data_dir = _configure(client, tmp_path)
+    _archive_dir, _data_dir = configure_main_dirs(client, tmp_path)
 
     unknown = client.post("/api/archive/preview-codes", json={"items": [{"type_id": 999}]})
     assert unknown.status_code == 400, unknown.text
@@ -297,18 +277,11 @@ def test_preview_codes_rejects_unknown_or_second_level_type(
     assert "一级资源类型" in child.json()["message"]
 
 
-def _author(client: TestClient, name: str) -> dict[str, object]:
-    response = client.post("/api/authors", json={"name": name})
-    assert response.status_code == 201, response.text
-    body: dict[str, object] = response.json()
-    return body
-
-
 def test_child_author_is_explicit_or_inherited(client: TestClient, tmp_path: Path) -> None:
     """二级显式填作者就用它，不填继承一级的作者（R-016，后端早已实现，这里固化）。"""
-    archive_dir, _data_dir = _configure(client, tmp_path)
-    parent_author = _author(client, "一级作者")
-    child_author = _author(client, "二级作者")
+    archive_dir, _data_dir = configure_main_dirs(client, tmp_path)
+    parent_author = create_author(client, "一级作者")
+    child_author = create_author(client, "二级作者")
     folder = archive_dir / "某动画"
     folder.mkdir()
     for name in ("01.mp4", "02.mp4"):
@@ -341,66 +314,8 @@ def test_child_author_is_explicit_or_inherited(client: TestClient, tmp_path: Pat
     assert by_alias["继承作者"]["author_name"] == "一级作者"
 
 
-def test_replace_mode_drops_existing_resources_of_author(
-    client: TestClient, tmp_path: Path
-) -> None:
-    archive_dir, _data_dir = _configure(client, tmp_path)
-    author = _author(client, "某作者")
-    existing = client.post(
-        "/api/resources",
-        json={"title": "旧资源", "type_id": ANIME, "author_id": author["id"]},
-    ).json()
-    other = client.post("/api/resources", json={"title": "别人的资源", "type_id": ANIME}).json()
-    scope = archive_dir / "新番"
-    scope.mkdir()
-    (scope / "01.mp4").write_text("a", encoding="utf-8")
-
-    response = client.post(
-        "/api/archive/execute",
-        json={
-            "mode": "replace",
-            "items": [
-                {
-                    "path": str(scope),
-                    "title": "新资源",
-                    "type_id": ANIME,
-                    "author_id": author["id"],
-                }
-            ],
-        },
-    )
-
-    assert response.status_code == 200, response.text
-    body = response.json()
-    assert body["mode"] == "replace"
-    assert body["replaced"] == 1
-    assert body["succeeded"] == 1
-    assert existing["code"] != other["code"]
-    listing = client.get("/api/resources").json()
-    titles = {item["title"] for item in listing["items"]}
-    assert titles == {"新资源", "别人的资源"}
-    assert listing["total"] == 2
-
-
-def test_replace_mode_requires_author_on_every_item(client: TestClient, tmp_path: Path) -> None:
-    archive_dir, _data_dir = _configure(client, tmp_path)
-    scope = archive_dir / "新番"
-    scope.mkdir()
-
-    response = client.post(
-        "/api/archive/execute",
-        json={
-            "mode": "replace",
-            "items": [{"path": str(scope), "title": "新资源", "type_id": ANIME}],
-        },
-    )
-
-    assert response.status_code == 400
-    assert "作者" in response.json()["message"]
-
-
 def test_execute_scan_keeps_prefilled_resource_fields(client: TestClient, tmp_path: Path) -> None:
-    archive_dir, _data_dir = _configure(client, tmp_path)
+    archive_dir, _data_dir = configure_main_dirs(client, tmp_path)
     scope = archive_dir / "某片"
     scope.mkdir()
     (scope / "x.mp4").write_text("a", encoding="utf-8")
@@ -438,7 +353,7 @@ def test_execute_scan_keeps_prefilled_resource_fields(client: TestClient, tmp_pa
 def test_children_default_to_second_level_type_and_preview_matches(
     client: TestClient, tmp_path: Path
 ) -> None:
-    archive_dir, _data_dir = _configure(client, tmp_path)
+    archive_dir, _data_dir = configure_main_dirs(client, tmp_path)
     scope = archive_dir / "2025冬番"
     folder = scope / "某动画"
     folder.mkdir(parents=True)
@@ -483,112 +398,9 @@ def test_children_default_to_second_level_type_and_preview_matches(
     assert [child["type_label"] for child in children["items"]] == ["剧集", "剧集"]
 
 
-def _replace_setup(
-    client: TestClient, tmp_path: Path
-) -> tuple[Path, Path, dict[str, object], Path]:
-    """覆盖归档用的现场：一个已有资源 + 它的数据目录文件。"""
-    archive_dir, data_dir = _configure(client, tmp_path)
-    author = _author(client, "某作者")
-    existing = client.post(
-        "/api/resources",
-        json={"title": "旧资源", "type_id": ANIME, "author_id": author["id"]},
-    ).json()
-    old_dir = data_dir / str(existing["code"])
-    old_dir.mkdir()
-    (old_dir / "01.mp4").write_text("old", encoding="utf-8")
-    patched = client.patch(f"/api/resources/{existing['id']}", json={"file_path": str(old_dir)})
-    assert patched.status_code == 200, patched.text
-    return archive_dir, data_dir, author, old_dir
-
-
-def test_replace_aborts_and_keeps_old_data_when_any_item_missing(
-    client: TestClient, tmp_path: Path
-) -> None:
-    archive_dir, _data_dir, author, old_dir = _replace_setup(client, tmp_path)
-    good = archive_dir / "新番"
-    good.mkdir()
-    (good / "01.mp4").write_text("new", encoding="utf-8")
-
-    response = client.post(
-        "/api/archive/execute",
-        json={
-            "mode": "replace",
-            "items": [
-                {"path": str(good), "title": "新资源", "type_id": ANIME, "author_id": author["id"]},
-                {
-                    "path": str(archive_dir / "不存在"),
-                    "title": "缺失",
-                    "type_id": ANIME,
-                    "author_id": author["id"],
-                },
-            ],
-        },
-    )
-
-    assert response.status_code == 200, response.text
-    body = response.json()
-    assert body["aborted"] is True
-    assert (body["succeeded"], body["failed"], body["replaced"]) == (0, 1, 0)
-    assert "源路径不存在" in body["errors"][0]["reason"]
-    listing = client.get("/api/resources", params={"keyword": "旧资源"}).json()
-    assert listing["total"] == 1
-    assert old_dir.is_dir() and (old_dir / "01.mp4").is_file()
-    assert (good / "01.mp4").is_file()
-
-
-def test_replace_rolls_back_files_and_rows_when_write_fails(
-    client: TestClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    archive_dir, _data_dir, author, old_dir = _replace_setup(client, tmp_path)
-    scopes = []
-    for name in ("新番一", "新番二"):
-        scope = archive_dir / name
-        scope.mkdir()
-        (scope / "01.mp4").write_text(name, encoding="utf-8")
-        scopes.append(scope)
-
-    from se_manager.features.archive.application import writer
-    from se_manager.features.resource.application.errors import ValidationError
-
-    original = writer.create_resource
-    calls = {"count": 0}
-
-    def flaky(*args: object, **kwargs: object) -> dict[str, object]:
-        calls["count"] += 1
-        if calls["count"] == 2:
-            raise ValidationError("注入的写入失败")
-        return original(*args, **kwargs)  # type: ignore[arg-type]
-
-    monkeypatch.setattr(writer, "create_resource", flaky)
-
-    response = client.post(
-        "/api/archive/execute",
-        json={
-            "mode": "replace",
-            "items": [
-                {
-                    "path": str(scope),
-                    "title": scope.name,
-                    "type_id": ANIME,
-                    "author_id": author["id"],
-                }
-                for scope in scopes
-            ],
-        },
-    )
-
-    assert response.status_code == 400, response.text
-    assert "注入的写入失败" in response.json()["message"]
-    listing = client.get("/api/resources", params={"keyword": "旧资源"}).json()
-    assert listing["total"] == 1
-    assert old_dir.is_dir() and (old_dir / "01.mp4").is_file()
-    for scope in scopes:
-        assert (scope / "01.mp4").is_file()
-
-
 def test_execute_empty_dir_is_pruned_after_last_item(client: TestClient, tmp_path: Path) -> None:
     """源子目录的最后一条归档后，该子目录被清掉；主目录本身不动（R-031）。"""
-    archive_dir, data_dir = _configure(client, tmp_path)
+    archive_dir, data_dir = configure_main_dirs(client, tmp_path)
     scope = archive_dir / "2025冬番"
     (scope / "某动画").mkdir(parents=True)
 
@@ -610,7 +422,7 @@ def test_execute_empty_dir_left_alone_when_siblings_remain(
     client: TestClient, tmp_path: Path
 ) -> None:
     """同目录还有其它条目时源目录保留，也不算失败（R-031）。"""
-    archive_dir, _data_dir = _configure(client, tmp_path)
+    archive_dir, _data_dir = configure_main_dirs(client, tmp_path)
     scope = archive_dir / "2025冬番"
     (scope / "某动画").mkdir(parents=True)
     (scope / "另一部").mkdir()

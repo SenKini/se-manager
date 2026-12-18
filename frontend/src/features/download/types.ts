@@ -1,5 +1,4 @@
 /** 下载状态固定 id（0002_seed.sql，字典大类 1）：只有未下载与已下载。 */
-export const DOWNLOAD_STATUS_ROOT_ID = 1
 export const STATUS_UNDOWNLOADED = 101
 export const STATUS_DOWNLOADED = 102
 
