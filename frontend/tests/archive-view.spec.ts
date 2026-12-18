@@ -9,9 +9,11 @@ import ArchiveReviewTable from '@/features/archive/components/ArchiveReviewTable
 import {
   batchItem,
   childBatch,
+  failedBatchItem,
   mountWith,
   primeArchiveMocks,
   saveBatch,
+  saveBatchItems,
   selectAllRows,
 } from './support/archive-fixtures'
 
@@ -167,6 +169,43 @@ describe('ArchiveReviewView precheck', () => {
 
     expect(api.executeArchive).not.toHaveBeenCalled()
     expect(wrapper.text()).toContain('源路径不存在')
+    expect(wrapper.text()).toContain('预检失败')
+    const row = wrapper.findAll('tbody tr').find((item) => item.text().includes('Comic'))
+    expect(row?.text()).toContain('预检失败')
+    expect(row?.text()).toContain('源路径不存在')
+    expect(wrapper.get('[data-test="execute-archive"]').attributes('disabled')).toBeUndefined()
+  })
+
+  it('预检失败标在对应行并保留失败项勾选，编辑后可直接重试', async () => {
+    api.precheckArchive.mockResolvedValue({
+      ok: false,
+      issues: [{ index: 1, title: 'Fail', reason: '源路径不存在' }],
+      replace: null,
+    })
+    saveBatchItems([batchItem, failedBatchItem()])
+    const { wrapper } = await mountWith(ArchiveReviewView, '/archive/review')
+    await selectAllRows(wrapper)
+    await wrapper.get('[data-test="execute-archive"]').trigger('click')
+    await flushPromises()
+
+    const comicRow = wrapper.findAll('tbody tr').find((row) => row.text().includes('Comic'))
+    const failRow = wrapper.findAll('tbody tr').find((row) => row.text().includes('Fail'))
+    expect(comicRow?.text()).not.toContain('预检失败')
+    expect(failRow?.text()).toContain('预检失败')
+    expect(failRow?.text()).toContain('源路径不存在')
+    expect(wrapper.text()).toContain('已选 2 / 共 2 条')
+
+    await failRow!.get('[data-test="edit-item"]').trigger('click')
+    await flushPromises()
+    await wrapper.get('[data-test="item-save"]').trigger('click')
+    await flushPromises()
+    expect(wrapper.text()).not.toContain('预检失败')
+    expect(wrapper.text()).toContain('已选 2 / 共 2 条')
+
+    api.precheckArchive.mockResolvedValue({ ok: true, issues: [], replace: null })
+    await wrapper.get('[data-test="execute-archive"]').trigger('click')
+    await flushPromises()
+    expect(api.executeArchive).toHaveBeenCalledTimes(1)
   })
 })
 

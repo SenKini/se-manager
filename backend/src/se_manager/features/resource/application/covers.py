@@ -51,6 +51,16 @@ def assign_covers(
     return {"updated": updated, "skipped": skipped}
 
 
+def relocate_auto_cover(candidate: Path, *, source: Path, moved: Path) -> str:
+    """把搬移前找到的自动封面换算到新位置；源目录外的同目录图保持原处。"""
+    resolved = candidate.resolve()
+    try:
+        relative = resolved.relative_to(source.resolve())
+    except ValueError:
+        return str(resolved)
+    return str((moved.resolve() / relative).resolve())
+
+
 def find_auto_cover(path: Path) -> Path | None:
     """按资源自身形态找封面：目录取目录内首图，文件取同目录同名图。"""
     if not path.exists():

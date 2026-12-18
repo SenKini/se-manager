@@ -1,16 +1,4 @@
-export class ApiError extends Error {
-  readonly status: number
-  readonly code: string
-  readonly details: unknown
-
-  constructor(status: number, code: string, message: string, details?: unknown) {
-    super(message)
-    this.name = 'ApiError'
-    this.status = status
-    this.code = code
-    this.details = details
-  }
-}
+import { ApiError } from '@/lib/apiError'
 
 interface RequestOptions extends Omit<RequestInit, 'body'> {
   body?: unknown
@@ -34,7 +22,7 @@ async function readError(response: Response): Promise<ApiError> {
   }
 }
 
-export async function request<T>(path: string, options: RequestOptions = {}): Promise<T> {
+async function request<T>(path: string, options: RequestOptions = {}): Promise<T> {
   const response = await send(path, options)
 
   if (response.status === 204) {

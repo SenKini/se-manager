@@ -31,8 +31,10 @@ describe('confirmArchive', () => {
 
     const message = String(spy.mock.calls[0]?.[0])
     expect(message).toContain('2 条资源')
+    expect(message).toContain('含 1 条二级')
     expect(message).toContain('3 个文件')
     expect(message).toContain('不可撤销')
+    expect(message).toContain('自动备份数据库')
     spy.mockRestore()
   })
 

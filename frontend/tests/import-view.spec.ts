@@ -3,7 +3,7 @@ import ElementPlus from 'element-plus'
 import { createMemoryHistory, createRouter, type RouteRecordRaw } from 'vue-router'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { ApiError } from '@/api/client'
+import { ApiError } from '@/lib/apiError'
 import { triggerDownload } from '@/api/download'
 import * as impexpApi from '@/features/impexp/api'
 import ImportView from '@/features/impexp/pages/ImportView.vue'
@@ -33,6 +33,7 @@ vi.mock('@/features/impexp/api', () => ({
   },
   runPreflight: vi.fn(),
   runImport: vi.fn(),
+  downloadErrorSheet: vi.fn(async () => undefined),
   templatePath: (kind: string) => '/impexp/template?kind=' + kind,
 }))
 
@@ -104,6 +105,59 @@ describe('ImportView 预检失败', () => {
     expect(wrapper.text()).toContain('第 3 行')
     expect(wrapper.text()).toContain('标题不能为空')
     expect(wrapper.find('[data-test="start-import"]').attributes('disabled')).toBeDefined()
+  })
+})
+
+describe('ImportView 错误表格导出与拖回', () => {
+  it('预检失败时导出带行错误信息的 xlsx', async () => {
+    api.runPreflight.mockResolvedValue({
+      kind: 'resource',
+      mode: 'incremental',
+      total: 3,
+      valid: 2,
+      errors: [{ row: 3, message: '标题不能为空' }],
+    })
+    const wrapper = await mountView()
+    await chooseFile(wrapper)
+    await wrapper.find('[data-test="preflight"]').trigger('click')
+    await flushPromises()
+
+    await wrapper.find('[data-test="export-errors"]').trigger('click')
+    await flushPromises()
+
+    expect(impexpApi.downloadErrorSheet).toHaveBeenCalledWith(
+      'QkFTRTY0',
+      [{ row: 3, message: '标题不能为空' }],
+      'import_errors.xlsx',
+    )
+  })
+
+  it('导入失败时也能导出错误信息', async () => {
+    api.runPreflight.mockResolvedValue(report())
+    api.runImport.mockRejectedValue(new Error('写入失败：注入的失败'))
+    const wrapper = await mountView()
+    await chooseFile(wrapper)
+    await preflightThenImport(wrapper)
+
+    await wrapper.find('[data-test="export-errors"]').trigger('click')
+    await flushPromises()
+
+    const call = vi.mocked(impexpApi.downloadErrorSheet).mock.calls.at(-1)
+    expect(call?.[0]).toBe('QkFTRTY0')
+    expect(call?.[1]).toEqual([{ row: null, message: '写入失败：注入的失败' }])
+  })
+
+  it('把修正后的文件直接拖入本页等价于重新选文件', async () => {
+    const wrapper = await mountView()
+    const file = new File(['x'], 'fixed.xlsx')
+
+    await wrapper.get('[data-test="drop-zone"]').trigger('drop', {
+      dataTransfer: { files: [file] },
+    })
+    await flushPromises()
+
+    expect(wrapper.text()).toContain('fixed.xlsx')
+    expect(wrapper.find('[data-test="preflight"]').attributes('disabled')).toBeUndefined()
   })
 })
 

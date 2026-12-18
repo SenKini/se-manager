@@ -2,7 +2,7 @@ export type ImportKind = 'resource' | 'download' | 'author'
 
 export type ImportMode = 'incremental' | 'overwrite'
 
-export interface ImportIssueRow {
+interface ImportIssueRow {
   row: number
   message: string
 }

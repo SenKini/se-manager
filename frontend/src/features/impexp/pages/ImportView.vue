@@ -7,7 +7,7 @@ import AppShell from '@/components/AppShell.vue'
 import { triggerDownload } from '@/api/download'
 import { fileToBase64 } from '@/api/files'
 
-import { backupFromError, runImport, runPreflight, templatePath } from '../api'
+import { backupFromError, downloadErrorSheet, runImport, runPreflight, templatePath } from '../api'
 import ImportFormPanel from '../components/ImportFormPanel.vue'
 import ImportReportPanel from '../components/ImportReportPanel.vue'
 import ImportResultDialog from '../components/ImportResultDialog.vue'
@@ -22,10 +22,14 @@ const result = ref<ImportResult | null>(null)
 const resultVisible = ref(false)
 const preflighting = ref(false)
 const importing = ref(false)
+const exportingErrors = ref(false)
 const error = ref('')
 
 const canImport = computed(
   () => file.value !== null && report.value !== null && report.value.errors.length === 0,
+)
+const canExportErrors = computed(
+  () => file.value !== null && ((report.value?.errors.length ?? 0) > 0 || error.value !== ''),
 )
 
 function fail(cause: unknown) {
@@ -94,6 +98,23 @@ async function startImport() {
   }
 }
 
+async function exportErrorSheet() {
+  if (!file.value) return
+  const entries = report.value?.errors.length
+    ? report.value.errors.map((item) => ({ row: item.row, message: item.message }))
+    : [{ row: null, message: error.value || '导入失败' }]
+  exportingErrors.value = true
+  try {
+    const content = await fileToBase64(file.value)
+    await downloadErrorSheet(content, entries, 'import_errors.xlsx')
+    ElMessage.success('已导出带错误信息的表格，修正后可直接拖回导入面板')
+  } catch (cause) {
+    fail(cause)
+  } finally {
+    exportingErrors.value = false
+  }
+}
+
 function goResources() {
   resultVisible.value = false
   void router.push({ name: 'resources' })
@@ -128,6 +149,17 @@ watch([kind, mode], () => {
 
     <section class="content import">
       <el-alert v-if="error" :title="error" type="error" :closable="false" show-icon />
+      <div v-if="canExportErrors" class="error-export">
+        <el-button
+          data-test="export-errors"
+          :loading="exportingErrors"
+          :disabled="preflighting || importing"
+          @click="exportErrorSheet"
+        >
+          导出带错误信息的 xlsx
+        </el-button>
+        <span class="hint">修正后可直接把文件拖回导入面板重新预检</span>
+      </div>
       <ImportFormPanel
         v-model:kind="kind"
         v-model:mode="mode"
@@ -150,5 +182,16 @@ watch([kind, mode], () => {
   gap: 16px;
   padding: 20px 24px;
   overflow: auto;
+}
+
+.error-export {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.hint {
+  font-size: 11.5px;
+  color: var(--mute);
 }
 </style>

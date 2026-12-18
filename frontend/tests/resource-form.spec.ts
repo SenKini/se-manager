@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from 'vitest'
 
 import DateField from '@/components/DateField.vue'
 import * as resourceApi from '@/features/resource/api'
+import ResourceFilePathField from '@/features/resource/components/ResourceFilePathField.vue'
 import ResourceFormView from '@/features/resource/pages/ResourceFormView.vue'
 import { animeParent, episodeChild, resourceFixture as resource } from './support/resourceFixtures'
 
@@ -86,6 +87,7 @@ vi.mock('@/features/resource/api', () => ({
   createResource: vi.fn(),
   updateResource: vi.fn(),
   pickFile: vi.fn(),
+  pickDirectory: vi.fn(),
 }))
 
 const api = vi.mocked(resourceApi)
@@ -169,6 +171,54 @@ describe('ResourceFormView 封面选择', () => {
 
     expect((wrapper.get('[data-test="cover"]').element as HTMLInputElement).value).toBe(
       'existing.png',
+    )
+  })
+})
+
+describe('ResourceFormView 选择路径自动填标题', () => {
+  async function pickPath(
+    wrapper: Awaited<ReturnType<typeof mountForm>>['wrapper'],
+    kind: 'file' | 'dir',
+  ) {
+    const field = wrapper.findComponent(ResourceFilePathField)
+    await field.findComponent({ name: 'ElDropdown' }).vm.$emit('command', kind)
+    await flushPromises()
+  }
+
+  it('选择文件后回填路径并把标题填成去掉扩展名的文件名', async () => {
+    api.pickFile.mockResolvedValue('D:/media/作品 第一话.cbz')
+    const { wrapper } = await mountForm('/resources/new')
+
+    await pickPath(wrapper, 'file')
+
+    expect((wrapper.get('[data-test="file-path"]').element as HTMLInputElement).value).toBe(
+      'D:/media/作品 第一话.cbz',
+    )
+    expect((wrapper.get('[data-test="title"]').element as HTMLInputElement).value).toBe(
+      '作品 第一话',
+    )
+  })
+
+  it('选择目录后标题保留目录原名里的点', async () => {
+    api.pickDirectory.mockResolvedValue('D:/media/合集.v1')
+    const { wrapper } = await mountForm('/resources/new')
+
+    await pickPath(wrapper, 'dir')
+
+    expect((wrapper.get('[data-test="title"]').element as HTMLInputElement).value).toBe(
+      '合集.v1',
+    )
+  })
+
+  it('已经手填标题时不覆盖', async () => {
+    api.pickFile.mockResolvedValue('D:/media/作品.cbz')
+    const { wrapper } = await mountForm('/resources/new')
+    await wrapper.get('[data-test="title"]').setValue('自定义标题')
+
+    await pickPath(wrapper, 'file')
+
+    expect((wrapper.get('[data-test="title"]').element as HTMLInputElement).value).toBe(
+      '自定义标题',
     )
   })
 })

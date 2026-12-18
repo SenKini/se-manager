@@ -8,6 +8,7 @@ const kind = defineModel<ImportKind>('kind', { required: true })
 const mode = defineModel<ImportMode>('mode', { required: true })
 const props = defineProps<{ file: File | null; preflighting: boolean }>()
 const input = ref<HTMLInputElement | null>(null)
+const dragging = ref(false)
 const emit = defineEmits<{
   (event: 'file', value: File | null): void
   (event: 'clear'): void
@@ -38,10 +39,23 @@ function onFileChange(event: Event) {
   emit('file', selected ?? null)
   input.value = ''
 }
+
+function onDrop(event: DragEvent) {
+  dragging.value = false
+  const dropped = event.dataTransfer?.files?.[0]
+  if (dropped) emit('file', dropped)
+}
 </script>
 
 <template>
-  <div class="panel">
+  <div
+    class="panel"
+    :class="{ dragging }"
+    data-test="drop-zone"
+    @dragover.prevent="dragging = true"
+    @dragleave="dragging = false"
+    @drop.prevent="onDrop"
+  >
     <div class="row">
       <span class="lbl">导入对象</span>
       <el-radio-group v-model="kind">
@@ -72,7 +86,7 @@ function onFileChange(event: Event) {
       <span v-if="props.file" class="tname">{{ props.file.name }}</span>
       <span v-if="props.file" class="dmeta">{{ formatSize(props.file.size) }}</span>
       <el-button v-if="props.file" link @click="emit('clear')">清空</el-button>
-      <span v-else class="hint">支持 .xlsx</span>
+      <span v-else class="hint">支持 .xlsx，也可直接拖入本区域</span>
     </div>
 
     <div class="row">
@@ -100,6 +114,10 @@ function onFileChange(event: Event) {
   background: var(--surface);
   border: 1px solid var(--line);
   border-radius: var(--radius-md);
+}
+
+.panel.dragging {
+  border-color: var(--clay);
 }
 
 .row {

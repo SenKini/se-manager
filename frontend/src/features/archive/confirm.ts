@@ -12,9 +12,11 @@ function messageFor(
     const authors = replace?.authors.length ?? new Set(rows.map((row) => row.author_id)).size
     const resources = replace?.resources ?? 0
     const files = replace?.files ?? 0
+    const children = replace?.children ?? childCount
     return (
       '覆盖归档会先删除所选作者名下的全部原有资源' +
-      `（共 ${authors} 位作者、${resources} 条资源及其 ${files} 个文件，不可撤销），` +
+      `（共 ${authors} 位作者、${resources} 条资源（含 ${children} 条二级）及其 ${files} 个文件，不可撤销），` +
+      '执行前会自动备份数据库；' +
       `再写入 ${rows.length} 条一级资源（含 ${childCount} 条二级）。确认继续？`
     )
   }

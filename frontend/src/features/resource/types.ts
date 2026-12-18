@@ -46,7 +46,7 @@ export interface ResourcePage {
   size: number
 }
 
-export interface ExtraValue {
+interface ExtraValue {
   field_id: number
   field_key: string
   field_label: string

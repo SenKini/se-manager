@@ -26,7 +26,7 @@ NODE = "node.exe" if sys.platform == "win32" else "node"
 MIGRATIONS = REPO_ROOT / "backend" / "migrations"
 LAUNCHER = Path(__file__).with_name("launcher.py")
 ICON = REPO_ROOT / "packaging" / "icons" / "se-manager.ico"
-VERSION_FILE = REPO_ROOT / "backend" / "src" / "se_manager" / "version.py"
+VERSION_FILE = REPO_ROOT / "backend" / "src" / "se_manager" / "core" / "version.py"
 APP_CONFIG = Path(__file__).with_name("windows-app.config")
 # 打包时随 payload 解压到 _MEIPASS 根目录，运行时由 desktop 交给 CLR 当 AppDomain 配置。
 APP_CONFIG_DEST = "."

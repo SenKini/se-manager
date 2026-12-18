@@ -1,4 +1,4 @@
-export interface AuthorType {
+interface AuthorType {
   id: number
   key: string | null
   label: string
@@ -73,7 +73,7 @@ export interface AuthorDeletePreview {
   files: number
 }
 
-export interface AuthorSkippedItem {
+interface AuthorSkippedItem {
   id: number
   name: string
   reason: string

@@ -31,6 +31,7 @@ withDefaults(
 
 const emit = defineEmits<{
   'type-change': []
+  'file-picked': [value: string, kind: 'file' | 'dir']
   error: [message: string]
 }>()
 
@@ -43,6 +44,10 @@ const coverPath = defineModel<string>('coverPath', { default: '' })
 const correctionId = defineModel<number | null>('correctionId', { default: null })
 const filePath = defineModel<string>('filePath', { default: '' })
 const remark = defineModel<string>('remark', { default: '' })
+
+function onFilePicked(value: string, kind: 'file' | 'dir') {
+  emit('file-picked', value, kind)
+}
 </script>
 
 <template>
@@ -106,6 +111,7 @@ const remark = defineModel<string>('remark', { default: '' })
       v-if="showFilePath"
       v-model="filePath"
       :hint="fileHint"
+      @picked="onFilePicked"
       @error="emit('error', $event)"
     />
   </div>

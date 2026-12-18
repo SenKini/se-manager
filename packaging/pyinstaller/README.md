@@ -33,7 +33,7 @@ python packaging/pyinstaller/build.py --skip-web  # 复用已有 frontend/dist
   由 `packaging/icons/make_icons.py` 生成（需 Pillow，不在仓库依赖里；Web 端 favicon 也在同一脚本里产出）。
   浏览器侧用 `frontend/public/icon.svg` 矢量母版，改图标时两处保持同一套配色与比例。
 - 构建脚本会生成 `build/pyinstaller/version_info.txt`（VSVersionInfo），让资源管理器里能看到
-  文件版本与产品名；版本号来自 `se_manager/version.py`。
+  文件版本与产品名；版本号来自 `se_manager/core/version.py`。
 
 ## 产物
 

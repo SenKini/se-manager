@@ -13,7 +13,7 @@ import { RESOURCE_CORRECTION_ROOT_ID } from '@/features/dictionary/types'
 import { createResource, getResource, updateResource } from '../api'
 import ExtraFieldSection from '../components/ExtraFieldSection.vue'
 import ResourceFields from '../components/ResourceFields.vue'
-import { blankToNull, describeSaveError, extrasToInput } from '../form'
+import { blankToNull, describeSaveError, extrasToInput, titleFromPickedPath } from '../form'
 import { buildTypeOptions, defaultChildTypeId, typeLabelOf } from '../typeOptions'
 import type { AuthorOption } from '@/features/author/types'
 import type { DictNode } from '@/features/dictionary/types'
@@ -42,6 +42,8 @@ const currentTypeLabel = ref('')
 const corrections = ref<DictNode[]>([])
 const authors = ref<AuthorOption[]>([])
 const submitting = ref(false)
+/** 上一次按路径自动填入的标题：用户手改过标题后就不再覆盖。 */
+const autoTitle = ref('')
 const { message: error, set: setError, clear: clearError } = useFormError()
 /** 用户一改输入，上一条报错就该消失（R-022）。 */
 watch(form, clearError, { deep: true })
@@ -164,6 +166,16 @@ function onTypeChange() {
   extras.value = {}
 }
 
+function onFilePicked(path: string, kind: 'file' | 'dir') {
+  if (isEdit.value) return
+  const next = titleFromPickedPath(path, kind)
+  if (!next) return
+  if (form.title.trim() === '' || form.title === autoTitle.value) {
+    form.title = next
+    autoTitle.value = next
+  }
+}
+
 /** 二级资源无论新增还是编辑都回到它所属的二级资源列表；用 replace 免得 back 又退回编辑页。 */
 function leave() {
   const id = parent.value?.id
@@ -253,6 +265,7 @@ onMounted(async () => {
           :type-hint="typeHint"
           :file-hint="fileHint"
           @type-change="onTypeChange"
+          @file-picked="onFilePicked"
           @error="error = $event"
         />
 

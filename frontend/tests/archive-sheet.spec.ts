@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { triggerDownload } from '@/api/download'
 import * as archiveApi from '@/features/archive/api'
 import { mergeSheetItems } from '@/features/archive/sheet'
+import * as impexpApi from '@/features/impexp/api'
 import ArchiveReviewView from '@/features/archive/pages/ArchiveReviewView.vue'
 import {
   batchItem,
@@ -45,6 +46,10 @@ vi.mock('@/features/field/api', () => ({
 
 vi.mock('@/features/archive/confirm', () => ({
   confirmArchive: vi.fn().mockResolvedValue(true),
+}))
+
+vi.mock('@/features/impexp/api', () => ({
+  downloadErrorSheet: vi.fn(async () => undefined),
 }))
 
 const api = vi.mocked(archiveApi)
@@ -142,6 +147,46 @@ describe('ArchiveReviewView 清单表格', () => {
     await wrapper.find('[data-test="archive-sheet-apply"]').trigger('click')
     await flushPromises()
     expect(api.importArchiveSheet).not.toHaveBeenCalled()
+
+    await wrapper.find('[data-test="archive-sheet-export-errors"]').trigger('click')
+    await flushPromises()
+    expect(impexpApi.downloadErrorSheet).toHaveBeenCalledWith(
+      'BASE64',
+      [{ row: 2, message: '来源路径必须是绝对路径：arc.zip' }],
+      'archive_errors.xlsx',
+    )
+  })
+
+  it('解析直接失败时也能导出带整体错误的表格', async () => {
+    api.preflightArchiveSheet.mockRejectedValue(new Error('缺少必填列：来源路径'))
+    saveBatch(batchItem)
+    const { wrapper } = await mountWith(ArchiveReviewView, '/archive/review')
+    await chooseSheet(wrapper)
+
+    await wrapper.find('[data-test="archive-sheet-export-errors"]').trigger('click')
+    await flushPromises()
+
+    const call = vi.mocked(impexpApi.downloadErrorSheet).mock.calls.at(-1)
+    expect(call?.[0]).toBe('BASE64')
+    expect(call?.[1]).toEqual([{ row: null, message: '缺少必填列：来源路径' }])
+    expect(call?.[2]).toBe('archive_errors.xlsx')
+  })
+
+  it('修正后的表格可直接拖回导入窗口重新预检', async () => {
+    api.preflightArchiveSheet.mockResolvedValue(report)
+    saveBatch(batchItem)
+    const { wrapper } = await mountWith(ArchiveReviewView, '/archive/review')
+    await chooseSheet(wrapper)
+    expect(api.preflightArchiveSheet).toHaveBeenCalledTimes(1)
+
+    const dropped = new File(['fixed'], 'fixed-archive.xlsx')
+    await wrapper.get('[data-test="archive-sheet-drop"]').trigger('drop', {
+      dataTransfer: { files: [dropped] },
+    })
+    await flushPromises()
+
+    expect(api.preflightArchiveSheet).toHaveBeenCalledTimes(2)
+    expect(wrapper.text()).toContain('fixed-archive.xlsx')
   })
 
   it('导入只读文件时展示后端的读取错误', async () => {

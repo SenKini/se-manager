@@ -69,6 +69,60 @@ def test_create_keeps_file_already_inside_data_dir(client: TestClient, tmp_path:
     assert existing.exists()
 
 
+def test_create_auto_binds_first_image_inside_moved_directory(
+    client: TestClient, tmp_path: Path
+) -> None:
+    data_dir = tmp_path / "media"
+    data_dir.mkdir()
+    _main_data_dir(client, data_dir)
+    folder = tmp_path / "inbox" / "作品"
+    folder.mkdir(parents=True)
+    (folder / "b.jpg").write_bytes(b"b")
+    first = folder / "a.png"
+    first.write_bytes(b"a")
+
+    body = _create(client, file_path=str(folder))
+
+    target = data_dir / "COMIC_000001"
+    assert body["file_path"] == str(target.resolve())
+    assert body["cover_path"] == str((target / "a.png").resolve())
+    assert (target / "a.png").is_file()
+
+
+def test_create_auto_binds_same_name_image_for_file(client: TestClient, tmp_path: Path) -> None:
+    data_dir = tmp_path / "media"
+    data_dir.mkdir()
+    _main_data_dir(client, data_dir)
+    source = tmp_path / "inbox" / "作品.cbz"
+    source.parent.mkdir()
+    source.write_text("data", encoding="utf-8")
+    cover = source.with_suffix(".png")
+    cover.write_bytes(b"png")
+
+    body = _create(client, file_path=str(source))
+
+    assert body["file_path"] == str((data_dir / "COMIC_000001.cbz").resolve())
+    assert body["cover_path"] == str(cover.resolve())
+
+
+def test_create_keeps_explicit_cover_instead_of_auto_binding(
+    client: TestClient, tmp_path: Path
+) -> None:
+    data_dir = tmp_path / "media"
+    data_dir.mkdir()
+    _main_data_dir(client, data_dir)
+    folder = tmp_path / "inbox" / "作品"
+    folder.mkdir(parents=True)
+    (folder / "a.png").write_bytes(b"a")
+    explicit = tmp_path / "covers" / "explicit.jpg"
+    explicit.parent.mkdir()
+    explicit.write_bytes(b"jpg")
+
+    body = _create(client, file_path=str(folder), cover_path=str(explicit))
+
+    assert body["cover_path"] == str(explicit)
+
+
 def test_create_child_moves_file_into_parent_directory(client: TestClient, tmp_path: Path) -> None:
     data_dir = tmp_path / "media"
     data_dir.mkdir()

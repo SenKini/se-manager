@@ -142,6 +142,81 @@ def test_incremental_updates_existing_by_code(client: TestClient) -> None:
     assert detail["title"] == "新标题"
 
 
+def test_annotate_error_sheet_marks_rows_and_can_be_reuploaded(client: TestClient) -> None:
+    content = _sheet(
+        ["标题*", "类型"],
+        [["", "漫画"], ["有效", "漫画"]],
+    )
+    payload = {
+        "content": base64.b64encode(content).decode("ascii"),
+        "errors": [
+            {"row": 2, "message": "标题不能为空"},
+            {"row": None, "message": "文件整体提示"},
+        ],
+    }
+    response = client.post("/api/impexp/annotate", json=payload)
+
+    assert response.status_code == 200, response.text
+    assert "spreadsheetml" in response.headers["content-type"]
+    workbook = load_workbook(BytesIO(response.content))
+    sheet = workbook.worksheets[0]
+    headers = [cell.value for cell in sheet[1]]
+    assert headers.count("错误信息") == 1
+    column = headers.index("错误信息") + 1
+    assert sheet.cell(row=2, column=column).value == "标题不能为空"
+    assert sheet.cell(row=3, column=column).value is None
+    summary = [
+        [str(cell) if cell is not None else "" for cell in row]
+        for row in workbook["错误说明"].iter_rows(values_only=True)
+    ]
+    assert ["2", "标题不能为空"] in summary
+    assert any("文件整体提示" in cell for row in summary for cell in row)
+
+    sheet.cell(row=2, column=1, value="修好了")
+    buffer = BytesIO()
+    workbook.save(buffer)
+    report = _upload(client, "resource", buffer.getvalue(), action="preflight")
+    assert report["errors"] == []
+    assert report["valid"] == 2
+
+
+def test_annotate_reuses_existing_error_column(client: TestClient) -> None:
+    content = _sheet(["标题*", "类型"], [["", "漫画"]])
+    first = client.post(
+        "/api/impexp/annotate",
+        json={
+            "content": base64.b64encode(content).decode("ascii"),
+            "errors": [{"row": 2, "message": "第一次错误"}],
+        },
+    )
+    assert first.status_code == 200, first.text
+    second = client.post(
+        "/api/impexp/annotate",
+        json={
+            "content": base64.b64encode(first.content).decode("ascii"),
+            "errors": [{"row": 2, "message": "第二次错误"}],
+        },
+    )
+    assert second.status_code == 200, second.text
+    workbook = load_workbook(BytesIO(second.content))
+    headers = [cell.value for cell in workbook.worksheets[0][1]]
+    assert headers.count("错误信息") == 1
+    column = headers.index("错误信息") + 1
+    assert workbook.worksheets[0].cell(row=2, column=column).value == "第二次错误"
+
+
+def test_annotate_rejects_non_xlsx_content(client: TestClient) -> None:
+    response = client.post(
+        "/api/impexp/annotate",
+        json={
+            "content": base64.b64encode(b"not an xlsx").decode("ascii"),
+            "errors": [{"row": 2, "message": "x"}],
+        },
+    )
+    assert response.status_code == 400
+    assert response.json()["code"] == "import_invalid"
+
+
 def test_missing_required_column_is_rejected(client: TestClient) -> None:
     payload = {
         "kind": "resource",

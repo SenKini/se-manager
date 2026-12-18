@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import base64
 import binascii
+from datetime import datetime
 from typing import Any
 
 from fastapi import APIRouter, Query, Request, Response
@@ -11,7 +12,13 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from se_manager.core.web import get_database
 from se_manager.features.archive.domain import models as archive_models
-from se_manager.features.impexp.application import archive, exporting, importing, preflight
+from se_manager.features.impexp.application import (
+    archive,
+    error_sheet,
+    exporting,
+    importing,
+    preflight,
+)
 from se_manager.features.impexp.application.errors import ImportInvalidError
 from se_manager.features.impexp.domain import models
 
@@ -40,6 +47,20 @@ class ContentPayload(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     content: str = Field(min_length=1)
+
+
+class AnnotateError(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    row: int | None = Field(default=None, ge=1)
+    message: str = Field(min_length=1)
+
+
+class AnnotatePayload(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    content: str = Field(min_length=1)
+    errors: list[AnnotateError] = Field(min_length=1, max_length=20000)
 
 
 @router.get("/template")
@@ -108,6 +129,20 @@ def run_import(request: Request, payload: ImportPayload) -> dict[str, Any]:
         )
     except (models.ImportValidationError, models.ImportFileError) as error:
         raise ImportInvalidError(str(error)) from error
+
+
+@router.post("/annotate")
+def annotate_error_sheet(payload: AnnotatePayload) -> Response:
+    """把预检/导入错误写回原 xlsx，修正后可直接重新拖入导入。"""
+    content = _decode(payload.content)
+    try:
+        annotated = error_sheet.annotate(
+            content, [item.model_dump() for item in payload.errors]
+        )
+    except models.ImportFileError as error:
+        raise ImportInvalidError(str(error)) from error
+    stamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+    return _xlsx(annotated, f"import_errors_{stamp}.xlsx")
 
 
 @router.get("/archive/template")

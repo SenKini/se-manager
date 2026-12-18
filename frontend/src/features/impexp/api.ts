@@ -1,6 +1,6 @@
 import { api } from '@/api/client'
-import { ApiError } from '@/api/client'
-import { queryString } from '@/api/download'
+import { ApiError } from '@/lib/apiError'
+import { downloadPost, queryString } from '@/api/download'
 
 import type { ExportFilters, ImportKind, ImportMode, ImportReport, ImportResult } from './types'
 
@@ -32,6 +32,20 @@ export async function runImport(
   content: string,
 ): Promise<ImportResult> {
   return api.post<ImportResult>('/impexp/import', { kind, mode, content })
+}
+
+export interface ErrorSheetEntry {
+  row: number | null
+  message: string
+}
+
+/** 把错误信息写回原 xlsx，修正后可直接重新拖入导入。 */
+export async function downloadErrorSheet(
+  content: string,
+  errors: ErrorSheetEntry[],
+  fallbackName = 'import_errors.xlsx',
+): Promise<void> {
+  await downloadPost('/impexp/annotate', { content, errors }, fallbackName)
 }
 
 export function backupFromError(cause: unknown): string | null {

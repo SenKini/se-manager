@@ -1,4 +1,5 @@
-import { flushPromises } from '@vue/test-utils'
+import { flushPromises, mount } from '@vue/test-utils'
+import ElementPlus from 'element-plus'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import ArchiveResultDialog from '@/features/archive/components/ArchiveResultDialog.vue'
@@ -86,6 +87,8 @@ describe('ArchiveReviewView result handling', () => {
     expect(saved.items[0].key).toBe('scan-2')
     expect(wrapper.text()).toContain('Fail')
     expect(wrapper.text()).not.toContain('Comic')
+    expect(wrapper.text()).toContain('已选 1 / 共 1 条')
+    expect(wrapper.get('[data-test="execute-archive"]').attributes('disabled')).toBeUndefined()
   })
 
   it('全部成功后关闭结果弹窗会清空缓存清单', async () => {
@@ -98,6 +101,32 @@ describe('ArchiveReviewView result handling', () => {
 
     expect(sessionStorage.getItem('se-manager:archive-batch')).toBeNull()
     expect(wrapper.text()).toContain('一级 0 条')
+  })
+})
+
+describe('ArchiveResultDialog', () => {
+  it('覆盖归档结果展示自动备份路径', async () => {
+    const wrapper = mount(ArchiveResultDialog, {
+      props: {
+        visible: true,
+        result: {
+          mode: 'replace' as const,
+          replaced: 1,
+          backup: 'D:/bak/se-manager_20260101.db',
+          succeeded: 1,
+          failed: 0,
+          items: [],
+          errors: [],
+        },
+      },
+      global: { plugins: [ElementPlus] },
+      attachTo: document.body,
+    })
+    await flushPromises()
+
+    expect(document.body.textContent).toContain('已自动备份数据库')
+    expect(document.body.textContent).toContain('D:/bak/se-manager_20260101.db')
+    wrapper.unmount()
   })
 })
 
@@ -143,7 +172,7 @@ describe('ArchiveReviewView 失败项移除', () => {
     expect(wrapper.findAll('[data-test="remove-item"]')).toHaveLength(1)
   })
 
-  it('移除失败行后它不再进缓存，其余失败项仍在且不自动勾选', async () => {
+  it('移除失败行后它不再进缓存，其余失败项保持勾选可直接重试', async () => {
     const second = failedBatchItem({ key: 'scan-3', title: 'Fail2' })
     saveBatchItems([batchItem, failedBatchItem(), second])
     primeFailures([1, 2])
@@ -160,7 +189,8 @@ describe('ArchiveReviewView 失败项移除', () => {
     const saved = JSON.parse(sessionStorage.getItem('se-manager:archive-batch') ?? 'null')
     expect(saved.items.map((row: { key: string }) => row.key)).toEqual(['scan-3'])
     expect(wrapper.findAll('[data-test="remove-item"]')).toHaveLength(1)
-    expect(wrapper.find('[data-test="execute-archive"]').attributes('disabled')).toBeDefined()
+    expect(wrapper.text()).toContain('已选 1 / 共 1 条')
+    expect(wrapper.find('[data-test="execute-archive"]').attributes('disabled')).toBeUndefined()
   })
 })
 

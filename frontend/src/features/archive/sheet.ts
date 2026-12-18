@@ -1,7 +1,7 @@
 import type { ArchiveBatchItem, ArchiveItemInput, ScanChildOption } from './types'
 
 /** Windows 下路径大小写与分隔符差异不算不同条目。 */
-export function pathKey(path: string | null | undefined): string {
+function pathKey(path: string | null | undefined): string {
   return (path ?? '').replace(/\\/g, '/').replace(/\/+$/, '').toLowerCase()
 }
 
